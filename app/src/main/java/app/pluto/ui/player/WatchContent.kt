@@ -8,7 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,13 +54,11 @@ import app.pluto.ui.components.ChoiceChip
 import app.pluto.core.model.Video
 import app.pluto.ui.AppState
 import app.pluto.ui.LocalAppState
-import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.components.AmbientLight
 import app.pluto.ui.components.CARD_CORNER
 import app.pluto.ui.components.ItemRow
 import app.pluto.ui.components.LoadingRow
 import app.pluto.ui.components.MessageState
-import app.pluto.ui.components.Mosaic
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.ScrollMeter
@@ -73,7 +70,6 @@ import app.pluto.ui.components.VideoRow
 import app.pluto.ui.components.feedGutter
 import app.pluto.ui.components.feedItem
 import app.pluto.ui.components.floatingBarInsets
-import app.pluto.ui.components.mosaicItems
 import app.pluto.ui.components.toPx
 import app.pluto.ui.glass.LocalAppBackdrop
 import app.pluto.ui.glass.backdrop.backdrops.layerBackdrop
@@ -87,6 +83,9 @@ import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.smoothstep
 import app.pluto.util.Thumbnails
 import kotlinx.coroutines.delay
+
+/** Lets the watch page open the player's Chapters & Ask sheet. */
+internal val LocalOpenChapters = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
 /** The watch page's up-next queue filters: everything, more from this creator, or Shorts. */
 enum class WatchQueueFilter(val label: String) { ALL("All"), CREATOR("From creator"), SHORTS("Shorts") }
@@ -104,6 +103,7 @@ private fun filterRelated(related: List<Item>, filter: WatchQueueFilter, creator
  */
 @Composable
 fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Modifier, split: WatchSplit? = null) {
+    val onOpenChapters = LocalOpenChapters.current
     val state by app.watch.state.collectAsState()
     val video = state.video ?: return
     // Built over a few frames, top first: all at once, it would hold up the flight it arrives in.
@@ -140,14 +140,19 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     val glass = backdropWanted()
     Box(modifier.fillMaxSize()) {
         Box((if (split != null) Modifier.padding(top = split.videoHeight).width(split.primaryWidth).fillMaxHeight() else Modifier.fillMaxSize()).onPlaced { morph.box = it; about.box = it }) {
-            Box(Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier).background(palette.background)) {
+            Box(
+                Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.wash, palette.background, palette.background))),
+            ) {
                 // The picture's own light, running down from it over the page.
                 val meter = remember(listState) { ScrollMeter(listState) }
                 AmbientLight(remember(video.id) { Thumbnails.of(video, 320) }, palette.background, meter::px)
-                WatchList(app, video, state, palette, listState, related = split == null && built >= BUILD_STEPS, filter = queueFilter, onFilter = { queueFilter = it },
-                    onCard = { key, at -> (if (key == "about") about else morph).cards[key] = at }) { key ->
-                    if (key == "about") { about.leave(key); aboutOpen = true } else openFrom(key)
-                }
+                WatchList(
+                    app, video, state, palette, listState, related = split == null && built >= BUILD_STEPS,
+                    filter = queueFilter, onFilter = { queueFilter = it }, onOpenChapters = onOpenChapters,
+                    onCard = { key, at -> (if (key == "about") about else morph).cards[key] = at },
+                    onOpen = { key -> if (key == "about") { about.leave(key); aboutOpen = true } else openFrom(key) },
+                )
             }
             CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
                 if (built > 1) WatchDock(
@@ -162,12 +167,18 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                 CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
             }
         }
-        if (split != null) {
-            val groups = remember(state.related, queueFilter) { groupRelated(filterRelated(state.related, queueFilter, video.channel?.id), true) }
-            LazyColumn(state = relatedState, modifier = Modifier.fillMaxSize().padding(start = split.primaryWidth), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
-                upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = { queueFilter = it }) { relatedItems(groups, palette, true) }
-            }
-        }
+        if (split != null) SplitRelatedPane(app, state, palette, video, split, relatedState, queueFilter) { queueFilter = it }
+    }
+}
+
+@Composable
+private fun SplitRelatedPane(
+    app: AppState, state: WatchState, palette: ArtworkPalette, video: Video, split: WatchSplit,
+    relatedState: LazyListState, queueFilter: WatchQueueFilter, onFilter: (WatchQueueFilter) -> Unit,
+) {
+    val groups = remember(state.related, queueFilter) { groupRelated(filterRelated(state.related, queueFilter, video.channel?.id), true) }
+    LazyColumn(state = relatedState, modifier = Modifier.fillMaxSize().padding(start = split.primaryWidth), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
+        upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = onFilter) { relatedItems(groups, palette) }
     }
 }
 
@@ -205,24 +216,25 @@ private fun WatchList(
     app: AppState, video: Video, state: WatchState, palette: ArtworkPalette, list: LazyListState, related: Boolean,
     filter: WatchQueueFilter, onFilter: (WatchQueueFilter) -> Unit,
     onCard: (String, LayoutCoordinates) -> Unit, onOpen: (String) -> Unit,
+    onOpenChapters: () -> Unit,
 ) {
     val page = state.page
     val playlist = page?.playlist
     var playlistOpen by rememberSaveable(playlist?.id) { mutableStateOf(false) }
     val current by app.connection.current.collectAsState()
-    // Wide screens list what's next as rows: a full-width card would be huge.
-    val rows = LocalWindowLayout.current.wide
-    val groups = remember(state.related, rows, filter, video.channel?.id) { groupRelated(filterRelated(state.related, filter, video.channel?.id), rows) }
-    val mosaic = remember(video.id) { Mosaic() }
+    val segments by app.connection.segments.collectAsState()
+    // What to watch next is a list of rows, as the revamped watch page asks.
+    val groups = remember(state.related, filter, video.channel?.id) { groupRelated(filterRelated(state.related, filter, video.channel?.id), true) }
     val clear = TAB_BAR_HEIGHT + floatingBarInsets.asPaddingValues().calculateBottomPadding() + 24.dp
     LazyColumn(state = list, modifier = Modifier.fillMaxSize().newPage(video.id), contentPadding = PaddingValues(bottom = clear)) {
         item(key = "title") { TitleBlock(video, palette) }
         item(key = "channel") { ChannelLine(app, video, page?.subscribersText, palette) }
         item(key = "about") { AboutLines(video, page, palette, Modifier.onPlaced { onCard("about", it) }) { onOpen("about") } }
-        if (page != null && page.chapters.size > 1) item(key = "chapters") { ChapterStrip(app, page.chapters, palette) }
+        if (page != null && page.chapters.size > 1) item(key = "chapters") { ChapterStrip(app, page.chapters, palette, onAsk = onOpenChapters) }
         if (page?.commentTeaser != null) item(key = "comments") { CommentsTeaser(page, palette, Modifier.onPlaced { onCard("comments", it) }) { onOpen("comments") } }
         if (playlist != null) playlistPanelItems(app, playlist, current?.id, playlistOpen, { playlistOpen = !playlistOpen }, palette)
-        if (related) upNext(app, state, palette, rows, filter, onFilter) { relatedItems(groups, palette, rows, mosaic) }
+        if (segments.isNotEmpty()) item(key = "sponsorblock") { SponsorBlockCard(app, segments, palette) }
+        if (related) upNext(app, state, palette, rows = true, filter, onFilter) { relatedItems(groups, palette) }
     }
 }
 
@@ -243,12 +255,15 @@ private fun LazyListScope.upNext(
         state.error != null && state.page == null -> item(key = "error") { MessageState(state.error, action = "Try again", onAction = { app.watch.retry() }) }
         else -> {
             if (state.related.isNotEmpty()) item(key = "next") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 14.dp, bottom = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 14.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         "Next", style = MaterialTheme.typography.titleLarge, color = palette.onBackground,
-                        modifier = Modifier.semantics { heading() },
+                        modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         WatchQueueFilter.entries.forEach { f -> ChoiceChip(f.label, f == filter) { onFilter(f) } }
                     }
                 }
@@ -306,7 +321,7 @@ private fun groupRelated(related: List<Item>, rows: Boolean): List<List<Item>> {
     return groups
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(groups: List<List<Item>>, palette: ArtworkPalette, rows: Boolean, mosaic: Mosaic = Mosaic()) {
+private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(groups: List<List<Item>>, palette: ArtworkPalette) {
     groups.forEachIndexed { i, group ->
         val first = group.first()
         if (first is Video && first.isShort) {
@@ -316,8 +331,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(groups: 
                     ShortsStrip(group.filterIsInstance<Video>())
                 }
             }
-        } else if (first is Video && !rows) {
-            mosaicItems("rel$i", group.filterIsInstance<Video>(), mosaic)
         } else {
             item(key = "rel:${first.id}", contentType = first::class.simpleName) {
                 Box(feedItem()) {

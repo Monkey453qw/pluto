@@ -2,9 +2,11 @@ package app.pluto.ui.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,9 +41,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,12 +71,14 @@ import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.shimmer
 import app.pluto.ui.components.toPx
 import app.pluto.ui.components.veil
+import app.pluto.ui.glass.glassSurface
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.screens.NoticeRow
 import app.pluto.ui.theme.HeartRed
 import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.TilePress
+import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.motion
 
 private fun orderName(title: String): String = when {
@@ -91,11 +100,14 @@ internal fun CommentList(app: AppState, model: CommentsModel, list: LazyListStat
     val c by model.state.collectAsState()
     val timed = remember(c.comments, clock) { if (clock == null) emptyList() else timed(c.comments, clock.duration) }
     var byTime by rememberSaveable { mutableStateOf(false) }
-    val showTimed = byTime && timed.isNotEmpty()
+    var query by rememberSaveable { mutableStateOf("") }
+    val searching = query.isNotBlank()
+    val showTimed = byTime && timed.isNotEmpty() && !searching
     val nearEnd by remember(list) { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 5 } == true } }
     // By time, more are only fetched when asked: most comments name no moment, so the end would never be reached.
     LaunchedEffect(nearEnd, c.continuation, c.moreFailed, showTimed) { if (nearEnd && !showTimed && !c.moreFailed) model.loadMore() }
-    val shown = if (showTimed) timed.map { it.comment } else c.comments
+    val base = if (showTimed) timed.map { it.comment } else c.comments
+    val shown = filterComments(base, query)
     val taps = remember(app, model, clock) {
         CommentTaps(
             TextTaps(onTime = { clock?.seek?.invoke(it) }, onLink = { if (!app.openLink(it)) app.openExternally(it) }),
@@ -105,16 +117,70 @@ internal fun CommentList(app: AppState, model: CommentsModel, list: LazyListStat
         )
     }
     Column(Modifier.fillMaxSize()) {
-        Orders(c.sort, timed.isNotEmpty(), showTimed, onTimed = { byTime = true }) { byTime = false; if (!it.selected) model.sort(it) }
-        if (showTimed && clock != null) {
-            CommentRidge(timed, clock)
-            FollowClock(timed, clock, list)
-        }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)) {
-            if (c.comments.isEmpty()) noComments(c, model) else threads(shown, c, creator, taps, model)
-            commentsEnd(c, showTimed, model)
-        }
+        CommentHeader(c, timed, showTimed, clock, query, { query = it }, list, onTimed = { byTime = true }) { byTime = false; if (!it.selected) model.sort(it) }
+        CommentThreads(c, shown, showTimed, creator, taps, model, list)
         CommentWriter(app, model) { byTime = false; list.animateScrollToItem(0) }
+    }
+}
+
+@Composable
+private fun CommentHeader(
+    c: CommentsState, timed: List<TimedComment>, showTimed: Boolean, clock: CommentClock?, query: String, onQuery: (String) -> Unit,
+    list: LazyListState, onTimed: () -> Unit, onSort: (SortOption) -> Unit,
+) {
+    Orders(c.sort, timed.isNotEmpty(), showTimed, onTimed = onTimed, onSort = onSort)
+    if (c.comments.isNotEmpty()) CommentSearch(query, onQuery)
+    if (showTimed && clock != null) {
+        CommentRidge(timed, clock)
+        FollowClock(timed, clock, list)
+    }
+}
+
+@Composable
+private fun ColumnScope.CommentThreads(c: CommentsState, shown: List<Comment>, showTimed: Boolean, creator: String?, taps: CommentTaps, model: CommentsModel, list: LazyListState) {
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)) {
+        when {
+            c.comments.isEmpty() -> noComments(c, model)
+            shown.isEmpty() -> item(key = "no-match") { MessageState("No comments match your search.", icon = OrielIcons.Search) }
+            else -> threads(shown, c, creator, taps, model)
+        }
+        commentsEnd(c, showTimed, model)
+    }
+}
+
+/** Comments whose words contain [query], ignoring case; a blank query keeps the whole list. */
+internal fun filterComments(comments: List<Comment>, query: String): List<Comment> {
+    val q = query.trim()
+    if (q.isEmpty()) return comments
+    return comments.filter { it.text.contains(q, ignoreCase = true) }
+}
+
+/** The liquid-glass field that narrows the list below as you type. */
+@Composable
+private fun CommentSearch(query: String, onQuery: (String) -> Unit) {
+    val haptics = rememberHaptics()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.padding(horizontal = SHEET_GUTTER).padding(bottom = 8.dp).fillMaxWidth().heightIn(min = 44.dp)
+            .glassSurface(shape).background(veil(), shape).border(1.dp, ink.copy(alpha = 0.10f), shape)
+            .padding(start = 14.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OrielIcons.Search, null, tint = quietInk(), modifier = Modifier.size(18.dp))
+        Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) Text("Search comments", style = MaterialTheme.typography.bodyMedium, color = quietInk(), maxLines = 1)
+            BasicTextField(
+                value = query, onValueChange = onQuery, singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = ink),
+                cursorBrush = SolidColor(accent()),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search comments" },
+            )
+        }
+        if (query.isNotEmpty()) Box(
+            Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { haptics.play(Haptic.Tap); onQuery("") },
+            contentAlignment = Alignment.Center,
+        ) { Icon(OrielIcons.Close, "Clear search", tint = quietInk(), modifier = Modifier.size(16.dp)) }
     }
 }
 

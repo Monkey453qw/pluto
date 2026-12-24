@@ -110,7 +110,6 @@ import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.accentColor
-import app.pluto.ui.theme.fade
 import app.pluto.ui.theme.motion
 import kotlin.math.cos
 import kotlin.math.sin
@@ -138,14 +137,16 @@ private val TOUR_CHAPTERS = listOf(
         titleLead = "Cards that ",
         titleAccent = "breathe",
         titleTail = " colour.",
-        body = "Every card pulls a quiet tint from its artwork. Pick Large, Mixed, or Compact in Settings › Appearance; on tablets the feed becomes an irregular masonry grid of videos, Shorts and posts.",
+        body = "Every card pulls a quiet tint from its artwork. Pick Large, Mixed, or Compact in Settings › Appearance; " +
+            "on tablets the feed becomes an irregular masonry grid of videos, Shorts and posts.",
     ),
     TourChapter(
         tag = "Dock & Search",
         titleLead = "Drag straight into ",
         titleAccent = "Search.",
         titleTail = "",
-        body = "Your floating glass dock folds cleanly as you scroll. Drag the Search circle left to glide straight into upward-reading suggestions and YouTube filters.",
+        body = "Your floating glass dock folds cleanly as you scroll. " +
+            "Drag the Search circle left to glide straight into upward-reading suggestions and YouTube filters.",
     ),
     TourChapter(
         tag = "Audio & Background",
@@ -166,7 +167,8 @@ private val TOUR_CHAPTERS = listOf(
         titleLead = "Skip the ",
         titleAccent = "noise.",
         titleTail = "",
-        body = "Collapse videos into the dock bar or a floating window. Set 144p–4K per network, prefer original audio tracks, customise your player buttons, and toggle SponsorBlock or Return YouTube Dislike.",
+        body = "Collapse videos into the dock bar or a floating window. Set 144p–4K per network, " +
+            "prefer original audio tracks, customise your player buttons, and toggle SponsorBlock or Return YouTube Dislike.",
     ),
     TourChapter(
         tag = "Make It Yours",
@@ -534,6 +536,7 @@ private fun FeedTintStage(selected: FeedLayout, onSelect: (FeedLayout) -> Unit) 
     }
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun DockSearchPullStage() {
     val pull = remember { Animatable(0f) }
@@ -632,6 +635,7 @@ private fun DockSearchPullStage() {
     }
 }
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun AudioBackgroundStage(backgroundPlay: Boolean, onToggleBackground: (Boolean) -> Unit) {
     var audioOnly by remember { mutableStateOf(true) }
@@ -653,19 +657,33 @@ private fun AudioBackgroundStage(backgroundPlay: Boolean, onToggleBackground: (B
         DarkIsland {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(if (appExited) listOf(Color(0xFF06080E), Color(0xFF0D1322), Color(0xFF050508)) else listOf(Color(0xFF101829), Color(0xFF181524), Color(0xFF0C0C10))))
+                    .background(
+                        Brush.linearGradient(
+                            if (appExited) listOf(Color(0xFF06080E), Color(0xFF0D1322), Color(0xFF050508))
+                            else listOf(Color(0xFF101829), Color(0xFF181524), Color(0xFF0C0C10)),
+                        ),
+                    )
                     .border(0.5.dp, Color.White.copy(alpha = if (appExited) 0.24f else 0.16f), RoundedCornerShape(20.dp))
                     .padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(if (appExited) "Lockscreen · Pluto exited" else "Pluto · In-app", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.68f))
-                    Text(if (audioOnly) "Audio only · Low data" else "Video + Audio", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (audioOnly) accent() else Color.White)
+                    Text(
+                        if (audioOnly) "Audio only · Low data" else "Video + Audio",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (audioOnly) accent() else Color.White,
+                    )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     Box(
                         Modifier.size(46.dp).clip(if (audioOnly) CircleShape else RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(if (audioOnly) listOf(Color(0xFF58B4FF), Color(0xFF2366FF), Color(0xFF4A1D96)) else listOf(Color(0xFF1E4D8C), Color(0xFF7B438A)))),
+                            .background(
+                                Brush.linearGradient(
+                                    if (audioOnly) listOf(Color(0xFF58B4FF), Color(0xFF2366FF), Color(0xFF4A1D96))
+                                    else listOf(Color(0xFF1E4D8C), Color(0xFF7B438A)),
+                                ),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) { Icon(if (audioOnly) OrielIcons.AudioOnly else OrielIcons.Play, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
                     Column(Modifier.weight(1f)) {

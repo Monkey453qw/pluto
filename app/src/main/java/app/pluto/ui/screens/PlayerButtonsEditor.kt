@@ -147,6 +147,7 @@ private class EditorDrag {
  * Drag to reorder, drag between rows, drag to the tray (or tap Remove) to take a button off
  * the player, and add unused buttons from the tray. Every change saves at once.
  */
+@Suppress("CyclomaticComplexMethod")
 @Composable
 internal fun PlayerButtonsSettings(p: SettingsPage) {
     val haptics = rememberHaptics()
@@ -379,7 +380,6 @@ private fun PlayerPreview(
     val shape = RoundedCornerShape(22.dp)
     val topHover = drag.active != null && drag.hoverZone == EditorZone.TOP
     val bottomHover = drag.active != null && drag.hoverZone == EditorZone.BOTTOM
-    val accentColor = accent()
     Column(
         Modifier.fillMaxWidth().aspectRatio(if (landscape) 16f / 9f else 0.86f)
             .clip(shape)

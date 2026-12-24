@@ -1,0 +1,46 @@
+package app.pluto.ui.components
+
+import app.pluto.core.model.Video
+import app.pluto.ui.Fixtures
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The tablet masonry: no chunk gaps, Shorts mixed in as tall tiles, wide cards and small pairs kept. */
+class TabletMasonryTest {
+    @Test fun shortsAreMixedIntoTheGridNotLeftAsAShelf() {
+        val entries = masonryEntries(Fixtures.homeFeed, columns = 3)
+        val ids = entries.flatMap { e -> e.items.map { it.id } }
+        assertTrue("every Short is a tile", Fixtures.shorts.all { it.id in ids })
+        assertTrue("Shorts are tall single-column tiles", entries.any { (it.items.singleOrNull() as? Video)?.isShort == true && it.span == 1 })
+        assertFalse("there is no full-width Shorts header", entries.any { it.span == 3 })
+    }
+
+    @Test fun someVideosAreWideAndSomeMakeTwoUpPairs() {
+        val entries = masonryEntries(Fixtures.homeFeed, columns = 3)
+        assertTrue("wide cards keep their larger size", entries.any { it.span == 2 })
+        assertTrue("small two-up pairs use a column's width", entries.any { it.pair && it.items.size == 2 })
+    }
+
+    @Test fun everyNextCardGoesIntoTheShortestColumn() {
+        val flow = MasonryColumns(columns = 3, gap = 10)
+        assertEquals(MasonryPlacement(column = 0, top = 0), flow.place(span = 1, height = 100))
+        assertEquals(MasonryPlacement(column = 1, top = 0), flow.place(span = 1, height = 50))
+        assertEquals(MasonryPlacement(column = 2, top = 0), flow.place(span = 1, height = 80))
+        // Column 1 is shortest (50 + gap), so the next card fills it instead of leaving a hole.
+        assertEquals(MasonryPlacement(column = 1, top = 60), flow.place(span = 1, height = 40))
+        // Now column 2 is shortest.
+        assertEquals(MasonryPlacement(column = 2, top = 90), flow.place(span = 1, height = 40))
+        // A wide card takes two columns and starts below the higher of the two.
+        assertEquals(MasonryPlacement(column = 0, top = 110), flow.place(span = 2, height = 30))
+        assertEquals(140, flow.bottom)
+    }
+
+    @Test fun aFeedForPhonesIsNotChangedByMasonry() {
+        val feed = Fixtures.homeFeed
+        val entries = masonryEntries(feed, columns = 2)
+        assertTrue("wide cards need three columns", entries.none { it.span > 2 })
+        assertEquals(feed.items.map { it.id }.distinct(), entries.flatMap { e -> e.items.map { it.id } }.distinct())
+    }
+}

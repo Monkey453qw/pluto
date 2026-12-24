@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,14 +48,9 @@ import app.pluto.data.Accent
 import app.pluto.data.AudioQuality
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import app.pluto.data.PLAYBACK_SPEEDS
 import app.pluto.data.MiniPlayer
-import app.pluto.data.PlayerButton
 import app.pluto.data.ThemeMode
 import app.pluto.data.Transport
 import app.pluto.data.VideoQuality
@@ -84,8 +78,6 @@ import app.pluto.ui.theme.LocalWash
 import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.accentColor
-import app.pluto.ui.player.buttonIcon
-import app.pluto.ui.components.SheetLabel
 import app.pluto.update.Updates
 import app.pluto.util.Format
 import coil3.SingletonImageLoader

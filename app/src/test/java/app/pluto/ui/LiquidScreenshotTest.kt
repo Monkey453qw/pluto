@@ -205,7 +205,8 @@ class LiquidScreenshotTest {
         // Up the page to the first of Up next.
         rule.onRoot().performTouchInput { swipe(Offset(width * 0.5f, height * 0.85f), Offset(width * 0.5f, height * 0.45f), 400) }
         settle(6)
-        rule.onAllNodes(hasText(Fixtures.videos[1].title)).onFirst().performClick()
+        // The watch page's own up-next row, not the matching Home card underneath the sheet.
+        rule.onNode(hasText(Fixtures.videos[1].title) and hasText("1 day ago", substring = true)).performClick()
         frames(128)
         capture("78_liquid_handoff_up_next_mid_flight")
         settle()

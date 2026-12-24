@@ -73,6 +73,8 @@ import app.pluto.ui.components.tabletMasonry
 import app.pluto.ui.navigation.Tab
 import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -117,6 +119,20 @@ fun HomeScreen() {
     val feed = state.feed
     val layout = LocalWindowLayout.current
     val columns = layout.columns(PageWidth.Feed)
+    // On a tablet the whole feed is one masonry item, so its footer coming into view is the near-end signal.
+    LaunchedEffect(listState, layout.wide, model) {
+        if (!layout.wide) return@LaunchedEffect
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            info.totalItemsCount > 0 && last?.index == info.totalItemsCount - 1 && last.offset + last.size <= info.viewportEndOffset + 600
+        }.distinctUntilChanged().collectLatest { near ->
+            while (near) {
+                model.loadMore()
+                delay(1_000)
+            }
+        }
+    }
 
     fun loaderFor(chip: Chip?): (suspend (Boolean) -> Feed)? {
         if (chip == null) return null
@@ -201,7 +217,7 @@ fun HomeScreen() {
             tab = Tab.HOME,
             refreshing = state.refreshing,
             onRefresh = ::retry,
-            onNearEnd = model::loadMore,
+            onNearEnd = if (layout.wide) null else model::loadMore,
             onShown = model::refreshIfStale,
             onAtTop = model::readerAt,
         ) {

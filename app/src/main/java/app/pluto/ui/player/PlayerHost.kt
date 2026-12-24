@@ -681,7 +681,9 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                             }
                         },
                 ) {
-                    WatchContent(app, palette, split = if (split) WatchSplit(with(density) { fullH.toDp() }, with(density) { fullW.toDp() }) else null)
+                    CompositionLocalProvider(LocalOpenChapters provides { chaptersOpen = true }) {
+                        WatchContent(app, palette, split = if (split) WatchSplit(with(density) { fullH.toDp() }, with(density) { fullW.toDp() }) else null)
+                    }
                 }
             }
         }

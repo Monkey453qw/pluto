@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
@@ -159,6 +160,21 @@ class ScreenshotTest {
 
     @Test fun comments() = shoot("04_comments", setup = { it.sheet.progress.snapTo(1f) }, after = {
         rule.onAllNodes(hasContentDescription("Comments")).onFirst().performClick()
+    })
+
+    @Test fun commentsSearch() = shoot("04b_comments_search", setup = { it.sheet.progress.snapTo(1f) }, after = {
+        rule.onAllNodes(hasContentDescription("Comments")).onFirst().performClick()
+        settle(4)
+        rule.onNodeWithContentDescription("Search comments").performTextInput("deck")
+        settle(4)
+        rule.onNodeWithText("Which wood treatment did you end up using for the deck?").assertExists()
+        rule.onNodeWithText("4:20 rain sounds on the tin roof, perfect.").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Clear search").performClick()
+        settle(4)
+        rule.onNodeWithText("4:20 rain sounds on the tin roof, perfect.").assertExists()
+        rule.onNodeWithContentDescription("Search comments").performTextInput("zzzz-no-match")
+        settle(4)
+        rule.onNodeWithText("No comments match your search.").assertExists()
     })
 
     @Test fun search() {

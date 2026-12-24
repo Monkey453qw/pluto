@@ -8,15 +8,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,12 +36,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Chapter
 import app.pluto.ui.AppState
+import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.haptics.Haptic
@@ -53,7 +59,7 @@ private val Badge = RoundedCornerShape(8.dp)
 
 /** The video's parts in order, each a picture to jump to. The one playing shows how far along it is, and the strip keeps up with it. */
 @Composable
-internal fun ChapterStrip(app: AppState, chapters: List<Chapter>, palette: ArtworkPalette) {
+internal fun ChapterStrip(app: AppState, chapters: List<Chapter>, palette: ArtworkPalette, onAsk: () -> Unit = {}) {
     val parts = remember(chapters) { chapters.distinctBy { it.startMs } }
     val position = rememberPosition(app.connection, 500)
     val playing by remember(parts) { derivedStateOf { parts.indexOfLast { it.startMs <= position.longValue } } }
@@ -66,10 +72,31 @@ internal fun ChapterStrip(app: AppState, chapters: List<Chapter>, palette: Artwo
         val to = (playing - 1).coerceAtLeast(0)
         if (reduce) list.scrollToItem(to) else list.animateScrollToItem(to)
     }
-    LazyRow(
-        Modifier.fillMaxWidth(), list, PaddingValues(horizontal = PAGE_GUTTER, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), flingBehavior = rememberSnapFlingBehavior(list),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Chapters", style = MaterialTheme.typography.titleLarge, color = palette.onBackground,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(palette.onBackground.copy(alpha = 0.08f))
+                    .border(0.75.dp, palette.onBackground.copy(alpha = 0.12f), RoundedCornerShape(50))
+                    .clickable(null, TilePress, role = Role.Button, onClickLabel = "Open Chapters & Ask") { haptics.play(Haptic.Tap); onAsk() }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(OrielIcons.Chapters, null, tint = palette.onBackground, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Chapters & Ask", style = MaterialTheme.typography.labelMedium, color = palette.onBackground)
+            }
+        }
+        LazyRow(
+            Modifier.fillMaxWidth(), list, PaddingValues(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), flingBehavior = rememberSnapFlingBehavior(list),
+        ) {
         itemsIndexed(parts, key = { _, part -> part.startMs }) { i, part ->
             val on = i == playing
             Column(
@@ -103,5 +130,6 @@ internal fun ChapterStrip(app: AppState, chapters: List<Chapter>, palette: Artwo
                 )
             }
         }
+    }
     }
 }
