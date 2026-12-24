@@ -192,8 +192,8 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
         }
         if (graph.telemetry.available && graph.settings.current.telemetry == null) {
             kotlinx.coroutines.delay(4_000)
-            // Never over an alert or a report already open: it waits its turn.
-            snapshotFlow { app.alert == null && app.report == null }.first { it }
+            // Never over an alert, a report or the first-launch tour: it waits its turn.
+            snapshotFlow { app.alert == null && app.report == null && !app.quickTour }.first { it }
             app.alert = AlertSpec(
                 "Help improve Oriel?",
                 "Share anonymous usage counts: app opens, which features get used, crashes, and the app and Android version. Never what you watch or search, and nothing tied to you or your account. You can change this in Settings.",
@@ -210,7 +210,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
         val crash = withContext(Dispatchers.IO) { CrashLog.unasked(graph.context) }
         if (crash != null) {
             kotlinx.coroutines.delay(1_500)
-            snapshotFlow { app.alert == null && app.report == null }.first { it }
+            snapshotFlow { app.alert == null && app.report == null && !app.quickTour }.first { it }
             // Remembered before it's shown: if showing it went wrong too, it isn't asked again and again.
             withContext(Dispatchers.IO) { CrashLog.markAsked(graph.context, crash.time) }
             app.alert = AlertSpec(

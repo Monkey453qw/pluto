@@ -109,6 +109,26 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Remembers the window's own brightness once, then restores it when fullscreen ends or the controls leave. */
+private class WindowBrightness {
+    private var original: Float? = null
+
+    fun set(window: android.view.Window, value: Float) {
+        if (original == null) original = window.attributes.screenBrightness
+        val attrs = window.attributes
+        attrs.screenBrightness = value
+        window.attributes = attrs
+    }
+
+    fun restore(window: android.view.Window) {
+        val back = original ?: return
+        original = null
+        val attrs = window.attributes
+        attrs.screenBrightness = back
+        window.attributes = attrs
+    }
+}
+
 /** The playing position, refreshed every [intervalMs] while composed. Read it in draw/layout lambdas where possible. */
 @Composable
 fun rememberPosition(connection: PlayerConnection, intervalMs: Long = 200): MutableLongState {
@@ -216,6 +236,11 @@ fun VideoControls(
     var gestureLevel by remember { mutableFloatStateOf(0.5f) }
     var gestureShown by remember { mutableStateOf(false) }
     var gestureHideJob by remember { mutableStateOf<Job?>(null) }
+    // The fullscreen brightness swipe overrides only this window; put the original back when fullscreen ends.
+    val brightness = remember { WindowBrightness() }
+    DisposableEffect(mode) {
+        if (mode == ControlsMode.Fullscreen) onDispose { brightness.restore(app.activity.window) } else onDispose {}
+    }
     DisposableEffect(Unit) { onDispose { if (boosting) connection.setSpeed(speedBefore); gestureHideJob?.cancel() } }
 
     Box(
@@ -350,9 +375,7 @@ fun VideoControls(
                                     }
                                     brightDrag -> {
                                         val value = (brightnessAt - delta.y / size.height * 1.4f).coerceIn(0.01f, 1f)
-                                        val attrs = window.attributes
-                                        attrs.screenBrightness = value
-                                        window.attributes = attrs
+                                        brightness.set(window, value)
                                         gestureKind = -1
                                         gestureLevel = value
                                         gestureShown = true

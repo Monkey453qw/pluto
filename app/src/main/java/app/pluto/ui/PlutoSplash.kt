@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,18 +68,34 @@ private val Dissolve = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private fun phase(t: Float, from: Int, to: Int, easing: Easing = Glide) =
     easing.transform(((t - from) / (to - from)).coerceIn(0f, 1f))
 
+/** Plain holder so saving the clock every frame does not recompose the splash. */
+private class SplashClock(var value: Float)
+
+private val SplashClockSaver = Saver<SplashClock, Float>(save = { it.value }, restore = { SplashClock(it) })
+
 /** Wrap the app with this. The splash plays once per launch, not on rotation. */
 @Composable
 fun PlutoSplashHost(isReady: Boolean = true, content: @Composable () -> Unit) {
     var done by rememberSaveable { mutableStateOf(false) }
-    val clock = remember { Animatable(if (done) END.toFloat() else 0f) }
+    val saved = rememberSaveable(saver = SplashClockSaver) { SplashClock(if (done) END.toFloat() else 0f) }
+    val clock = remember { Animatable(if (done) END.toFloat() else saved.value) }
     val ready by rememberUpdatedState(isReady)
+
+    // Keep the timeline across recreation so a rotation resumes where it was.
+    LaunchedEffect(clock) { snapshotFlow { clock.value }.collect { saved.value = it } }
 
     LaunchedEffect(Unit) {
         if (done) return@LaunchedEffect
-        clock.animateTo(HOLD.toFloat(), tween((HOLD / SPEED).roundToInt(), easing = LinearEasing))
+        if (clock.value < HOLD) {
+            val left = ((HOLD - clock.value) / SPEED).roundToInt().coerceAtLeast(1)
+            clock.animateTo(HOLD.toFloat(), tween(left, easing = LinearEasing))
+        }
         snapshotFlow { ready }.first { it } // rests at the landing pose if the app is still loading
-        clock.animateTo(END.toFloat(), tween(((END - HOLD) / SPEED).roundToInt(), easing = LinearEasing))
+        if (clock.value < END) {
+            val left = ((END - clock.value) / SPEED).roundToInt().coerceAtLeast(1)
+            clock.animateTo(END.toFloat(), tween(left, easing = LinearEasing))
+        }
+        saved.value = END.toFloat()
         done = true
     }
 
