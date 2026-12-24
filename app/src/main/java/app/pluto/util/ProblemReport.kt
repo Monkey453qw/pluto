@@ -73,7 +73,7 @@ object CrashSignature {
     private fun root(t: Throwable): Throwable = generateSequence(t) { it.cause }.take(16).last()
 
     private const val OWN = "app.pluto."
-    private val ANR_FRAME = Regex("""at (app\.oriel\.[^\s(]+)\(([^)]*)\)""")
+    private val ANR_FRAME = Regex("""at (app\.pluto\.[^\s(]+)\(([^)]*)\)""")
 }
 
 /** The trail of recent errors: one line each, newest last; a repeat moves to the end and counts up rather than filling it. */

@@ -45,7 +45,7 @@ class IssueLinkTest {
     @Test fun aCrashIsTitledByItsException() {
         val p = params(build(ReportKind.CRASH, "", signature = "IllegalStateException @ ui.Foo.bar(Foo.kt:1)").url)
         assertEquals("Crash: IllegalStateException", p["title"])
-        assertEquals("Oriel closed unexpectedly.", p["what"])
+        assertEquals("Pluto closed unexpectedly.", p["what"])
     }
 
     @Test fun withoutDiagnosticsThereIsNoReportField() {

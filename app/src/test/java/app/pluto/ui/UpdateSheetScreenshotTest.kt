@@ -85,7 +85,7 @@ class UpdateSheetScreenshotTest {
         shoot("unverified_light", ThemeMode.LIGHT, UpdateStep.Failed(UpdateProblem.UNVERIFIED))
         rule.mainClock.autoAdvance = true
         rule.onAllNodes(hasText("Open on GitHub")).onLast().performClick()
-        assertEquals(listOf("https://github.com/khush2003/oriel/releases/tag/v9.1.0"), log)
+        assertEquals(listOf("https://github.com/Monkey453qw/pluto/releases/tag/v9.1.0"), log)
     }
 
     @Test fun buttonsDoWhatTheySay() {

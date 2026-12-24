@@ -304,14 +304,19 @@ class ScreenshotTest {
         }
     }
 
-    /** Fullscreen, then one finger down the picture: back to the watch page, as YouTube does. */
+    /** Fullscreen: a swipe down in the centre strip leaves it, while a left-side swipe changes brightness and keeps fullscreen. */
     @Test @Config(qualifiers = "w915dp-h412dp-xhdpi")
     fun swipeDownLeavesFullscreen() {
         shoot("17_fullscreen_swiped_down", setup = { it.sheet.progress.snapTo(1f); it.sheet.fullscreen = true }, after = {
             assertTrue("starts in fullscreen", appState!!.sheet.fullscreen)
+            // The left half is now the brightness gesture: a vertical swipe there must not exit fullscreen.
             rule.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.25f), Offset(width * 0.3f, height * 0.75f), 250) }
+            settle(4)
+            assertTrue("a left-side vertical swipe keeps fullscreen", appState!!.sheet.fullscreen)
+            // The centre strip (0.45..0.55 of the width) is the pull down out of fullscreen.
+            rule.onRoot().performTouchInput { swipe(Offset(width * 0.5f, height * 0.25f), Offset(width * 0.5f, height * 0.75f), 250) }
         })
-        assertFalse("a swipe down leaves fullscreen", appState!!.sheet.fullscreen)
+        assertFalse("a centre swipe down leaves fullscreen", appState!!.sheet.fullscreen)
     }
 
     /** Holding for 2x and then moving the finger down is still the hold, not the swipe out. */
@@ -712,7 +717,7 @@ class ScreenshotTest {
             rule.onAllNodes(hasText("Preview report")).onFirst().performClick()
             settle(8)
         })
-        assertEquals("preview text", 1, count(hasText("Oriel problem report", substring = true)))
+        assertEquals("preview text", 1, count(hasText("Pluto problem report", substring = true)))
     }
 
     private companion object {

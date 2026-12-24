@@ -33,7 +33,7 @@ class ProblemReportTest {
     @Test fun reportHasEverythingInOrder() {
         val text = ProblemReport.compose(input())
         val order = listOf(
-            "Oriel problem report: A video won't play",
+            "Pluto problem report: A video won't play",
             "The video stops after a few seconds.",
             "Video: https://youtu.be/dQw4w9WgXcQ",
             "App: Oriel 0.9.2-alpha (16), release",

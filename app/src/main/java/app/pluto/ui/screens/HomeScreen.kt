@@ -165,8 +165,8 @@ fun HomeScreen() {
                     MessageState(feed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
                 }
                 feed != null -> {
-                    if (state.loading) cardSkeletons(5, columns, feedLayout) else if (layout.tablet) {
-                        // Tablets, portrait or landscape: an irregular masonry of videos, Shorts and posts.
+                    if (state.loading) cardSkeletons(5, columns, feedLayout) else if (layout.wide) {
+                        // A wide tablet, portrait or landscape: an irregular masonry of videos, Shorts and posts.
                         tabletMasonry(feed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
                     } else {
                         feedShelves(feed, keyPrefix = "home", columns = columns, shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic)

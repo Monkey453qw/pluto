@@ -302,13 +302,14 @@ class TabletScreenshotTest {
 
     /**
      * The window turned from landscape to portrait while the app is open (or split to half): the
-     * feed re-lays itself out in place, three columns to two, with no new composition from outside.
+     * feed re-lays itself out in place, from a three-column masonry to two, and a phone-width
+     * window falls back to the phone feed, with no new composition from outside.
      */
     @Test fun turningTheTabletRelaysTheFeed() {
         seedLibrary()
         // The seeded history is the feed's own videos, which Home doesn't list again.
         graph.library.clearHistory()
-        // Tall, so the feed's second row of titles is on screen to be measured.
+        // Tall, so the feed's first rows of titles are on screen to be measured.
         var window by mutableStateOf(DpSize(1280.dp, 1500.dp))
         val info = object : WindowInfo {
             override val isWindowFocused = true
@@ -322,17 +323,33 @@ class TabletScreenshotTest {
             }
         }
         settle()
-        fun y(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.top
-        val first = "Restoring a rusted bicycle back to new"
-        val third = "Learning the piano in one year: progress diary"
-        assertTrue("three across in landscape", y(third) == y(first))
+        // The first three cards of the feed's first shelf, as laid out by the masonry.
+        fun bounds(title: String) = rule.onAllNodes(hasText(title)).onFirst().fetchSemanticsNode().boundsInRoot
+        val first = "Building a tiny cabin by the lake in 30 days"
+        val second = "I tried cooking every recipe from a 1950s cookbook"
+        val third = "The quiet engineering behind city bridges"
+        val a = bounds(first)
+        val b = bounds(second)
+        val c = bounds(third)
+        assertTrue("three across in landscape: each card in its own column", b.left > a.left && c.left > b.left)
+        assertEquals("the three land on the first row", a.top, b.top)
+        assertEquals("the third card shares the first row", a.top, c.top)
         window = DpSize(800.dp, 1500.dp)
         settle(20)
         rule.onRoot().captureRoboImage("build/screenshots/tablet_43_turned_portrait.png")
-        assertTrue("two across once turned: the third wraps", y(third) > y(first))
+        val a2 = bounds(first)
+        val b2 = bounds(second)
+        val c2 = bounds(third)
+        assertTrue("two across once turned", b2.left > a2.left)
+        assertEquals("the first two share the top row", a2.top, b2.top)
+        assertTrue("the third wraps below them", c2.top > a2.top)
+        assertTrue("the third sits in one of the two columns", c2.left == a2.left || c2.left == b2.left)
         window = DpSize(412.dp, 1500.dp)
         settle(20)
-        assertTrue("one column in a phone-width window", rule.onNodeWithText(first).fetchSemanticsNode().boundsInRoot.width > 300f)
+        assertTrue(
+            "a phone-width window keeps a wide card in the phone feed",
+            rule.onNodeWithText("Restoring a rusted bicycle back to new").fetchSemanticsNode().boundsInRoot.width > 300f,
+        )
         rule.onRoot().captureRoboImage("build/screenshots/tablet_44_split_to_phone_width.png")
     }
 
