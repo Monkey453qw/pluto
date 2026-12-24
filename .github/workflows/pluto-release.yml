@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, e.g. v1.0.0 (must match versionName)"
+        description: "Release tag, e.g. v1.1.0 (must match versionName)"
         required: true
-        default: "v1.0.0"
+        default: "v1.1.0"
+      notes:
+        description: "What's new text for this release (shown in the app)"
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -68,9 +72,13 @@ jobs:
           mkdir -p dist
           apk="app/build/outputs/apk/release/app-arm64-v8a-release.apk"
           [ -f "$apk" ] || { echo "no arm64-v8a release APK"; exit 1; }
-          cp "$apk" "dist/Pluto-$TAG-arm64-v8a.apk"
+          version="${TAG#v}"
+          built=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          [ "$built" = "$version" ] || { echo "tag $TAG does not match versionName $built"; exit 1; }
+          name="Pluto-$version-arm64-v8a.apk"
+          cp "$apk" "dist/$name"
           (cd dist && sha256sum *.apk | tee SHA256SUMS.txt)
-          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs "dist/Pluto-$TAG-arm64-v8a.apk"
+          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs "dist/$name"
       - name: Remove the signing key
         if: always()
         run: rm -rf "$RUNNER_TEMP/signing"
@@ -98,5 +106,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
           REPO: ${{ github.repository }}
+          NOTES: ${{ inputs.notes }}
         run: |
-          gh release create "$TAG" --repo "$REPO" --title "Pluto ${TAG#v}" --notes "Pluto ${TAG#v} release build. Signed arm64-v8a APK." dist/Pluto-"$TAG"-arm64-v8a.apk dist/SHA256SUMS.txt
+          version="${TAG#v}"
+          notes="$NOTES"
+          [ -n "$notes" ] || notes="$version is here. This build installs over your current Pluto and keeps your data."
+          gh release create "$TAG" --repo "$REPO" --title "Pluto $version" --notes "$notes" "dist/Pluto-$version-arm64-v8a.apk" dist/SHA256SUMS.txt
