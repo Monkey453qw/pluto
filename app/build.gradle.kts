@@ -16,12 +16,12 @@ val hostQuickJs = tasks.register<Sync>("hostQuickJs") {
 }
 
 android {
-    namespace = "app.oriel"
+    namespace = "app.pluto"
     // Compose is compiled against 37.1; runtime behaviour targets 36.
     compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
-        applicationId = "app.oriel"
+        applicationId = "app.pluto"
         minSdk = 26
         targetSdk = 36
         versionCode = 27

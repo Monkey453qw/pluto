@@ -12,8 +12,8 @@
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 -keepclassmembers class **$$serializer { *; }
 -keepclasseswithmembers class * { kotlinx.serialization.KSerializer serializer(...); }
--keep,includedescriptorclasses class app.oriel.**$$serializer { *; }
--keepclassmembers class app.oriel.** { *** Companion; }
+-keep,includedescriptorclasses class app.pluto.**$$serializer { *; }
+-keepclassmembers class app.pluto.** { *** Companion; }
 
 # Ktor / OkHttp
 -dontwarn org.slf4j.**

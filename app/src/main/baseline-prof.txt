@@ -7,8 +7,8 @@
 # docs/RELEASING.md ("Baseline profile").
 
 # The app: startup, every screen, the player and the data layer.
-HSPLapp/oriel/**;->**(**)**
-Lapp/oriel/**;
+HSPLapp/pluto/**;->**(**)**
+Lapp/pluto/**;
 
 # The UI toolkit: its own profiles leave out much of what these screens use (shapes, draw caches,
 # text, gestures), which then runs interpreted the first time a page or sheet is built.

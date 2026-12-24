@@ -39,17 +39,17 @@ During iteration, choose the relevant offline test class instead of rebuilding e
 
 ```sh
 # Parsers and search parameters
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :core:test --tests 'app.oriel.core.SearchParamsTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :core:test --tests 'app.pluto.core.SearchParamsTest'
 # Audio-track selection
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.oriel.playback.AudioTrackChoiceTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.pluto.playback.AudioTrackChoiceTest'
 # Feed state and refresh
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.oriel.ui.FeedModelTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.pluto.ui.FeedModelTest'
 # Stored-data compatibility
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.oriel.data.StoredDataTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.pluto.data.StoredDataTest'
 # Player gestures
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.oriel.ui.PlayerGestureTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.pluto.ui.PlayerGestureTest'
 # Privacy scrubbing
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.oriel.util.ScrubberTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest --tests 'app.pluto.util.ScrubberTest'
 ./gradlew --stop
 ```
 
@@ -57,7 +57,7 @@ During iteration, choose the relevant offline test class instead of rebuilding e
 runs, in `app/build/frames`. Compare runs on one machine; they aren't a phone's frame times.
 
 ```sh
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest -Pframes=true --tests 'app.oriel.ui.FrameCostTest'
+./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:testDebugUnitTest -Pframes=true --tests 'app.pluto.ui.FrameCostTest'
 ```
 
 These are examples, not complete coverage for each area. For tooling/docs changes, start with
@@ -85,7 +85,7 @@ substitute. Do not clear an existing installation's data or uninstall it without
 
 1. Install the matching debug APK from `app/build/outputs/apk/debug/` (or the universal APK).
    To judge smoothness install `:app:assembleDev`'s (`outputs/apk/dev/`) instead: a debug build runs Compose unoptimised.
-   The debug package is `app.oriel.debug`; open Oriel's debug app. Keep release data intact.
+   The debug package is `app.pluto.debug`; open Oriel's debug app. Keep release data intact.
 2. Launch signed out. Check Home, search, results, a watch page, comments and Back navigation.
    Scroll and switch tabs; check that loading and failure states let the user recover.
 3. Play an ordinary public video. Check audio and picture, pause/resume, seeking, quality and

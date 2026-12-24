@@ -79,13 +79,13 @@ emulator attached, add a `:baselineprofile` module (`androidx.baselineprofile` p
 CI has no device, so the module isn't kept in the repository.
 
 A sideloaded build runs uncompiled until the phone's next background dexopt, usually overnight. To
-judge its smoothness, compile it first (`app.oriel.debug` is the dev build). Without the broadcast
+judge its smoothness, compile it first (`app.pluto.debug` is the dev build). Without the broadcast
 there is no profile yet, and the compile reports success but does nothing:
 
 ```
-adb shell am broadcast --include-stopped-packages -a androidx.profileinstaller.action.INSTALL_PROFILE app.oriel.debug/androidx.profileinstaller.ProfileInstallReceiver
-adb shell cmd package compile -m speed-profile -f app.oriel.debug
-adb shell dumpsys package dexopt | grep -A 2 app.oriel.debug   # status=speed-profile
+adb shell am broadcast --include-stopped-packages -a androidx.profileinstaller.action.INSTALL_PROFILE app.pluto.debug/androidx.profileinstaller.ProfileInstallReceiver
+adb shell cmd package compile -m speed-profile -f app.pluto.debug
+adb shell dumpsys package dexopt | grep -A 2 app.pluto.debug   # status=speed-profile
 ```
 
 ## Secrets the release workflow needs

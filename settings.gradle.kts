@@ -25,6 +25,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Oriel"
+rootProject.name = "Pluto"
 include(":core")
 include(":app")

@@ -60,7 +60,7 @@ check "WebView debugging only in debug builds" 'setWebContentsDebuggingEnabled\(
 check "No world-readable or world-writable files" 'MODE_WORLD_(READABLE|WRITEABLE)'
 # The updater installs code from the internet: it must keep checking the release's SHA256SUMS.txt
 # and that the APK is signed like the installed app (docs/RELEASING.md).
-update=$(git ls-files --cached --others --exclude-standard -- 'app/src/main/java/app/oriel/update/*.kt')
+update=$(git ls-files --cached --others --exclude-standard -- 'app/src/main/java/app/pluto/update/*.kt')
 if [ -n "$update" ]; then
   if grep -q 'SHA256SUMS' $update && grep -q 'MessageDigest' $update && grep -q 'GET_SIGNING_CERTIFICATES' $update; then
     pass "Updates are checked against SHA256SUMS.txt and the app's signing certificate"
@@ -106,8 +106,8 @@ n='(0|[1-9][0-9]*)'
 semver="^$n\\.$n\\.$n(-(beta|rc)\\.[1-9][0-9]*)?$"
 if [[ "$version" =~ $semver ]]; then pass "Version $version is strict SemVer (docs/RELEASING.md)"; else fail "Version '$version' isn't strict SemVer: MAJOR.MINOR.PATCH, optionally -beta.N or -rc.N (docs/RELEASING.md)"; fi
 
-if grep -q 'Made by khush2003' app/src/main/java/app/oriel/ui/screens/SettingsScreen.kt \
-  && grep -q 'Oriel © 2026 khush2003' app/src/main/java/app/oriel/ui/screens/SettingsScreen.kt \
+if grep -q 'Made by khush2003' app/src/main/java/app/pluto/ui/screens/SettingsScreen.kt \
+  && grep -q 'Oriel © 2026 khush2003' app/src/main/java/app/pluto/ui/screens/SettingsScreen.kt \
   && grep -q 'Copyright (C) 2026 khush2003' NOTICE; then
   pass "Author credit and copyright are intact (NOTICE, section 7(b))"
 else

@@ -7,7 +7,7 @@
         errorLine1="        return runtimeShaders.getOrPut(key) { RuntimeShader(string) }"
         errorLine2="                                              ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/ui/glass/backdrop/RuntimeShaderCache.kt"
+            file="src/main/java/app/pluto/ui/glass/backdrop/RuntimeShaderCache.kt"
             line="24"
             column="47"/>
     </issue>
@@ -51,7 +51,7 @@
         errorLine1="        val owner = nav.currentBackStack.value.asReversed().firstNotNullOfOrNull { it.tabRoot() }"
         errorLine2="                        ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/ui/AppState.kt"
+            file="src/main/java/app/pluto/ui/AppState.kt"
             line="404"
             column="25"/>
     </issue>
@@ -62,7 +62,7 @@
         errorLine1="    val backStack by nav.currentBackStack.collectAsState()"
         errorLine2="                         ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/ui/OrielRoot.kt"
+            file="src/main/java/app/pluto/ui/OrielRoot.kt"
             line="155"
             column="26"/>
     </issue>
@@ -70,10 +70,10 @@
     <issue
         id="UnsafeOptInUsageError"
         message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    val abr by lazy { app.oriel.playback.Abr(context) }"
+        errorLine1="    val abr by lazy { app.pluto.playback.Abr(context) }"
         errorLine2="                                         ~~~">
         <location
-            file="src/main/java/app/oriel/AppGraph.kt"
+            file="src/main/java/app/pluto/AppGraph.kt"
             line="193"
             column="42"/>
     </issue>
@@ -84,7 +84,7 @@
         errorLine1="            val activity = LocalContext.current as Activity"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/test/java/app/oriel/ui/ScreenshotTest.kt"
+            file="src/test/java/app/pluto/ui/ScreenshotTest.kt"
             line="130"
             column="28"/>
     </issue>
@@ -95,7 +95,7 @@
         errorLine1="fun LazyItemScope.feedItem(): Modifier ="
         errorLine2="                  ~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/ui/components/Cards.kt"
+            file="src/main/java/app/pluto/ui/components/Cards.kt"
             line="514"
             column="19"/>
     </issue>
@@ -124,7 +124,7 @@
         errorLine1="        prefs.edit().putLong(if (metered) KEY_CELL else KEY_WIFI, (estimate * 0.85).toLong().coerceIn(MIN, MAX)).apply()"
         errorLine2="        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/playback/Abr.kt"
+            file="src/main/java/app/pluto/playback/Abr.kt"
             line="61"
             column="9"/>
     </issue>
@@ -135,7 +135,7 @@
         errorLine1="        session.edit().putString(KEY_LOCALE, applied).apply()"
         errorLine2="        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/AppGraph.kt"
+            file="src/main/java/app/pluto/AppGraph.kt"
             line="268"
             column="9"/>
     </issue>
@@ -146,7 +146,7 @@
         errorLine1="        override fun putString(key: String, value: String) = prefs.edit().putString(key, value).apply()"
         errorLine2="                                                             ~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/AppGraph.kt"
+            file="src/main/java/app/pluto/AppGraph.kt"
             line="279"
             column="62"/>
     </issue>
@@ -157,7 +157,7 @@
         errorLine1="        override fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()"
         errorLine2="                                                         ~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/AppGraph.kt"
+            file="src/main/java/app/pluto/AppGraph.kt"
             line="281"
             column="58"/>
     </issue>
@@ -168,7 +168,7 @@
         errorLine1="        val uri = Uri.parse(url.trim())"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/ui/AppState.kt"
+            file="src/main/java/app/pluto/ui/AppState.kt"
             line="325"
             column="19"/>
     </issue>
@@ -179,7 +179,7 @@
         errorLine1="        val uri = Uri.parse(url.trim())"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/app/oriel/ui/AppState.kt"
+            file="src/main/java/app/pluto/ui/AppState.kt"
             line="491"
             column="19"/>
     </issue>

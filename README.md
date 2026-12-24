@@ -2,7 +2,7 @@
 
 # Pluto
 
-A YouTube client for Android with a liquid glass interface. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It's for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
+Pluto is a YouTube client for Android with a liquid glass interface. It is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), based on Oriel by khush2003. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It's for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
 
 **[Get the latest release](https://github.com/Monkey453qw/pluto/releases/latest)** · Android 10 or newer · Free, GPL-3.0, no ads
 
@@ -17,9 +17,9 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 
 ## Features
 
-- **Player.** One video surface moves between the watch page, fullscreen and a floating picture-in-picture window, following the finger. Double-tap to seek, hold to speed up, and scrub with frame previews, chapters and SponsorBlock segments.
+- **Player.** One video surface moves between the watch page, fullscreen and a floating picture-in-picture window, following the finger. Double-tap to seek, slide anywhere to seek, hold to speed up (1.25× to 4×), fullscreen brightness and volume swipes, a larger fullscreen seekbar, a tap on the time label to switch between time spent and time left, a chapters/Ask panel that also works from the description or the transcript, and scrub with frame previews, chapters and SponsorBlock segments. Player buttons can be customised for portrait and fullscreen.
 - **Background play.** Sound carries on with the screen off, from the notification, Bluetooth and Android Auto, or in Android's picture-in-picture.
-- **Quality.** 144p to 2160p, set per network, with a data saver. Auto adapts as it plays. Audio tracks (original language preferred), captions with auto-translate, speed up to 4×, loop and a sleep timer.
+- **Quality.** 144p to 2160p, set per network, with a data saver. Auto adapts as it plays. Audio tracks (original language preferred), captions with auto-translate, speed up to 4× with a default and last-used speed, loop and a sleep timer.
 - **No ad breaks.**
 - **Watch page.** Description, chapters you can tap, comments with replies and sorting (signed in, you can write them too), the playlist panel, related videos and Autoplay.
 - **Shorts.** A vertical pager with comments, sounds and scrubbing.
@@ -28,7 +28,8 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Channels and playlists.** Channel tabs, sorting and About; playlists you can play, shuffle and save; local playlists you can rename and reorder.
 - **Library.** History you can search and pause, Watch later, likes, playlists and a notifications inbox. Changes work offline; signed in, they're mirrored to your account, and what you watch reaches your YouTube history.
 - **Accounts.** A Guest and several signed-in accounts, each with its own library.
-- **Phones and tablets.**
+- **Phones and tablets.** Phones keep their rows; tablets get an irregular masonry grid of videos, Shorts and posts.
+- **Home.** A glass category box opens a list of topics.
 - **Community extras.** SponsorBlock and Return YouTube Dislike; both can be turned off.
 - **Appearance.** Light, dark and true black, with seven accent colours. Liquid glass and liquid motion each have a switch, as do Reduce motion and Solid surfaces.
 
@@ -61,7 +62,7 @@ Start with [`CONTRIBUTING.md`](CONTRIBUTING.md), then [`docs/SCOPE.md`](docs/SCO
 
 ## Licence
 
-Oriel © 2026 [khush2003](https://github.com/khush2003). Pluto is a modified version of Oriel and stays under the GNU GPL v3.0 only (`LICENSE`), with the additional attribution terms under the GPL's section 7 (`NOTICE`). You can use, study, change and share Pluto, including commercially, as long as you keep the source open under the same terms, keep the credit to khush2003 (in the app's About screen and in this README), and keep a modified version under its own name, icon and app ID. Oriel's name and logo belong to khush2003; see `TRADEMARKS.md`.
+Oriel © 2026 [khush2003](https://github.com/khush2003). Pluto is a fork of Oriel, based on Oriel by khush2003 ([https://github.com/khush2003/oriel](https://github.com/khush2003/oriel)), and stays under the GNU GPL v3.0 only (`LICENSE`), with the additional attribution terms under the GPL's section 7 (`NOTICE`). You can use, study, change and share Pluto, including commercially, as long as you keep the source open under the same terms, keep the credit to khush2003 (in the app's About screen and in this README), and keep a modified version under its own name, icon and app ID. Oriel's name and logo belong to khush2003; see `TRADEMARKS.md`.
 
 Oriel and Pluto use InnerTubeX (GPL-3.0), and adapt code and design from [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0); those parts stay under their authors' terms. The liquid-glass backdrop is Kyant's library (Apache-2.0), and those files keep its header. `THIRD_PARTY.md` lists every source, library, font and data set with its licence; licence texts are in `LICENSES/`.
 
