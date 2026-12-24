@@ -1,18 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-  <!-- Oriel's mark: three nested arcs opening to the right around a dot. Mirrors the launcher icon in app/src/main/res/drawable. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+  <!-- Oriel's mark: a tilted O, thick at the sides and thin at the ends. Mirrors the launcher icon in app/src/main/res/drawable. -->
   <defs>
-    <radialGradient id="bg" cx="40" cy="36" r="90" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1E1630"/><stop offset="1" stop-color="#0B0B0F"/>
-    </radialGradient>
-    <linearGradient id="a1" x1="28" y1="28" x2="80" y2="80" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF7A59"/><stop offset="1" stop-color="#B14DFF"/></linearGradient>
-    <linearGradient id="a2" x1="35" y1="35" x2="73" y2="73" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF5A7A"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
-    <linearGradient id="a3" x1="42" y1="42" x2="66" y2="66" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF4F6D"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient>
+    <radialGradient id="bg" cx="44" cy="30" r="84" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#232326"/><stop offset=".6" stop-color="#111113"/><stop offset="1" stop-color="#08080A"/></radialGradient>
+    <linearGradient id="o" x1="40" y1="30" x2="68" y2="80" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF"/><stop offset="1" stop-color="#C9C9D1"/></linearGradient>
   </defs>
-  <rect width="108" height="108" rx="24" fill="url(#bg)"/>
-  <g fill="none" stroke-width="5" stroke-linecap="round">
-    <path d="M72.38,35.62 A26,26 0 1,0 72.38,72.38" stroke="url(#a1)"/>
-    <path d="M67.43,40.57 A19,19 0 1,0 67.43,67.43" stroke="url(#a2)"/>
-    <path d="M62.49,45.51 A12,12 0 1,0 62.49,62.49" stroke="url(#a3)"/>
-  </g>
-  <circle cx="54" cy="54" r="3.5" fill="#FFFFFF"/>
+  <rect x="18" y="18" width="72" height="72" rx="16.5" fill="url(#bg)"/>
+  <path transform="rotate(-14 54 54)" fill="url(#o)" fill-rule="evenodd" d="M54,30A23,24 0,1 0,54 78A23,24 0,1 0,54 30Z M54,32.2A12.5,21.8 0,1 1,54 75.8A12.5,21.8 0,1 1,54 32.2Z"/>
 </svg>

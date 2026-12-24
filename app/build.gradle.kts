@@ -24,8 +24,8 @@ android {
         applicationId = "app.oriel"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.0.0-beta.11"
+        versionCode = 27
+        versionName = "1.0.0"
         // Opt-in usage counts (see Telemetry.kt). Empty, the default, builds an app that reports
         // nowhere and never asks: set -PaptabaseKey=A-EU-… or APTABASE_KEY for official releases.
         val aptabaseKey = (project.findProperty("aptabaseKey") as String?) ?: System.getenv("APTABASE_KEY") ?: ""
@@ -72,6 +72,15 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Never the debug key: a debug-signed "release" installs, but can't be updated by the real one.
             signingConfig = signingConfigs.findByName("release")
+        }
+        // The release's code (R8, not debuggable) under the debug package and key: the one to judge
+        // smoothness on. A debug build runs Compose unoptimised.
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 
@@ -161,7 +170,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.lifecycle:lifecycle-process:2.11.0")
     implementation("androidx.navigation:navigation-compose:2.10.2")
-    implementation("androidx.palette:palette-ktx:1.0.0")
 
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")

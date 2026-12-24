@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BugReport
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -66,13 +68,9 @@ import androidx.compose.material.icons.rounded.Public
 /** One place for every glyph, so screens say what they mean and the set can be redrawn in one file. */
 object OrielIcons {
     val Home = Glyphs.Home
-    val HomeSelected = Glyphs.HomeFilled
-    val Shorts = Glyphs.Bolt
-    val ShortsSelected = Glyphs.BoltFilled
+    val Shorts = Glyphs.Short
     val Subscriptions = Glyphs.Subscriptions
-    val SubscriptionsSelected = Glyphs.SubscriptionsFilled
     val You = Glyphs.Person
-    val YouSelected = Glyphs.PersonFilled
     val Search = Icons.Rounded.Search
     val Play = Icons.Rounded.PlayArrow
     val Pause = Icons.Rounded.Pause
@@ -113,9 +111,11 @@ object OrielIcons {
     val Shuffle = Icons.Rounded.Shuffle
     val Sleep = Icons.Rounded.Bedtime
     val Comments = Glyphs.Comment
+    val Send = Icons.Rounded.ArrowUpward
     val Verified = Icons.Rounded.Verified
     val Bell = Icons.Rounded.Notifications
     val BellOutline = Icons.Rounded.NotificationsNone
+    val BellOff = Icons.Rounded.NotificationsOff
     val Chevron = Glyphs.Chevron
     val Xmark = Glyphs.Xmark
     val Autoplay = Icons.Rounded.PlayCircleOutline

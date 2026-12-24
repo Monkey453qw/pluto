@@ -26,6 +26,8 @@ everything it sends, and to whom.
   yourself, as a GitHub issue you submit in your browser or through the share sheet, and you see
   the full text first.
 
+- Which notifications you've asked to see, and which channels you've muted, for each account.
+  Oriel doesn't send these to YouTube.
 - Caches, which Settings › Privacy & storage › Clear caches empties: thumbnails, pages you've
   opened, and the data of videos you played (up to 1 GB unless you change it; never files you
   can open). Also the queue you were playing, how fast your connection measured, and an update you
@@ -35,10 +37,11 @@ everything it sends, and to whom.
 
 Oriel talks to YouTube the way its website does: to load feeds, search and play videos,
 and, if you sign in, to read and update your account (likes, subscriptions, playlists, watch
-history). The hosts are youtube.com, googlevideo.com (video), ytimg.com, ggpht.com and
+history, and the comments you post, which are public). The hosts are youtube.com, googlevideo.com (video), ytimg.com, ggpht.com and
 googleusercontent.com (images), and accounts.google.com when you sign in. Signed out, YouTube
 gives the app a visitor ID, as it gives a browser, and Oriel sends it back with later requests.
-Voice search is done by your phone's speech recogniser; Oriel receives only the words.
+It also asks youtube.com and ytimg.com for an empty page, without your cookie, to see whether the
+connection works. Voice search is done by your phone's speech recogniser; Oriel receives only the words.
 Google's [privacy policy](https://policies.google.com/privacy) applies to all of it.
 
 ## Sent to community services (each can be turned off in Settings)
@@ -54,13 +57,14 @@ These services see your IP address, as any server you connect to does.
 ## Update checks (can be turned off in Settings)
 
 Official builds look for a newer version of Oriel once a day when the app starts, and when you
-tap Settings › Updates › Check for updates. They ask GitHub's API (api.github.com) for the list
+tap Settings › This phone › Check for updates. Any build may also look when you open What's new,
+to show the notes. They ask GitHub's API (api.github.com) for the list
 of Oriel's releases; if you choose to update, the app's file and its checksums are fetched from
 GitHub's download hosts (github.com and githubusercontent.com). These are ordinary
 requests with no cookies, no account and no identifiers: the only thing they carry about you is
 the app's version, in the User-Agent (`Oriel/1.0.0`). GitHub sees your IP address, as any server
-does. Turn off Settings › Updates › Check automatically to stop the daily check. Builds made from
-source in debug mode never check.
+does. Turn off Settings › This phone › Check once a day to stop the daily check. Builds made from
+source in debug mode never check for updates.
 
 ## Anonymous usage counts (opt-in)
 

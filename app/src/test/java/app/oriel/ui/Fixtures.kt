@@ -1,5 +1,8 @@
 package app.oriel.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import app.oriel.core.Storyboard
 import app.oriel.core.model.Channel
 import app.oriel.core.model.ChannelRef
@@ -16,6 +19,9 @@ import app.oriel.core.model.Video
 import app.oriel.core.model.WatchPage
 import app.oriel.ui.player.CommentsState
 import app.oriel.ui.player.WatchState
+
+/** The watch page's description, by what a tap on it does. */
+internal val opensDescription = SemanticsMatcher("opens the description") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the description" }
 
 /** An invented catalogue for screenshots: every title, name and comment here is original placeholder text. */
 object Fixtures {
@@ -76,6 +82,7 @@ object Fixtures {
     )
 
     val chapters = listOf(Chapter("Intro", 0), Chapter("Picking the spot", 62_000), Chapter("Foundations", 245_000), Chapter("Walls and roof", 610_000), Chapter("First night", 980_000))
+        .mapIndexed { i, part -> part.copy(thumbnail = "https://i.ytimg.com/vi/chapter$i/hqdefault.jpg") }
 
     val watch: WatchState get() {
         val v = video(0).copy(durationSec = 1260)
@@ -113,8 +120,8 @@ object Fixtures {
         comments = listOf(
             Comment("c0", "@harborworkshop", "https://yt3.ggpht.com/fixture-avatar0=s88", "UCfixture0", "Thanks for watching! The full material list is pinned in the description.", "2 weeks ago", "2.1K", 48, "r", pinned = true, isCreator = true, verified = true),
             Comment("c1", "@morningkayak", "https://yt3.ggpht.com/fixture-commenter0=s88", null, "The moment the stove first lit up at night made the whole month worth it.", "2 weeks ago", "5.4K", 112, "r", hearted = true),
-            Comment("c2", "@quietbuilder", "https://yt3.ggpht.com/fixture-commenter1=s88", null, "I love that you kept the mistakes in. The roof redo at 12 minutes taught me more than any tutorial.", "1 week ago", "880", 9, "r"),
-            Comment("c3", "@lumberlane", "https://yt3.ggpht.com/fixture-commenter2=s88", null, "Rain sounds on the tin roof at the end, perfect.", "5 days ago", "301"),
+            Comment("c2", "@quietbuilder", "https://yt3.ggpht.com/fixture-commenter1=s88", null, "I love that you kept the mistakes in. The roof redo at 12:05 taught me more than any tutorial.", "1 week ago", "880", 9, "r"),
+            Comment("c3", "@lumberlane", "https://yt3.ggpht.com/fixture-commenter2=s88", null, "4:20 rain sounds on the tin roof, perfect.", "5 days ago", "301"),
             Comment("c4", "@nordicmaps", "https://yt3.ggpht.com/fixture-commenter3=s88", null, "Which wood treatment did you end up using for the deck?", "3 days ago", "77", 3, "r"),
         ),
     )

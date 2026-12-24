@@ -27,8 +27,12 @@ rejects a `versionCode` that doesn't go up. The private test build `0.9.01-alpha
 4. The workflow checks that the tag is on `main` and matches `versionName`, builds the APKs (one per
    architecture plus a universal one), checks each is signed with the release certificate, and
    then, in a separate job with no build code, attests their provenance and drafts a GitHub
-   release with them and their SHA-256 sums. Check the draft, write the notes (what changed, for
-   users), publish.
+   release with them and their SHA-256 sums. Check the draft, write the notes, publish.
+
+The app shows the notes in its update sheet and in What's new, so write them for the people who
+use it: a bullet for each change they'd notice, most wanted first, then `## Fixes` and, if there are
+any, `## Known issues` and `## Before you update`. Put them above the draft's `## Download` heading:
+the app stops there. Long notes are cut to the first few bullets of each section until expanded.
 
 The asset names (`Oriel-<version>-<abi>.apk`, `Oriel-<version>-universal.apk`) and
 `SHA256SUMS.txt` (`sha256sum` format) are an API: the app's updater finds and checks downloads by
@@ -73,6 +77,16 @@ emulator attached, add a `:baselineprofile` module (`androidx.baselineprofile` p
 `BaselineProfileRule` test that launches the app, scrolls Home and plays a video), run
 `./gradlew :app:generateReleaseBaselineProfile`, and replace the hand-written file with the result.
 CI has no device, so the module isn't kept in the repository.
+
+A sideloaded build runs uncompiled until the phone's next background dexopt, usually overnight. To
+judge its smoothness, compile it first (`app.oriel.debug` is the dev build). Without the broadcast
+there is no profile yet, and the compile reports success but does nothing:
+
+```
+adb shell am broadcast --include-stopped-packages -a androidx.profileinstaller.action.INSTALL_PROFILE app.oriel.debug/androidx.profileinstaller.ProfileInstallReceiver
+adb shell cmd package compile -m speed-profile -f app.oriel.debug
+adb shell dumpsys package dexopt | grep -A 2 app.oriel.debug   # status=speed-profile
+```
 
 ## Secrets the release workflow needs
 
