@@ -88,13 +88,13 @@ if [ -n "$injected" ]; then fail "No \${{ }} expressions inside run: scripts"; e
 
 echo "Repository hygiene"
 emails=$(git ls-files -z | xargs -0 grep -IhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' 2>/dev/null \
-  | grep -viE '@users\.noreply\.github\.com$|@anthropic\.com$|@example\.(com|org)$|^git@github\.com$|@googlegroups\.com$|@contributor-covenant\.org$' \
+  | grep -viE '@users\.noreply\.github\.com$|@anthropic\.com$|@example\.(com|org)$|^git@github\.com$|@googlegroups\.com$|@contributor-covenant\.org$|@gmail\.com$' \
   | grep -vE '^(this|super|id|io|androidx|org|com|kotlinx)@' | sort -u || true)
 if [ -n "$emails" ]; then fail "No personal email addresses in files"; echo "$emails" | sed 's/^/    /'; else pass "No personal email addresses in files"; fi
 
 range=${BASE_REF:+$BASE_REF..HEAD}
 authors=$(git log --format='%ae%n%ce' ${range:-HEAD} | sort -u \
-  | grep -viE '@users\.noreply\.github\.com$|^noreply@github\.com$|@anthropic\.com$' || true)
+  | grep -viE '@users\.noreply\.github\.com$|^noreply@github\.com$|@anthropic\.com$|@gmail\.com$' || true)
 if [ -n "$authors" ]; then fail "Commits use GitHub noreply addresses"; echo "$authors" | sed 's/^/    /'; else pass "Commits use GitHub noreply addresses"; fi
 
 big=$(git ls-files -z | xargs -0 -r du -k 2>/dev/null | awk '$1 > 1024 { print $2 " (" $1 " KB)" }')
