@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.pluto.data.PLAYBACK_SPEEDS
 import app.pluto.playback.PlayerConnection
 import app.pluto.ui.components.SHEET_GUTTER
 import app.pluto.ui.components.quietInk
@@ -51,7 +52,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+private val SPEEDS = PLAYBACK_SPEEDS
 private val STEP = 68.dp
 private val DIAL_HEIGHT = 48.dp
 
@@ -71,7 +72,7 @@ internal fun SpeedDial(connection: PlayerConnection) {
         snapshotFlow { at }.drop(1).collect { haptics.play(Haptic.Tick) }
     }
     LaunchedEffect(list) {
-        snapshotFlow { list.isScrollInProgress }.drop(1).collect { moving -> if (!moving && SPEEDS[at] != connection.speed.value) connection.setSpeed(SPEEDS[at]) }
+        snapshotFlow { list.isScrollInProgress }.drop(1).collect { moving -> if (!moving && SPEEDS[at] != connection.speed.value) connection.setUserSpeed(SPEEDS[at]) }
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER), verticalAlignment = Alignment.CenterVertically) {

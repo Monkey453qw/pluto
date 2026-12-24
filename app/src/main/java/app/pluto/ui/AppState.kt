@@ -256,6 +256,16 @@ class AppState(
         activity.startActivity(Intent.createChooser(intent, "Share"))
     }
 
+    /** Copies the video's link with the current playback time as a t= offset. */
+    fun copyLinkWithTimestamp(videoId: String, positionMs: Long? = null) {
+        val at = (positionMs ?: connection.position()).coerceAtLeast(0) / 1000
+        val url = "https://youtu.be/$videoId?t=${at}s"
+        activity.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
+            android.content.ClipData.newPlainText("Video link", url),
+        )
+        notice("Link copied with timestamp")
+    }
+
     fun toggleSubscribe(channel: Channel) {
         val now = graph.actions.toggleSubscribed(channel)
         notice(if (now) "Following ${channel.title}" else "No longer following ${channel.title}")

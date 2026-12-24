@@ -14,7 +14,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import android.media.AudioManager
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -36,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -67,6 +71,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -82,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import app.pluto.core.extras.SponsorBlock
+import app.pluto.data.PlayerButton
 import app.pluto.playback.PlayerConnection
 import app.pluto.ui.AppState
 import app.pluto.ui.components.ActivityIndicator
@@ -94,6 +101,8 @@ import app.pluto.ui.theme.EaseOutCubic
 import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.motion
 import app.pluto.util.ReportKind
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -155,6 +164,10 @@ fun VideoControls(
     val watch by app.watch.state.collectAsState()
     val storyboard by app.watch.storyboard.collectAsState()
     val chapters = watch.page?.chapters.orEmpty()
+    val settings by app.graph.settings.state.collectAsState()
+    val holdNow = rememberUpdatedState(settings.holdSpeed)
+    val modeNow = rememberUpdatedState(mode)
+    val buttons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreen else settings.playerButtonsPortrait
     val canPip = remember { supportsPip(app.activity) }
     val accessibility = remember { app.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
 
@@ -197,6 +210,7 @@ fun VideoControls(
     // Press and hold plays at 2x until the finger lifts, as YouTube's player does.
     var boosting by remember { mutableStateOf(false) }
     var speedBefore by remember { mutableFloatStateOf(1f) }
+    var gestureHint by remember { mutableStateOf<Pair<String, String>?>(null) }
     DisposableEffect(Unit) { onDispose { if (boosting) connection.setSpeed(speedBefore) } }
 
     Box(
@@ -210,7 +224,7 @@ fun VideoControls(
                     CustomAccessibilityAction("Forward $step seconds") { connection.seekBy(step * 1000L); true },
                 )
             }
-            // Not keyed on anything that changes mid-video: a restart would cancel a hold at 2x.
+            // Not keyed on anything that changes mid-video: a restart would cancel a hold at the hold speed.
             .pointerInput(step) {
                 fun seek(side: Int, at: Offset) {
                     haptics.play(Haptic.Tick)
@@ -244,14 +258,25 @@ fun VideoControls(
                 // as YouTube's player does. Only a first tap on a side waits to see if a second follows.
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    var cancelled = false
-                    val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                        awaitTapUp(down).also { if (it == null) cancelled = true }
+                    var movedTo: Offset? = null
+                    var up: PointerInputChange? = null
+                    var other = false
+                    // Waits for a lift, a move past slop, or the long-press timeout that starts a hold.
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || event.changes.any { it.id != down.id && it.pressed }) { other = true; break }
+                            if (change.changedToUp()) { up = change; break }
+                            if (change.isConsumed) { other = true; break }
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) { movedTo = change.position; break }
+                            if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) { other = true; break }
+                        }
                     }
-                    if (cancelled) return@awaitEachGesture
-                    if (up == null) {
-                        // Held: 2x while the finger stays down. The speed goes back however the
-                        // hold ends, even if the gesture itself is cancelled.
+                    if (other) return@awaitEachGesture
+                    if (up == null && movedTo == null) {
+                        // Held: plays at the hold speed while the finger stays down. The speed goes
+                        // back however the hold ends, even if the gesture itself is cancelled.
                         try {
                             if (playing && !isLive && !ended) {
                                 speedBefore = connection.speed.value
@@ -259,7 +284,7 @@ fun VideoControls(
                                 visible = false
                                 hideJob?.cancel()
                                 haptics.play(Haptic.Tick)
-                                connection.setSpeed(2f)
+                                connection.setSpeed(holdNow.value)
                             }
                             // The hold owns the finger until it lifts: moving it must not start the
                             // swipes into or out of fullscreen, or the sheet's drag, underneath.
@@ -276,7 +301,79 @@ fun VideoControls(
                         }
                         return@awaitEachGesture
                     }
-                    up.consume()
+                    if (movedTo != null) {
+                        // Slide on the picture: sideways seeks anywhere; in fullscreen a vertical
+                        // swipe on the left half sets brightness and on the right half volume. The
+                        // narrow centre strip is left to the sheet's fullscreen pull.
+                        val start = down.position
+                        val fullscreen = modeNow.value == ControlsMode.Fullscreen
+                        val left = start.x < size.width * 0.45f
+                        val right = start.x > size.width * 0.55f
+                        val audio = app.activity.getSystemService(AudioManager::class.java)
+                        val window = app.activity.window
+                        val maxVolume = audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
+                        val volumeAt = audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+                        val brightnessAt = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+                        val durationAt = connection.duration.value
+                        val base = connection.position()
+                        var target = base
+                        var dragging = false
+                        var seekDrag = false
+                        var brightDrag = false
+                        var volumeDrag = false
+                        var pointer = movedTo!!
+                        try {
+                            while (true) {
+                                val delta = pointer - start
+                                if (!dragging) {
+                                    val horizontal = abs(delta.x) >= abs(delta.y)
+                                    dragging = when {
+                                        horizontal && !isLive && durationAt > 0 -> { seekDrag = true; true }
+                                        fullscreen && !horizontal && left -> { brightDrag = true; true }
+                                        fullscreen && !horizontal && right -> { volumeDrag = true; true }
+                                        else -> false
+                                    }
+                                    if (!dragging) return@awaitEachGesture
+                                    if (seekDrag) { visible = true; hideJob?.cancel() }
+                                }
+                                when {
+                                    seekDrag -> {
+                                        val span = (size.width * 0.9f).coerceAtLeast(1f)
+                                        target = (base + (delta.x / span * durationAt).toLong()).coerceIn(0L, durationAt)
+                                        scrubbing = true
+                                        scrubValue = target.toFloat() / durationAt
+                                    }
+                                    brightDrag -> {
+                                        val value = (brightnessAt - delta.y / size.height * 1.4f).coerceIn(0.01f, 1f)
+                                        val attrs = window.attributes
+                                        attrs.screenBrightness = value
+                                        window.attributes = attrs
+                                        gestureHint = "Brightness" to "${(value * 100).toInt()}%"
+                                    }
+                                    volumeDrag -> {
+                                        val value = (volumeAt - (delta.y / size.height * maxVolume * 1.4f)).roundToInt().coerceIn(0, maxVolume)
+                                        audio?.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
+                                        gestureHint = "Volume" to "${value * 100 / maxVolume.coerceAtLeast(1)}%"
+                                    }
+                                }
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                change.consume()
+                                if (!change.pressed) break
+                                pointer = change.position
+                            }
+                        } finally {
+                            if (seekDrag) {
+                                scrubbing = false
+                                if (durationAt > 0) connection.seekTo(target)
+                                haptics.play(Haptic.Select)
+                                scheduleHide()
+                            }
+                            if (brightDrag || volumeDrag) gestureHint = null
+                        }
+                        return@awaitEachGesture
+                    }
+                    up!!.consume()
                     val side = sideOf(down.position.x)
                     when {
                         side != 0 && seekSide != 0 -> seek(side, down.position)
@@ -324,19 +421,52 @@ fun VideoControls(
                             Spacer(Modifier.width(8.dp))
                             Text(watch.video?.title ?: "", style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         } else Spacer(Modifier.weight(1f))
-                        if (canPip) {
-                            OverlayButton(OrielIcons.Pip, "Picture in picture", onClick = { enterPip(app.activity, connection.videoSize.value) })
-                            Spacer(Modifier.width(4.dp))
+                        val looping by connection.repeat.collectAsState()
+                        val audioOnly by connection.audioOnly.collectAsState()
+                        val speedNow by connection.speed.collectAsState()
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            buttons.forEach { b ->
+                                when (b) {
+                                    PlayerButton.SPEED -> Box(
+                                        Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).pressClickable(role = Role.Button) { onSettings() },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            speedNumber(speedNow), color = Color.White, maxLines = 1,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                    PlayerButton.QUALITY -> OverlayButton(OrielIcons.Quality, "Quality", onClick = onSettings)
+                                    PlayerButton.CAPTIONS -> if (captions.tracks.isNotEmpty()) {
+                                        OverlayButton(if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
+                                    }
+                                    PlayerButton.LOOP -> OverlayButton(
+                                        Glyphs.LoopOne, if (looping == Player.REPEAT_MODE_ONE) "Stop looping" else "Loop this video",
+                                        glass = looping == Player.REPEAT_MODE_ONE,
+                                        onClick = { haptics.play(Haptic.Select); connection.toggleLoop(); scheduleHide() },
+                                    )
+                                    PlayerButton.PIP -> if (canPip) OverlayButton(OrielIcons.Pip, "Picture in picture", onClick = { enterPip(app.activity, connection.videoSize.value) })
+                                    PlayerButton.AUDIO_ONLY -> OverlayButton(
+                                        OrielIcons.AudioOnly, if (audioOnly) "Turn audio only off" else "Audio only",
+                                        glass = audioOnly,
+                                        onClick = { haptics.play(Haptic.Select); connection.setAudioOnly(!audioOnly); scheduleHide() },
+                                    )
+                                    PlayerButton.LOCK -> if (mode == ControlsMode.Fullscreen) {
+                                        OverlayButton(Glyphs.LineLock, "Lock the screen", onClick = { haptics.play(Haptic.Select); locked = true; visible = false })
+                                    }
+                                    PlayerButton.CHAPTERS -> OverlayButton(OrielIcons.Chapters, "Chapters and Ask", onClick = onChapters)
+                                    PlayerButton.COPY_LINK -> if (settings.shareWithTimestamp) {
+                                        OverlayButton(OrielIcons.Link, "Copy link at current time", onClick = {
+                                            haptics.play(Haptic.Tap)
+                                            connection.current.value?.id?.let { id -> app.copyLinkWithTimestamp(id, connection.position()) }
+                                            scheduleHide()
+                                        })
+                                    }
+                                    PlayerButton.SETTINGS -> OverlayButton(OrielIcons.Settings, "Settings", onClick = onSettings)
+                                }
+                            }
                         }
-                        if (captions.tracks.isNotEmpty()) {
-                            OverlayButton(if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        if (mode == ControlsMode.Fullscreen) {
-                            OverlayButton(Glyphs.LineLock, "Lock the screen", onClick = { haptics.play(Haptic.Select); locked = true; visible = false })
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        OverlayButton(OrielIcons.Settings, "Settings", onClick = onSettings)
                     }
                     // Centre transport, out of the way of the preview while scrubbing. Its fade is read in
                     // the layer, not here, so it doesn't recompose the overlay each frame; only whether
@@ -429,14 +559,6 @@ fun VideoControls(
                                     }
                                 }
                             }
-                            if (!isLive) SpeedPill(connection) { scheduleHide() }
-                            if (mode == ControlsMode.Fullscreen && !isLive) {
-                                val looping by connection.repeat.collectAsState()
-                                val on = looping == Player.REPEAT_MODE_ONE
-                                OverlayButton(Glyphs.LoopOne, if (on) "Stop looping" else "Loop this video", glass = on, onClick = {
-                                    haptics.play(Haptic.Select); connection.toggleLoop(); scheduleHide()
-                                })
-                            }
                             OverlayButton(
                                 if (mode == ControlsMode.Fullscreen) OrielIcons.FullscreenExit else OrielIcons.Fullscreen,
                                 if (mode == ControlsMode.Fullscreen) "Exit full screen" else "Full screen",
@@ -446,6 +568,7 @@ fun VideoControls(
                         if (!isLive) {
                             Scrubber(
                                 connection, position, duration, buffering, chapters, segments,
+                                large = mode == ControlsMode.Fullscreen,
                                 value = { if (scrubbing) scrubValue else null },
                                 onValueChange = { scrubValue = it },
                                 onDragStateChange = { dragging ->
@@ -470,12 +593,22 @@ fun VideoControls(
 
         AnimatedVisibility(boosting, enter = enterMotion(fadeIn(tween(120)) + scaleIn(initialScale = 0.9f)), exit = exitMotion(fadeOut(tween(160))), modifier = Modifier.align(Alignment.TopCenter).padding(top = if (mode == ControlsMode.Fullscreen) 24.dp else 14.dp)) {
             Row(Modifier.videoGlass(RoundedCornerShape(50), 0.6f).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("2×", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700), color = Color.White)
+                Text(speedNumber(settings.holdSpeed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700), color = Color.White)
                 Spacer(Modifier.width(6.dp))
                 Icon(OrielIcons.FastForward, null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
 
+        gestureHint?.let { (label, value) ->
+            Row(
+                Modifier.align(Alignment.TopCenter).padding(top = if (mode == ControlsMode.Fullscreen) 24.dp else 14.dp).videoGlass(RoundedCornerShape(50), 0.6f).padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text(value, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700, fontFeatureSettings = "tnum"), color = Color.White)
+            }
+        }
         // "Skipped sponsor · Undo", over everything, as SponsorBlock's own extension shows it.
         AnimatedVisibility(skipped != null, enter = enterMotion(fadeIn() + scaleIn(initialScale = 0.9f)), exit = exitMotion(fadeOut() + scaleOut(targetScale = 0.9f)), modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = if (visible) 57.dp else 9.dp)) {
             skipped?.let { s ->

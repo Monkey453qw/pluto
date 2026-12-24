@@ -387,6 +387,12 @@ class PlayerConnection(private val context: Context, private val graph: AppGraph
     }
 
     fun setSpeed(speed: Float) = withController { it.playbackParameters = PlaybackParameters(speed) }
+
+    /** A speed the viewer picked: applies now and is remembered for the next video and launch. */
+    fun setUserSpeed(speed: Float) {
+        setSpeed(speed)
+        graph.settings.update { if (it.lastSpeed == speed) it else it.copy(lastSpeed = speed) }
+    }
     fun setAudioOnly(enabled: Boolean) = withService { it.queue.setAudioOnly(enabled) }
     fun setHeight(height: Int?) = withService { it.queue.setHeight(height) }
     fun currentHeight(): Int? = PlaybackService.instance.value?.queue?.height()

@@ -79,7 +79,7 @@ internal fun StepButton(side: Int, seconds: Int, onClick: () -> Unit) {
     }
 }
 
-private val SPEED_STEPS = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+private val SPEED_STEPS = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
 
 /** The speed, a tap away from the next one up; past the fastest it is back to normal. Finer steps are in the settings. */
 @Composable
@@ -90,8 +90,8 @@ internal fun SpeedPill(connection: PlayerConnection, onClick: () -> Unit) {
         Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clearAndSetSemantics {
             contentDescription = "Speed $label"
             role = Role.Button
-            onClick { connection.setSpeed(faster(speed)); true }
-        }.pressClickable(haptic = Haptic.Select) { connection.setSpeed(faster(speed)); onClick() },
+            onClick { connection.setUserSpeed(faster(speed)); true }
+        }.pressClickable(haptic = Haptic.Select) { connection.setUserSpeed(faster(speed)); onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))

@@ -56,6 +56,7 @@ import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.OrielSheet
 import app.pluto.ui.components.SHEET_GUTTER
 import app.pluto.ui.components.SheetNote
+import app.pluto.ui.components.SheetRow
 import app.pluto.ui.components.SheetTitle
 import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.veil
@@ -107,6 +108,13 @@ fun PlayerSettingsSheet(app: AppState, onDismiss: () -> Unit, onPip: () -> Unit,
             else Choices(app, shown, picture, tiles.firstOrNull { it.pane == shown }, open = { pane = it })
         }
         Toggles(app) { close { onPip() } }
+        if (app.graph.settings.state.collectAsState().value.shareWithTimestamp) {
+            SheetRow(
+                "Copy link at current time",
+                onClick = { app.connection.current.value?.id?.let { id -> app.copyLinkWithTimestamp(id, app.connection.position()) } },
+                detail = "YouTube link with a timestamp",
+            )
+        }
         picture.info?.let { SheetNote(it) }
     }
 }
@@ -165,7 +173,7 @@ private fun tiles(app: AppState, picture: Picture, onChapters: () -> Unit): List
             sleepAt != null -> "${(sleepAt!! - System.currentTimeMillis()) / 60_000 + 1} min left"
             else -> "Off"
         }))
-        if (chapters > 0) add(Tile(null, OrielIcons.Chapters, "Chapters", "$chapters", onClick = onChapters))
+        add(Tile(null, OrielIcons.Chapters, "Chapters & Ask", if (chapters > 0) "$chapters" else "Timestamps", onClick = onChapters))
     }
 }
 

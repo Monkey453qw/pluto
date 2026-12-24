@@ -29,6 +29,7 @@ import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +80,22 @@ internal suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange)
 @Composable
 internal fun RowScope.TimeAndChapter(position: MutableLongState, scrubMs: () -> Long?, duration: Long, chapters: List<app.pluto.core.model.Chapter>, onChapters: () -> Unit) {
     val shown = scrubMs() ?: position.longValue
-    Text("${Format.durationMs(shown)} / ${if (duration > 0) Format.durationMs(duration) else "--:--"}", style = MaterialTheme.typography.labelMedium, color = Color.White)
+    // Tapping the time switches between time spent and time left; the total stays fixed.
+    var remaining by remember { mutableStateOf(false) }
+    val timeInteraction = remember { MutableInteractionSource() }
+    Box(
+        Modifier.heightIn(min = 44.dp).clickable(timeInteraction, indication = null, role = Role.Button, onClickLabel = if (remaining) "Show time spent" else "Show time remaining") {
+            remaining = !remaining
+        },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val total = if (duration > 0) Format.durationMs(duration) else "--:--"
+        val left = if (duration > 0) Format.durationMs((duration - shown).coerceAtLeast(0)) else "--:--"
+        Text(
+            if (remaining) "-$left / $total" else "${Format.durationMs(shown)} / $total",
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = Color.White,
+        )
+    }
     // The chapter is a button: it opens the list of them.
     chapterAt(chapters, shown)?.let { ch ->
         Spacer(Modifier.width(6.dp))
@@ -115,6 +132,7 @@ internal fun Scrubber(
     chapters: List<app.pluto.core.model.Chapter>,
     segments: List<app.pluto.core.extras.Segment>,
     value: () -> Float?,
+    large: Boolean = false,
     onValueChange: (Float) -> Unit,
     onDragStateChange: (Boolean) -> Unit,
     onValueChangeFinished: () -> Unit,
@@ -142,8 +160,8 @@ internal fun Scrubber(
         durationMs = duration.coerceAtLeast(0),
         chapterStartsMs = starts,
         segments = segments,
-        idleHeight = 4.dp,
-        activeHeight = 10.dp,
+        idleHeight = if (large) 6.dp else 4.dp,
+        activeHeight = if (large) 16.dp else 10.dp,
     )
 }
 

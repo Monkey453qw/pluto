@@ -63,7 +63,7 @@ import java.util.Locale
 /** Settings' sheets, each opened from its tile. */
 enum class SettingsSection(val title: String) {
     QUALITY("Quality"), PLAYBACK("Playback"), COMMUNITY("Skipping"), APPEARANCE("Appearance"),
-    PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"), LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"),
+    PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"), LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"), PLAYER_BUTTONS("Player buttons"),
 }
 
 @Composable
@@ -136,6 +136,7 @@ private fun ColumnScope.SettingsSheet(section: SettingsSection, page: SettingsPa
     when (section) {
         SettingsSection.QUALITY -> QualitySettings(page)
         SettingsSection.PLAYBACK -> PlaybackSettings(page)
+        SettingsSection.PLAYER_BUTTONS -> PlayerButtonsSettings(page)
         SettingsSection.COMMUNITY -> CommunitySettings(page)
         SettingsSection.APPEARANCE -> AppearanceSettings(page)
         SettingsSection.PRIVACY -> PrivacySettings(page)
@@ -163,7 +164,7 @@ private fun AboutPluto(app: AppState, news: () -> Unit) {
         AppMark(64.dp)
         Column(Modifier.padding(start = 16.dp)) {
             // Credit required by NOTICE (GPL-3.0 section 7(b)); forks must keep it.
-            Text("Pluto, based on Oriel by khush2003", style = MaterialTheme.typography.titleMedium)
+            Text("Pluto. Based on Oriel — Made by khush2003", style = MaterialTheme.typography.titleMedium)
             Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = quietInk())
         }
     }

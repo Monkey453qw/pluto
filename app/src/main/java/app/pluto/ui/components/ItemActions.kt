@@ -102,6 +102,11 @@ fun ColumnScope.ItemActions(app: AppState, item: Item, dismiss: () -> Unit) {
             })
             MenuGroupBand()
             MenuRow("Share", OrielIcons.Share, { run { app.share(item) } })
+            if (app.graph.settings.state.collectAsState().value.shareWithTimestamp) {
+                MenuRow("Copy link at time", OrielIcons.Link, {
+                    run { app.copyLinkWithTimestamp(item.id, app.connection.position().takeIf { app.connection.current.value?.id == item.id }) }
+                })
+            }
             item.channel?.id?.let { id -> MenuRow("Go to channel", OrielIcons.Person, { run { app.openChannel(id) } }) }
             if (library.history.any { it.video.id == item.id }) {
                 MenuRow("Remove from history", OrielIcons.History, { run { app.graph.library.removeHistory(item.id) } }, destructive = true)

@@ -46,6 +46,30 @@ enum class Transport(val label: String, val detail: String, val protocol: Stream
 @Serializable
 enum class FeedLayout(val label: String) { @SerialName("LARGE") LARGE("Large"), @SerialName("MIXED") MIXED("Mixed"), @SerialName("COMPACT") COMPACT("Compact") }
 
+/** A button that can sit on the video controls, in portrait and in fullscreen. */
+@Serializable
+enum class PlayerButton(val label: String) {
+    @SerialName("SPEED") SPEED("Speed"),
+    @SerialName("QUALITY") QUALITY("Quality"),
+    @SerialName("CAPTIONS") CAPTIONS("Captions"),
+    @SerialName("LOOP") LOOP("Loop"),
+    @SerialName("PIP") PIP("Picture in picture"),
+    @SerialName("AUDIO_ONLY") AUDIO_ONLY("Audio only"),
+    @SerialName("LOCK") LOCK("Lock screen"),
+    @SerialName("CHAPTERS") CHAPTERS("Chapters & Ask"),
+    @SerialName("COPY_LINK") COPY_LINK("Copy link at time"),
+    @SerialName("SETTINGS") SETTINGS("Settings"),
+}
+
+/** Speeds offered by the player dial and the default speed setting, up to 4x. */
+val PLAYBACK_SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
+
+val DEFAULT_PLAYER_BUTTONS_PORTRAIT = listOf(PlayerButton.SPEED, PlayerButton.PIP, PlayerButton.CAPTIONS, PlayerButton.SETTINGS)
+val DEFAULT_PLAYER_BUTTONS_FULLSCREEN = listOf(
+    PlayerButton.SPEED, PlayerButton.QUALITY, PlayerButton.CAPTIONS, PlayerButton.LOOP,
+    PlayerButton.PIP, PlayerButton.LOCK, PlayerButton.SETTINGS,
+)
+
 /** What the watch page collapses to: a bar on the dock, or a window that floats over the app. */
 @Serializable
 enum class MiniPlayer { @SerialName("BAR") BAR, @SerialName("WINDOW") WINDOW }
@@ -85,6 +109,17 @@ data class SettingsState(
     val miniPlayer: MiniPlayer = MiniPlayer.BAR,
     val autoplay: Boolean = true,
     val defaultSpeed: Float = 1f,
+    /** The speed last picked in a player; when set it carries over sessions instead of [defaultSpeed]. */
+    val lastSpeed: Float? = null,
+    /** How fast the video plays while the finger is held on it, 1.25x to 4x. */
+    val holdSpeed: Float = 2f,
+    /** Shorts keep playing with the screen off or the app in the background. */
+    val shortsBackgroundPlay: Boolean = true,
+    /** Offer copy link at the current time in the player and item menus. */
+    val shareWithTimestamp: Boolean = false,
+    /** The buttons shown on the player's top row, in order. */
+    val playerButtonsPortrait: List<PlayerButton> = DEFAULT_PLAYER_BUTTONS_PORTRAIT,
+    val playerButtonsFullscreen: List<PlayerButton> = DEFAULT_PLAYER_BUTTONS_FULLSCREEN,
     val captions: Boolean = false,
     val captionLanguage: String? = null,
     val resumePlayback: Boolean = true,

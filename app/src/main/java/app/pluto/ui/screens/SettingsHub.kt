@@ -120,6 +120,11 @@ internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, 
                 Foot { Ends({ Value(if (s.autoplay) "On" else "Off", "Autoplay") }, { Value("${s.doubleTapSeekSec}s", "Double tap") }) }
             }
         }
+        HubTile("Player buttons", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.PLAYER_BUTTONS) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet("${s.playerButtonsPortrait.size} portrait · ${s.playerButtonsFullscreen.size} fullscreen")
+            }
+        }
         TilePair {
             HubTile("Skipping", TILE, Modifier.weight(1f), { open(SettingsSection.COMMUNITY) }) {
                 Foot {

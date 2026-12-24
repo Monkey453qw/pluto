@@ -149,7 +149,8 @@ class QueueController(
         // every tapped video this session, as it does through Autoplay.
         val speed = player.playbackParameters.speed
         if (appliedSpeed == null || speed == appliedSpeed) {
-            val default = graph.settings.current.defaultSpeed
+            val settings = graph.settings.current
+            val default = settings.lastSpeed ?: settings.defaultSpeed
             appliedSpeed = default
             player.setPlaybackSpeed(default)
         }

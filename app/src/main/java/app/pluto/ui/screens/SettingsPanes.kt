@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,7 +47,16 @@ import androidx.compose.ui.unit.dp
 import app.pluto.core.extras.SponsorBlock
 import app.pluto.data.Accent
 import app.pluto.data.AudioQuality
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pluto.data.PLAYBACK_SPEEDS
 import app.pluto.data.MiniPlayer
+import app.pluto.data.PlayerButton
 import app.pluto.data.ThemeMode
 import app.pluto.data.Transport
 import app.pluto.data.VideoQuality
@@ -74,6 +84,9 @@ import app.pluto.ui.theme.LocalWash
 import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.accentColor
+import app.pluto.ui.player.buttonIcon
+import app.pluto.ui.theme.TilePress
+import app.pluto.ui.components.SheetLabel
 import app.pluto.update.Updates
 import app.pluto.util.Format
 import coil3.SingletonImageLoader
@@ -82,8 +95,94 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
-private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+private fun speedText(v: Float): String = if (v == 1f) "1×" else v.toString().removeSuffix(".0") + "×"
+
+/** The tap-and-hold speed, from 1.25x to 4x in quarter steps. */
+@Composable
+private fun HoldSpeedRow(p: SettingsPage) {
+    val s = p.s
+    Column(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Hold to speed up", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.W500), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text(speedText(s.holdSpeed), style = MaterialTheme.typography.bodyLarge, color = quietInk())
+        }
+        Slider(
+            value = s.holdSpeed,
+            onValueChange = { v -> p.set { it.copy(holdSpeed = ((v * 4f).roundToInt() / 4f).coerceIn(1.25f, 4f)) } },
+            valueRange = 1.25f..4f,
+            steps = 10,
+            colors = SliderDefaults.colors(thumbColor = accent(), activeTrackColor = accent(), inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text("1.25×", style = MaterialTheme.typography.labelSmall, color = quietInk())
+            Spacer(Modifier.weight(1f))
+            Text("4×", style = MaterialTheme.typography.labelSmall, color = quietInk())
+        }
+    }
+}
+
+/** Player buttons: portrait and fullscreen lists, each reordered, removed from and added to. */
+@Composable
+internal fun PlayerButtonsSettings(p: SettingsPage) {
+    SheetNote("Buttons shown along the top of the video controls. Reorder them, remove them, or add more.")
+    SheetLabel("Portrait", Modifier.padding(top = 8.dp))
+    ButtonListEditor(p, fullscreen = false)
+    SheetLabel("Fullscreen", Modifier.padding(top = 14.dp))
+    ButtonListEditor(p, fullscreen = true)
+}
+
+@Composable
+private fun ButtonListEditor(p: SettingsPage, fullscreen: Boolean) {
+    val haptics = rememberHaptics()
+    val list = if (fullscreen) p.s.playerButtonsFullscreen else p.s.playerButtonsPortrait
+    val save: (List<PlayerButton>) -> Unit = { next ->
+        haptics.play(Haptic.Select)
+        p.set { if (fullscreen) it.copy(playerButtonsFullscreen = next) else it.copy(playerButtonsPortrait = next) }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        list.forEachIndexed { i, b ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (LocalIsDark.current) 0.10f else 0.06f))
+                    .padding(start = 12.dp, end = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(buttonIcon(b), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                Text(b.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                ButtonEditIcon(OrielIcons.Chevron, "Move up", enabled = i > 0, rotation = -90f) {
+                    val next = list.toMutableList().also { it.add(i - 1, it.removeAt(i)) }
+                    save(next)
+                }
+                ButtonEditIcon(OrielIcons.Chevron, "Move down", enabled = i < list.lastIndex, rotation = 90f) {
+                    val next = list.toMutableList().also { it.add(i + 1, it.removeAt(i)) }
+                    save(next)
+                }
+                ButtonEditIcon(OrielIcons.Close, "Remove", rotation = 0f) { save(list - b) }
+            }
+        }
+        val missing = PlayerButton.entries.filter { it !in list }
+        if (missing.isNotEmpty()) {
+            Text("Add a button", style = MaterialTheme.typography.labelMedium, color = quietInk(), modifier = Modifier.padding(top = 4.dp))
+            ChipFlow {
+                missing.forEach { b -> ChoiceChip(b.label, false) { save(list + b) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ButtonEditIcon(icon: ImageVector, label: String, enabled: Boolean = true, rotation: Float, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    Box(
+        Modifier.size(40.dp).graphicsLayer { alpha = if (enabled) 1f else 0.28f }
+            .clickable(enabled = enabled, role = Role.Button) { haptics.play(Haptic.Tap); onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp).rotate(rotation))
+    }
+}
 
 @Composable
 internal fun QualitySettings(p: SettingsPage) {
@@ -102,12 +201,15 @@ internal fun PlaybackSettings(p: SettingsPage) {
     val s = p.s
     SheetSwitch("Autoplay next", s.autoplay, { v -> p.set { it.copy(autoplay = v) } }, line = false)
     SheetSwitch("Resume where I left off", s.resumePlayback, { v -> p.set { it.copy(resumePlayback = v) } })
-    SheetChoice("Normal speed is", SPEEDS, s.defaultSpeed, { if (it == 1f) "1×" else it.toString().removeSuffix(".0") + "×" }) { v -> p.set { it.copy(defaultSpeed = v) } }
+    SheetChoice("Normal speed is", PLAYBACK_SPEEDS, s.defaultSpeed, { speedText(it) }, detail = if (s.lastSpeed != null) "Last used speed ${speedText(s.lastSpeed)} is kept until you pick a new normal speed" else null) { v -> p.set { it.copy(defaultSpeed = v, lastSpeed = null) } }
+    HoldSpeedRow(p)
     SheetChoice("Double tap skips", listOf(5, 10, 15, 20, 30), s.doubleTapSeekSec, { "$it s" }) { v -> p.set { it.copy(doubleTapSeekSec = v) } }
     // Changing it outranks a track picked in the player earlier this session.
     SheetSwitch("Original sound over dubs", s.preferOriginalAudio, { v -> p.graph.sessionAudio = null; p.set { it.copy(preferOriginalAudio = v) } })
     SheetSwitch("Captions", s.captions, { v -> p.set { it.copy(captions = v) } })
     SheetSwitch("Keep playing in background", s.backgroundPlay, { v -> p.set { it.copy(backgroundPlay = v) } })
+    SheetSwitch("Shorts keep playing in background", s.shortsBackgroundPlay, { v -> p.set { it.copy(shortsBackgroundPlay = v) } }, detail = "Uses the background play setting")
+    SheetSwitch("Copy link with timestamp", s.shareWithTimestamp, { v -> p.set { it.copy(shareWithTimestamp = v) } }, detail = "Shows a copy button in the player and item menus")
     SheetSwitch("Float when I leave Pluto", s.autoPip, { v -> p.set { it.copy(autoPip = v) } })
     SheetSwitch(
         "Float inside Pluto", s.miniPlayer == MiniPlayer.WINDOW, { v -> p.set { it.copy(miniPlayer = if (v) MiniPlayer.WINDOW else MiniPlayer.BAR) } },
