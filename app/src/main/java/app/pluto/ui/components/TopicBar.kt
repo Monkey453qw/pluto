@@ -2,48 +2,51 @@ package app.pluto.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import app.pluto.core.model.Chip
-import app.pluto.data.FeedLayout
 import app.pluto.ui.glass.backdrop.effects.InnerLens
 import app.pluto.ui.glass.glassContentColor
 import app.pluto.ui.glass.glassSurface
@@ -58,65 +61,78 @@ import kotlinx.coroutines.launch
 
 private val BAR_HEIGHT = 44.dp
 
-/** Home's topics in one glass bar that floats over the feed, and beside it how much of the feed shows at once. */
+/**
+ * Home's category: one small glass box with the chosen topic's name. Tapping it drops down
+ * the full list in a glass menu; choosing one loads that feed.
+ */
 @Composable
-fun TopicBar(chips: List<Chip>, onSelect: (Chip) -> Unit, layout: FeedLayout, onLayout: () -> Unit, modifier: Modifier = Modifier) {
+fun TopicBar(chips: List<Chip>, onSelect: (Chip) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberHaptics()
     val ink = glassContentColor()
-    val selected = chips.indexOfFirst { it.selected }
-    val blob = rememberSelectionBlob(chips.size, selected)
-    val reduce = LocalReduceAnimation.current
-    val dark = LocalIsDark.current
-    val lens = ink.copy(alpha = if (dark) 0.16f else 0.09f)
-    val scroll = rememberScrollState()
-    val target = blob.bounds.getOrNull(selected)
-    val gutter = with(LocalDensity.current) { 4.dp.toPx() }
-    // The chosen topic lies under a second lens, which travels with the row as it scrolls.
-    val place: InnerLens.() -> Unit = {
-        if (selected < 0 || !blob.placed) clear() else {
-            val b = blob.outline(reduce).getBounds().translate(gutter - scroll.value, 0f)
-            set(b.left, b.top, b.right, b.bottom)
-        }
-    }
-    LaunchedEffect(selected, target) {
-        if (target == null || target.width <= 0f || scroll.viewportSize == 0) return@LaunchedEffect
-        val middle = (target.center.x - scroll.viewportSize / 2f).toInt().coerceIn(0, scroll.maxValue)
-        if (reduce) scroll.scrollTo(middle) else scroll.animateScrollTo(middle)
-    }
-    Row(modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = FEED_GAP, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(FEED_GAP)) {
-        val shape = RoundedCornerShape(50)
-        Box(Modifier.weight(1f).height(BAR_HEIGHT).then(if (chips.isEmpty()) Modifier else Modifier.glassSurface(shape, lens = place).clip(shape))) {
-            Row(
-                Modifier.horizontalScroll(scroll).padding(horizontal = 4.dp).selectableGroup()
-                    .onPlaced { blob.row = it }
-                    .drawBehind { if (selected >= 0 && blob.placed) {
-                        val lit = blob.outline(reduce)
-                        drawPath(lit, lens)
-                        if (dark) drawPath(lit, LENS_RIM, style = Stroke(1.dp.toPx()))
-                    } },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                chips.forEachIndexed { i, chip -> Topic(chip, ink, Modifier.padding(vertical = 4.dp).onPlaced { blob.report(i, it) }) { haptics.play(Haptic.Select); blob.go(i); onSelect(chip) } }
+    val selected = chips.firstOrNull { it.selected } ?: chips.firstOrNull()
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    val menuShape = RoundedCornerShape(18.dp)
+    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+    val barPx = with(LocalDensity.current) { BAR_HEIGHT.roundToPx() }
+
+    Box(modifier.statusBarsPadding().padding(horizontal = FEED_GAP, vertical = 4.dp)) {
+        Box(
+            Modifier.heightIn(min = BAR_HEIGHT).glassSurface(shape).clip(shape)
+                .clickable(remember { MutableInteractionSource() }, indication = null, enabled = chips.isNotEmpty()) {
+                    haptics.play(Haptic.Select)
+                    open = true
+                }
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    selected?.title ?: "Home", maxLines = 1, color = ink,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(OrielIcons.Chevron, null, tint = ink.copy(alpha = 0.85f), modifier = Modifier.size(13.dp).rotate(90f))
             }
         }
-        GlassCircleButton(
-            layoutIcon(layout),
-            "Feed layout: ${layout.label}", onLayout, iconSize = 21.dp,
-        )
-    }
-}
-
-@Composable
-private fun Topic(chip: Chip, ink: Color, modifier: Modifier, onClick: () -> Unit) {
-    Box(
-        Modifier.height(BAR_HEIGHT).selectable(chip.selected, remember { MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = onClick)
-            .then(modifier).padding(horizontal = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            chip.title, maxLines = 1, color = ink.copy(alpha = if (chip.selected) 1f else 0.78f),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (chip.selected) FontWeight.W600 else FontWeight.W500),
-        )
+        if (open) {
+            Popup(
+                alignment = Alignment.TopStart,
+                offset = IntOffset(0, barPx + gap),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Column(
+                    Modifier.widthIn(min = 180.dp, max = 280.dp).glassSurface(menuShape, panel = true).clip(menuShape)
+                        .padding(vertical = 6.dp),
+                ) {
+                    chips.forEach { chip ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                                .clickable(remember { MutableInteractionSource() }, indication = null) {
+                                    open = false
+                                    if (!chip.selected) {
+                                        haptics.play(Haptic.Select)
+                                        onSelect(chip)
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                chip.title, color = ink.copy(alpha = if (chip.selected) 1f else 0.82f),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (chip.selected) FontWeight.SemiBold else FontWeight.Medium),
+                                maxLines = 1, modifier = Modifier.weight(1f),
+                            )
+                            if (chip.selected) {
+                                Spacer(Modifier.width(10.dp))
+                                Icon(OrielIcons.Check, "Selected", tint = ink, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -126,16 +142,14 @@ private const val TURN_OUT = 1.28f
 private const val TURN_IN = 0.80f
 
 /**
- * A pinch on the feed: it swells or draws in under the fingers, and past a point turns into the
- * next layout, arriving from the size the fingers left it at. Only its layer moves; the rows are
- * laid out once per turn.
+ * A pinch on a grid: it swells or draws in under the fingers, and past a point turns into the
+ * next size, arriving from the size the fingers left it at.
  */
 @Stable
 class FeedPinch(private val scope: CoroutineScope) {
     internal val scale = Animatable(1f)
     internal val alpha = Animatable(1f)
 
-    /** The new layout is in place: let it settle from slightly bigger ([direction] 1, fewer cards) or smaller. */
     fun arrive(direction: Int, reduce: Boolean) {
         if (reduce) return
         scope.launch(start = CoroutineStart.UNDISPATCHED) { scale.snapTo(1f - 0.06f * direction); scale.animateTo(1f, Sp.Bouncy.unit) }

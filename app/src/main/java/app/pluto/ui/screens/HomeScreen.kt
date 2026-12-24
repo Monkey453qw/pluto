@@ -52,15 +52,11 @@ import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.PillSize
 import app.pluto.ui.components.TopicBar
 import app.pluto.ui.components.cardSkeletons
-import app.pluto.ui.components.feedPinch
 import app.pluto.ui.components.feedShelves
 import app.pluto.ui.components.glassPane
 import app.pluto.ui.components.lead
-import app.pluto.ui.components.rememberFeedPinch
-import app.pluto.ui.haptics.Haptic
-import app.pluto.ui.haptics.rememberHaptics
+import app.pluto.ui.components.tabletMasonry
 import app.pluto.ui.navigation.Tab
-import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -104,7 +100,6 @@ fun HomeScreen() {
     var selected by model::selectedChip
     val baseChips = model.baseChips.ifEmpty { state.feed?.takeIf { selected == null }?.chips.orEmpty() }
     val bannerDismissed by graph.settings.state.collectSlice { it.signInBannerDismissed }
-    val haptics = rememberHaptics()
     val feed = state.feed
     val layout = LocalWindowLayout.current
     val columns = layout.columns(PageWidth.Feed)
@@ -125,19 +120,6 @@ fun HomeScreen() {
 
     val feedLayout by graph.settings.state.collectSlice { it.feedLayout }
     val mosaic = remember(model) { Mosaic(feedLayout) }
-    val pinch = rememberFeedPinch()
-    val reduce = LocalReduceAnimation.current
-    // Bigger cards by [by] steps, or more of them; false at either end.
-    fun turn(by: Int): Boolean {
-        val next = FeedLayout.entries.getOrNull(mosaic.layout.ordinal - by) ?: return false
-        val top = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > 0 }
-        val at = mosaic.change(next, top?.index ?: 0, top?.key)
-        graph.settings.update { it.copy(feedLayout = next) }
-        haptics.play(Haptic.Select)
-        if (listState.firstVisibleItemIndex > 0) listState.requestScrollToItem(at)
-        pinch.arrive(by.coerceIn(-1, 1), reduce)
-        return true
-    }
 
     fun retry() {
         val chip = chips.firstOrNull { it.selected && it.title == selected }
@@ -157,9 +139,8 @@ fun HomeScreen() {
                     model.reload(false, loaderFor(chip) ?: return@TopicBar, key = chip.title)
                     selected = chip.title
                 }
-            }, layout = feedLayout, onLayout = { if (!turn(-1)) turn(2) }, modifier = Modifier.align(Alignment.TopCenter))
+            }, modifier = Modifier.align(Alignment.TopCenter))
         },
-        if (columns == 1) Modifier.feedPinch(pinch, ::turn) else Modifier,
     )
     CompositionLocalProvider(LocalPinnedBar provides pinned, LocalAmbient provides feed?.lead()?.let { Thumbnails.of(it, 320) }) {
         PageScaffold(
@@ -184,7 +165,10 @@ fun HomeScreen() {
                     MessageState(feed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
                 }
                 feed != null -> {
-                    if (state.loading) cardSkeletons(5, columns, feedLayout) else {
+                    if (state.loading) cardSkeletons(5, columns, feedLayout) else if (layout.tablet) {
+                        // Tablets, portrait or landscape: an irregular masonry of videos, Shorts and posts.
+                        tabletMasonry(feed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
+                    } else {
                         feedShelves(feed, keyPrefix = "home", columns = columns, shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic)
                     }
                 }

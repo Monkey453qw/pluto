@@ -105,7 +105,6 @@ import app.pluto.ui.screens.SearchScreen
 import app.pluto.ui.screens.SettingsScreen
 import app.pluto.ui.screens.SettingsSectionScreen
 import app.pluto.ui.screens.ShortPage
-import app.pluto.ui.screens.ShortsGridScreen
 import app.pluto.ui.screens.SubscriptionsScreen
 import app.pluto.ui.screens.TopicScreen
 import app.pluto.ui.screens.UpdateHost
@@ -278,7 +277,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                     LiquidPage(backSwipe) {
                         when (tab) {
                             Tab.HOME -> HomeScreen()
-                            Tab.SHORTS -> ShortsGridScreen()
+                            Tab.SHORTS -> ShortPage(backSwipe, ShortsRoute())
                             Tab.SUBSCRIPTIONS -> SubscriptionsScreen()
                             Tab.YOU -> YouScreen()
                         }
@@ -298,7 +297,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                     predictivePopExitTransition = { if (reduce) ExitTransition.None else swipeBackOut() },
                 ) {
                     composable<HomeRoute> { TabStand(deck, Tab.HOME) }
-                    composable<ShortsRoute> { val r = it.toRoute<ShortsRoute>(); if (r.startId == null) TabStand(deck, Tab.SHORTS) else ShortPage(backSwipe, r) }
+                    composable<ShortsRoute> { ShortPage(backSwipe, it.toRoute<ShortsRoute>()) }
                     composable<SubscriptionsRoute> { TabStand(deck, Tab.SUBSCRIPTIONS) }
                     composable<YouRoute> { TabStand(deck, Tab.YOU) }
                     composable<SearchRoute> {

@@ -144,7 +144,7 @@ fun ShortsScreen(startId: String?, queue: List<String> = emptyList()) {
     DisposableEffect(lifecycle, player) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> player.pause()
+                Lifecycle.Event.ON_PAUSE -> if (!graph.settings.current.backgroundPlay || !graph.settings.current.shortsBackgroundPlay) player.pause()
                 Lifecycle.Event.ON_RESUME -> playback.resume()
                 else -> {}
             }
