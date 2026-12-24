@@ -1,8 +1,6 @@
 package app.pluto.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -13,13 +11,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Item
 import app.pluto.core.model.Post
 import app.pluto.core.model.ShelfKind
 import app.pluto.core.model.Video
-import app.pluto.ui.components.LocalShortsFeed
 
 private class MasonryEntry(
     val item: Item?,
@@ -37,24 +33,7 @@ private const val CHUNK = 14
  * they are on phones.
  */
 fun LazyListScope.tabletMasonry(feed: Feed, keyPrefix: String, columns: Int) {
-    val allShorts = feed.shelves.flatMap { it.items }.filter { it is Video && it.isShort }.map { it.id }.distinct()
-    val entries = ArrayList<MasonryEntry>()
-    var videos = 0
-    feed.shelves.forEach { shelf ->
-        val shelfShorts = shelf.items.filter { it is Video && it.isShort }.map { it.id }.ifEmpty { allShorts }
-        if (shelf.kind == ShelfKind.SHORTS && !shelf.title.isNullOrBlank()) {
-            entries += MasonryEntry(null, shelf.title, columns, shelfShorts)
-        }
-        val items = shelf.items.distinctBy { it.id }
-        items.forEach { item ->
-            val small = shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID
-            val wide = item is Video && !item.isShort && !small
-            val span = if (columns >= 3 && wide && videos % 5 == 4) 2 else 1
-            if (wide) videos++
-            entries += MasonryEntry(item, null, span.coerceAtMost(columns), shelfShorts)
-        }
-    }
-    val chunks = entries.chunked(CHUNK)
+    val chunks = masonryEntries(feed, columns).chunked(CHUNK)
     items(
         chunks.size,
         key = { "$keyPrefix-masonry-$it" },
@@ -74,6 +53,26 @@ fun LazyListScope.tabletMasonry(feed: Feed, keyPrefix: String, columns: Int) {
             }
         }
     }
+}
+
+private fun masonryEntries(feed: Feed, columns: Int): List<MasonryEntry> {
+    val allShorts = feed.shelves.flatMap { it.items }.filter { it is Video && it.isShort }.map { it.id }.distinct()
+    val entries = ArrayList<MasonryEntry>()
+    var videos = 0
+    feed.shelves.forEach { shelf ->
+        val shelfShorts = shelf.items.filter { it is Video && it.isShort }.map { it.id }.ifEmpty { allShorts }
+        if (shelf.kind == ShelfKind.SHORTS && !shelf.title.isNullOrBlank()) {
+            entries += MasonryEntry(null, shelf.title, columns, shelfShorts)
+        }
+        shelf.items.distinctBy { it.id }.forEach { item ->
+            val small = shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID
+            val wide = item is Video && !item.isShort && !small
+            val span = if (columns >= 3 && wide && videos % 5 == 4) 2 else 1
+            if (wide) videos++
+            entries += MasonryEntry(item, null, span.coerceAtMost(columns), shelfShorts)
+        }
+    }
+    return entries
 }
 
 @Composable

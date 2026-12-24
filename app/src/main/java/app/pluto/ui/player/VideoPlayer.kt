@@ -439,7 +439,8 @@ fun VideoControls(
                                     }
                                     PlayerButton.QUALITY -> OverlayButton(OrielIcons.Quality, "Quality", onClick = onSettings)
                                     PlayerButton.CAPTIONS -> if (captions.tracks.isNotEmpty()) {
-                                        OverlayButton(if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
+                                        val captionIcon = if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff
+                                        OverlayButton(captionIcon, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
                                     }
                                     PlayerButton.LOOP -> OverlayButton(
                                         Glyphs.LoopOne, if (looping == Player.REPEAT_MODE_ONE) "Stop looping" else "Loop this video",
@@ -601,7 +602,10 @@ fun VideoControls(
 
         gestureHint?.let { (label, value) ->
             Row(
-                Modifier.align(Alignment.TopCenter).padding(top = if (mode == ControlsMode.Fullscreen) 24.dp else 14.dp).videoGlass(RoundedCornerShape(50), 0.6f).padding(horizontal = 14.dp, vertical = 7.dp),
+                Modifier.align(Alignment.TopCenter)
+                    .padding(top = if (mode == ControlsMode.Fullscreen) 24.dp else 14.dp)
+                    .videoGlass(RoundedCornerShape(50), 0.6f)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
