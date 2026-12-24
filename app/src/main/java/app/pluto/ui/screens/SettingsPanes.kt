@@ -85,7 +85,6 @@ import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.accentColor
 import app.pluto.ui.player.buttonIcon
-import app.pluto.ui.theme.TilePress
 import app.pluto.ui.components.SheetLabel
 import app.pluto.update.Updates
 import app.pluto.util.Format
@@ -105,7 +104,12 @@ private fun HoldSpeedRow(p: SettingsPage) {
     val s = p.s
     Column(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Hold to speed up", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.W500), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text(
+                "Hold to speed up",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.W500),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
             Text(speedText(s.holdSpeed), style = MaterialTheme.typography.bodyLarge, color = quietInk())
         }
         Slider(
@@ -141,7 +145,10 @@ internal fun PlaybackSettings(p: SettingsPage) {
     val s = p.s
     SheetSwitch("Autoplay next", s.autoplay, { v -> p.set { it.copy(autoplay = v) } }, line = false)
     SheetSwitch("Resume where I left off", s.resumePlayback, { v -> p.set { it.copy(resumePlayback = v) } })
-    SheetChoice("Normal speed is", PLAYBACK_SPEEDS, s.defaultSpeed, { speedText(it) }, detail = if (s.lastSpeed != null) "Last used speed ${speedText(s.lastSpeed)} is kept until you pick a new normal speed" else null) { v -> p.set { it.copy(defaultSpeed = v, lastSpeed = null) } }
+    val lastSpeedNote = s.lastSpeed?.let { "Last used speed ${speedText(it)} is kept until you pick a new normal speed" }
+    SheetChoice("Normal speed is", PLAYBACK_SPEEDS, s.defaultSpeed, { speedText(it) }, detail = lastSpeedNote) { v ->
+        p.set { it.copy(defaultSpeed = v, lastSpeed = null) }
+    }
     HoldSpeedRow(p)
     SheetChoice("Double tap skips", listOf(5, 10, 15, 20, 30), s.doubleTapSeekSec, { "$it s" }) { v -> p.set { it.copy(doubleTapSeekSec = v) } }
     SheetSwitch("Show skip button", s.showSkipButton, { v -> p.set { it.copy(showSkipButton = v) } }, detail = "The 10-second arrows beside play. Double tap still seeks when hidden")

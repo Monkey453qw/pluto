@@ -2,7 +2,6 @@ package app.pluto.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -23,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,13 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import app.pluto.core.model.Chip
-import app.pluto.ui.glass.backdrop.effects.InnerLens
 import app.pluto.ui.glass.glassContentColor
 import app.pluto.ui.glass.glassSurface
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
-import app.pluto.ui.theme.LocalIsDark
-import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.Sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

@@ -51,7 +51,6 @@ import app.pluto.core.YouTube
 import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.Chip
 import app.pluto.core.model.Feed
-import app.pluto.data.FeedLayout
 import app.pluto.data.HomeComposer
 import app.pluto.ui.LocalAppState
 import app.pluto.ui.LocalWindowLayout
