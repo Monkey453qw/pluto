@@ -8,8 +8,10 @@
     </style>
 
     <style name="Theme.Pluto.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_pluto_splash_animated</item>
+        <item name="windowSplashScreenBackground">@color/splash_night</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_pluto_splash_blank</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/splash_night</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="postSplashScreenTheme">@style/Theme.Pluto</item>
     </style>
 </resources>

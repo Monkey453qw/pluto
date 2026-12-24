@@ -64,11 +64,13 @@ enum class PlayerButton(val label: String) {
 /** Speeds offered by the player dial and the default speed setting, up to 4x. */
 val PLAYBACK_SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 3.5f, 4f)
 
-val DEFAULT_PLAYER_BUTTONS_PORTRAIT = listOf(PlayerButton.SPEED, PlayerButton.PIP, PlayerButton.CAPTIONS, PlayerButton.SETTINGS)
+/** Top rows. The bottom row defaults to playback speed and quality, so those leave the top. */
+val DEFAULT_PLAYER_BUTTONS_PORTRAIT = listOf(PlayerButton.PIP, PlayerButton.CAPTIONS, PlayerButton.SETTINGS)
+val DEFAULT_PLAYER_BUTTONS_PORTRAIT_BOTTOM = listOf(PlayerButton.SPEED, PlayerButton.QUALITY)
 val DEFAULT_PLAYER_BUTTONS_FULLSCREEN = listOf(
-    PlayerButton.SPEED, PlayerButton.QUALITY, PlayerButton.CAPTIONS, PlayerButton.LOOP,
-    PlayerButton.PIP, PlayerButton.LOCK, PlayerButton.SETTINGS,
+    PlayerButton.CAPTIONS, PlayerButton.LOOP, PlayerButton.PIP, PlayerButton.LOCK, PlayerButton.SETTINGS,
 )
+val DEFAULT_PLAYER_BUTTONS_FULLSCREEN_BOTTOM = listOf(PlayerButton.SPEED, PlayerButton.QUALITY)
 
 /** What the watch page collapses to: a bar on the dock, or a window that floats over the app. */
 @Serializable
@@ -120,6 +122,13 @@ data class SettingsState(
     /** The buttons shown on the player's top row, in order. */
     val playerButtonsPortrait: List<PlayerButton> = DEFAULT_PLAYER_BUTTONS_PORTRAIT,
     val playerButtonsFullscreen: List<PlayerButton> = DEFAULT_PLAYER_BUTTONS_FULLSCREEN,
+    /** The player's bottom row, in order. Defaults to speed and quality. */
+    val playerButtonsPortraitBottom: List<PlayerButton> = DEFAULT_PLAYER_BUTTONS_PORTRAIT_BOTTOM,
+    val playerButtonsFullscreenBottom: List<PlayerButton> = DEFAULT_PLAYER_BUTTONS_FULLSCREEN_BOTTOM,
+    /** Show the 10-second skip arrows beside play/pause; double tap still seeks when hidden. */
+    val showSkipButton: Boolean = true,
+    /** The first-launch quick tour has been seen or skipped. */
+    val quickTourSeen: Boolean = false,
     val captions: Boolean = false,
     val captionLanguage: String? = null,
     val resumePlayback: Boolean = true,
@@ -240,11 +249,29 @@ class Settings(private val context: Context) {
          * whether anything was dropped.
          */
         internal fun decode(doc: JsonObject, onError: (Throwable) -> Unit = {}): Pair<SettingsState, Boolean> {
-            runCatching { return AppJson.decodeFromJsonElement(SettingsState.serializer(), doc) to false }.onFailure(onError)
+            runCatching { return AppJson.decodeFromJsonElement(SettingsState.serializer(), doc).migrateRows(doc) to false }.onFailure(onError)
             val good = doc.filter { (k, v) -> runCatching { AppJson.decodeFromJsonElement(SettingsState.serializer(), JsonObject(mapOf(k to v))) }.isSuccess }
             val state = runCatching { AppJson.decodeFromJsonElement(SettingsState.serializer(), JsonObject(good)) }.getOrDefault(SettingsState())
             // An answer that was there but can't be read counts as no, rather than asking again.
-            return (if (state.telemetry == null && "telemetry" in doc) state.copy(telemetry = false) else state) to true
+            return (if (state.telemetry == null && "telemetry" in doc) state.copy(telemetry = false) else state).migrateRows(doc) to true
         }
+
+        /**
+         * A layout saved before the editor had two rows kept its buttons in one list. Put that
+         * list on the top row, and keep only the bottom-row buttons it did not already carry.
+         */
+        private fun SettingsState.migrateRows(doc: JsonObject): SettingsState {
+            var s = this
+            if ("playerButtonsPortraitBottom" !in doc) {
+                val bottom = DEFAULT_PLAYER_BUTTONS_PORTRAIT_BOTTOM.filterNot { it in s.playerButtonsPortrait }
+                s = s.copy(playerButtonsPortraitBottom = bottom)
+            }
+            if ("playerButtonsFullscreenBottom" !in doc) {
+                val bottom = DEFAULT_PLAYER_BUTTONS_FULLSCREEN_BOTTOM.filterNot { it in s.playerButtonsFullscreen }
+                s = s.copy(playerButtonsFullscreenBottom = bottom)
+            }
+            return s
+        }
+
     }
 }

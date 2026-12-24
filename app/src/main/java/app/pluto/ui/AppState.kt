@@ -100,6 +100,9 @@ class AppState(
     var inbox by mutableStateOf(false)
     var addAccount by mutableStateOf(false)
 
+    /** The first-launch quick tour sheet. */
+    var quickTour by mutableStateOf(false)
+
     /** The avatar the account card grows out of, in window coordinates; null opens it from the top. */
     var accountsAnchor: androidx.compose.ui.geometry.Rect? = null
         private set

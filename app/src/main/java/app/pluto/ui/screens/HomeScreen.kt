@@ -1,5 +1,12 @@
 package app.pluto.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -9,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -21,8 +29,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +40,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.pluto.R
 import app.pluto.core.YouTube
 import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.Chip
@@ -126,20 +141,58 @@ fun HomeScreen() {
         model.reload(true, loaderFor(chip), key = chip?.title)
     }
 
+    // The header hides while the feed scrolls down and comes back on the way up.
+    var headerShown by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        var lastIndex = listState.firstVisibleItemIndex
+        var lastOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect { (index, offset) ->
+            when {
+                index > lastIndex || (index == lastIndex && offset > lastOffset + 10) -> headerShown = false
+                index < lastIndex || (index == lastIndex && offset < lastOffset - 10) -> headerShown = true
+            }
+            if (index == 0 && offset < 8) headerShown = true
+            lastIndex = index
+            lastOffset = offset
+        }
+    }
     val pinned = PinnedBar(
         {
-            TopicBar(chips, onSelect = { chip ->
-                // Another feed starts at its top.
-                if (listState.firstVisibleItemIndex > 0) listState.requestScrollToItem(0)
-                val first = chips.firstOrNull()
-                if (chip.title == first?.title || chip.title == selected) {
-                    selected = null
-                    model.reload(false)
-                } else {
-                    model.reload(false, loaderFor(chip) ?: return@TopicBar, key = chip.title)
-                    selected = chip.title
+            AnimatedVisibility(
+                visible = headerShown,
+                enter = fadeIn(tween(160)) + slideInVertically(tween(180)) { -it },
+                exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it },
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = FEED_GAP, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // The sphere alone, transparent, then the wordmark in SK Pupok.
+                    Image(painterResource(R.drawable.pluto_sphere), null, Modifier.size(32.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Pluto",
+                        fontFamily = FontFamily(Font(R.font.sk_pupok)),
+                        fontSize = 25.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TopicBar(chips, onSelect = { chip ->
+                        // Another feed starts at its top.
+                        if (listState.firstVisibleItemIndex > 0) listState.requestScrollToItem(0)
+                        val first = chips.firstOrNull()
+                        if (chip.title == first?.title || chip.title == selected) {
+                            selected = null
+                            model.reload(false)
+                        } else {
+                            model.reload(false, loaderFor(chip) ?: return@TopicBar, key = chip.title)
+                            selected = chip.title
+                        }
+                    })
                 }
-            }, modifier = Modifier.align(Alignment.TopCenter))
+            }
         },
     )
     CompositionLocalProvider(LocalPinnedBar provides pinned, LocalAmbient provides feed?.lead()?.let { Thumbnails.of(it, 320) }) {

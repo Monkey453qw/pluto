@@ -98,6 +98,7 @@ import app.pluto.ui.screens.LocalPlaylistScreen
 import app.pluto.ui.screens.LocalTabBarVisible
 import app.pluto.ui.screens.LoginScreen
 import app.pluto.ui.screens.PlaylistScreen
+import app.pluto.ui.screens.QuickTourSheet
 import app.pluto.ui.screens.PlaylistsScreen
 import app.pluto.ui.screens.QueueScreen
 import app.pluto.ui.screens.ReportSheet
@@ -183,6 +184,12 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
     // Then, never at the same time, a crash since last time is offered for reporting, once.
     LaunchedEffect(app) {
         val graph = app.graph
+        // First launch: the quick tour opens once the first screen has settled.
+        if (!graph.settings.current.quickTourSeen) {
+            delay(900)
+            snapshotFlow { app.alert == null && app.report == null }.first { it }
+            app.quickTour = true
+        }
         if (graph.telemetry.available && graph.settings.current.telemetry == null) {
             kotlinx.coroutines.delay(4_000)
             // Never over an alert or a report already open: it waits its turn.
@@ -358,6 +365,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
             CompositionLocalProvider(LocalAppBackdrop provides behind) {
                 SheetScrimHost()
 
+                if (app.quickTour) QuickTourSheet(app)
                 if (app.inbox) InboxSheet(app)
                 if (app.addAccount) AddAccountSheet(app)
                 app.sheetItem?.let { item -> ItemActionsSheet(app, item) { app.sheetItem = null } }

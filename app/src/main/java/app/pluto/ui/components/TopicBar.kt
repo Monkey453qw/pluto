@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,7 +75,7 @@ fun TopicBar(chips: List<Chip>, onSelect: (Chip) -> Unit, modifier: Modifier = M
     val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
     val barPx = with(LocalDensity.current) { BAR_HEIGHT.roundToPx() }
 
-    Box(modifier.statusBarsPadding().padding(horizontal = FEED_GAP, vertical = 4.dp)) {
+    Box(modifier) {
         Box(
             Modifier.heightIn(min = BAR_HEIGHT).glassSurface(shape).clip(shape)
                 .clickable(remember { MutableInteractionSource() }, indication = null, enabled = chips.isNotEmpty()) {
@@ -97,7 +96,7 @@ fun TopicBar(chips: List<Chip>, onSelect: (Chip) -> Unit, modifier: Modifier = M
         }
         if (open) {
             Popup(
-                alignment = Alignment.TopStart,
+                alignment = Alignment.TopEnd,
                 offset = IntOffset(0, barPx + gap),
                 onDismissRequest = { open = false },
                 properties = PopupProperties(focusable = true),

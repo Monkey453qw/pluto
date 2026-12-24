@@ -69,6 +69,17 @@ class ReleasesTest {
         assertEquals("SHA256SUMS.txt", Releases.checksumsOf(r)?.name)
     }
 
+    @Test fun apkForFindsTagNamedAssetsFromTheReleaseWorkflow() {
+        val r = releases.first { it.version == "9.1.0" }.copy(
+            assets = listOf(
+                ReleaseAsset("Pluto-v9.1.0-arm64-v8a.apk", 1_000, "https://github.com/Monkey453qw/pluto/releases/download/v9.1.0/Pluto-v9.1.0-arm64-v8a.apk"),
+                ReleaseAsset("Pluto-v9.1.0-universal.apk", 1_000, "https://github.com/Monkey453qw/pluto/releases/download/v9.1.0/Pluto-v9.1.0-universal.apk"),
+            ),
+        )
+        assertEquals("Pluto-v9.1.0-arm64-v8a.apk", Releases.apkFor(r, listOf("arm64-v8a"))?.name)
+        assertEquals("Pluto-v9.1.0-universal.apk", Releases.apkFor(r, listOf("x86"))?.name)
+    }
+
     @Test fun parsesSha256sumOutput() {
         val a = "a".repeat(64)
         val b = "0123456789ABCDEF".repeat(4)

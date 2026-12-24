@@ -169,7 +169,7 @@ private fun AboutPluto(app: AppState, news: () -> Unit) {
         }
     }
     SheetNote("$COPYRIGHT. Free software under the GNU GPL v3; see Licences. Not affiliated with or endorsed by YouTube or Google.")
-    SheetActions(listOf("What's new" to news, "Source code" to { app.openExternally(SOURCE_URL) }, "Oriel source" to { app.openExternally(ORIEL_URL) }))
+    SheetActions(listOf("What's new" to news, "Quick tour" to { app.quickTour = true }, "Source code" to { app.openExternally(SOURCE_URL) }, "Oriel source" to { app.openExternally(ORIEL_URL) }))
 }
 
 /** The app's own icon, drawn from the launcher's layers. */

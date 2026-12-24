@@ -72,7 +72,12 @@ object Releases {
 
     /** The APK built for this phone's preferred ABI, else the universal one. */
     fun apkFor(release: Release, abis: List<String>): ReleaseAsset? {
-        fun named(suffix: String) = release.assets.firstOrNull { it.name == "Pluto-${release.version}-$suffix.apk" }
+        // The release workflow names files with the tag (Pluto-v1.1.0-arm64-v8a.apk); older
+        // releases used the bare version (Pluto-1.0.0-arm64-v8a.apk). Accept both.
+        fun named(suffix: String): ReleaseAsset? {
+            val names = setOf("Pluto-${release.tag}-$suffix.apk", "Pluto-${release.version}-$suffix.apk")
+            return release.assets.firstOrNull { it.name in names }
+        }
         return abis.firstOrNull()?.let(::named) ?: named("universal")
     }
 

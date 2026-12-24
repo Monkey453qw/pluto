@@ -124,66 +124,6 @@ private fun HoldSpeedRow(p: SettingsPage) {
     }
 }
 
-/** Player buttons: portrait and fullscreen lists, each reordered, removed from and added to. */
-@Composable
-internal fun PlayerButtonsSettings(p: SettingsPage) {
-    SheetNote("Buttons shown along the top of the video controls. Reorder them, remove them, or add more.")
-    SheetLabel("Portrait", Modifier.padding(top = 8.dp))
-    ButtonListEditor(p, fullscreen = false)
-    SheetLabel("Fullscreen", Modifier.padding(top = 14.dp))
-    ButtonListEditor(p, fullscreen = true)
-}
-
-@Composable
-private fun ButtonListEditor(p: SettingsPage, fullscreen: Boolean) {
-    val haptics = rememberHaptics()
-    val list = if (fullscreen) p.s.playerButtonsFullscreen else p.s.playerButtonsPortrait
-    val save: (List<PlayerButton>) -> Unit = { next ->
-        haptics.play(Haptic.Select)
-        p.set { if (fullscreen) it.copy(playerButtonsFullscreen = next) else it.copy(playerButtonsPortrait = next) }
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        list.forEachIndexed { i, b ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (LocalIsDark.current) 0.10f else 0.06f))
-                    .padding(start = 12.dp, end = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(buttonIcon(b), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
-                Text(b.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                ButtonEditIcon(OrielIcons.Chevron, "Move up", enabled = i > 0, rotation = -90f) {
-                    val next = list.toMutableList().also { it.add(i - 1, it.removeAt(i)) }
-                    save(next)
-                }
-                ButtonEditIcon(OrielIcons.Chevron, "Move down", enabled = i < list.lastIndex, rotation = 90f) {
-                    val next = list.toMutableList().also { it.add(i + 1, it.removeAt(i)) }
-                    save(next)
-                }
-                ButtonEditIcon(OrielIcons.Close, "Remove", rotation = 0f) { save(list - b) }
-            }
-        }
-        val missing = PlayerButton.entries.filter { it !in list }
-        if (missing.isNotEmpty()) {
-            Text("Add a button", style = MaterialTheme.typography.labelMedium, color = quietInk(), modifier = Modifier.padding(top = 4.dp))
-            ChipFlow {
-                missing.forEach { b -> ChoiceChip(b.label, false) { save(list + b) } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ButtonEditIcon(icon: ImageVector, label: String, enabled: Boolean = true, rotation: Float, onClick: () -> Unit) {
-    val haptics = rememberHaptics()
-    Box(
-        Modifier.size(40.dp).graphicsLayer { alpha = if (enabled) 1f else 0.28f }
-            .clickable(enabled = enabled, role = Role.Button) { haptics.play(Haptic.Tap); onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp).rotate(rotation))
-    }
-}
-
 @Composable
 internal fun QualitySettings(p: SettingsPage) {
     val s = p.s
@@ -204,6 +144,7 @@ internal fun PlaybackSettings(p: SettingsPage) {
     SheetChoice("Normal speed is", PLAYBACK_SPEEDS, s.defaultSpeed, { speedText(it) }, detail = if (s.lastSpeed != null) "Last used speed ${speedText(s.lastSpeed)} is kept until you pick a new normal speed" else null) { v -> p.set { it.copy(defaultSpeed = v, lastSpeed = null) } }
     HoldSpeedRow(p)
     SheetChoice("Double tap skips", listOf(5, 10, 15, 20, 30), s.doubleTapSeekSec, { "$it s" }) { v -> p.set { it.copy(doubleTapSeekSec = v) } }
+    SheetSwitch("Show skip button", s.showSkipButton, { v -> p.set { it.copy(showSkipButton = v) } }, detail = "The 10-second arrows beside play. Double tap still seeks when hidden")
     // Changing it outranks a track picked in the player earlier this session.
     SheetSwitch("Original sound over dubs", s.preferOriginalAudio, { v -> p.graph.sessionAudio = null; p.set { it.copy(preferOriginalAudio = v) } })
     SheetSwitch("Captions", s.captions, { v -> p.set { it.copy(captions = v) } })
@@ -385,6 +326,7 @@ internal fun PhoneSettings(p: SettingsPage, news: () -> Unit, country: () -> Uni
     SheetChoice("Language", langs, s.language, { it?.let { l -> Locale.forLanguageTag(l).displayName } ?: "Automatic" }) { v -> p.set { it.copy(language = v) }; graph.applyLocale() }
     SheetChoice("Video delivery", Transport.entries, s.transport, { it.label }, detail = s.transport.detail) { v -> p.set { it.copy(transport = v) } }
     SheetRow("What's new", news)
+    SheetRow("Quick tour", { p.app.quickTour = true })
     UpdateRows()
     Row(Modifier.fillMaxWidth().rowLine()) {
         SheetActions(listOf("Clear caches" to {

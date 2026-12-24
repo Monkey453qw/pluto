@@ -2,6 +2,7 @@ package app.pluto.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -57,8 +59,11 @@ internal fun AboutLines(video: Video, page: WatchPage?, palette: ArtworkPalette,
     val lead = remember(page?.description) { lead(page?.description.orEmpty()) }
     val ink = palette.onBackground
     Column(
-        Modifier.fillMaxWidth().then(modifier).clickable(null, CardPress, enabled = page != null, onClickLabel = "Open the description", onClick = onClick)
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        Modifier.padding(horizontal = PAGE_GUTTER, vertical = 6.dp).then(modifier).fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp)).background(palette.onBackground.copy(alpha = 0.07f))
+            .border(0.5.dp, palette.onBackground.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+            .clickable(null, CardPress, enabled = page != null, onClickLabel = "Open the description", onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (video.isLive) Text(

@@ -74,6 +74,46 @@ class StoredDataTest {
         assertEquals(Accent.ORIEL, s.accent)
         assertEquals(Wash.SOFT, s.wash)
         assertTrue(s.trueBlack)
+        // New settings take their defaults.
+        assertTrue(s.showSkipButton)
+        assertFalse(s.quickTourSeen)
+        assertEquals(DEFAULT_PLAYER_BUTTONS_PORTRAIT_BOTTOM, s.playerButtonsPortraitBottom)
+        assertEquals(DEFAULT_PLAYER_BUTTONS_FULLSCREEN_BOTTOM, s.playerButtonsFullscreenBottom)
+    }
+
+    @Test
+    fun oldPlayerButtonLayoutsMoveToTheTopRow() {
+        val doc = AppJson.parseToJsonElement(
+            """{"playerButtonsPortrait":["SPEED","PIP","SETTINGS"],"playerButtonsFullscreen":["SPEED","QUALITY","LOCK"]}""",
+        ).jsonObject
+        val (s, partial) = Settings.decode(doc)
+        assertFalse(partial)
+        // Their buttons stay on the top row, in order.
+        assertEquals(listOf(PlayerButton.SPEED, PlayerButton.PIP, PlayerButton.SETTINGS), s.playerButtonsPortrait)
+        assertEquals(listOf(PlayerButton.SPEED, PlayerButton.QUALITY, PlayerButton.LOCK), s.playerButtonsFullscreen)
+        // The bottom row keeps only what the top row does not already carry: no duplicates.
+        assertEquals(listOf(PlayerButton.QUALITY), s.playerButtonsPortraitBottom)
+        assertEquals(emptyList<PlayerButton>(), s.playerButtonsFullscreenBottom)
+        // A new document keeps both rows as saved.
+        val saved = Settings.encode(SettingsState(playerButtonsPortraitBottom = listOf(PlayerButton.CAPTIONS)))
+        val back = Settings.decode(AppJson.parseToJsonElement(saved).jsonObject).first
+        assertEquals(SettingsState().playerButtonsPortrait, back.playerButtonsPortrait)
+        assertEquals(listOf(PlayerButton.CAPTIONS), back.playerButtonsPortraitBottom)
+    }
+
+    @Test
+    fun quickTourSeenIsRemembered() {
+        assertFalse(SettingsState().quickTourSeen)
+        val s = Settings.decode(AppJson.parseToJsonElement(Settings.encode(SettingsState(quickTourSeen = true))).jsonObject).first
+        assertTrue(s.quickTourSeen)
+    }
+
+    @Test
+    fun playerRowDefaultsHaveSpeedAndQualityOnTheBottom() {
+        assertEquals(listOf(PlayerButton.SPEED, PlayerButton.QUALITY), DEFAULT_PLAYER_BUTTONS_PORTRAIT_BOTTOM)
+        assertEquals(listOf(PlayerButton.SPEED, PlayerButton.QUALITY), DEFAULT_PLAYER_BUTTONS_FULLSCREEN_BOTTOM)
+        assertTrue(PlayerButton.SPEED !in DEFAULT_PLAYER_BUTTONS_PORTRAIT)
+        assertTrue(PlayerButton.QUALITY !in DEFAULT_PLAYER_BUTTONS_FULLSCREEN)
     }
 
     @Test

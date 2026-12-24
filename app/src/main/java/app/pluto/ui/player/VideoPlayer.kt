@@ -167,7 +167,8 @@ fun VideoControls(
     val settings by app.graph.settings.state.collectAsState()
     val holdNow = rememberUpdatedState(settings.holdSpeed)
     val modeNow = rememberUpdatedState(mode)
-    val buttons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreen else settings.playerButtonsPortrait
+    val topButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreen else settings.playerButtonsPortrait
+    val bottomButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreenBottom else settings.playerButtonsPortraitBottom
     val canPip = remember { supportsPip(app.activity) }
     val accessibility = remember { app.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
 
@@ -210,8 +211,12 @@ fun VideoControls(
     // Press and hold plays at 2x until the finger lifts, as YouTube's player does.
     var boosting by remember { mutableStateOf(false) }
     var speedBefore by remember { mutableFloatStateOf(1f) }
-    var gestureHint by remember { mutableStateOf<Pair<String, String>?>(null) }
-    DisposableEffect(Unit) { onDispose { if (boosting) connection.setSpeed(speedBefore) } }
+    // Vertical liquid-glass slider for the fullscreen brightness / volume swipe.
+    var gestureKind by remember { mutableIntStateOf(0) } // -1 brightness, 1 volume
+    var gestureLevel by remember { mutableFloatStateOf(0.5f) }
+    var gestureShown by remember { mutableStateOf(false) }
+    var gestureHideJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(Unit) { onDispose { if (boosting) connection.setSpeed(speedBefore); gestureHideJob?.cancel() } }
 
     Box(
         modifier
@@ -348,12 +353,18 @@ fun VideoControls(
                                         val attrs = window.attributes
                                         attrs.screenBrightness = value
                                         window.attributes = attrs
-                                        gestureHint = "Brightness" to "${(value * 100).toInt()}%"
+                                        gestureKind = -1
+                                        gestureLevel = value
+                                        gestureShown = true
+                                        gestureHideJob?.cancel()
                                     }
                                     volumeDrag -> {
                                         val value = (volumeAt - (delta.y / size.height * maxVolume * 1.4f)).roundToInt().coerceIn(0, maxVolume)
                                         audio?.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-                                        gestureHint = "Volume" to "${value * 100 / maxVolume.coerceAtLeast(1)}%"
+                                        gestureKind = 1
+                                        gestureLevel = (value.toFloat() / maxVolume.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                        gestureShown = true
+                                        gestureHideJob?.cancel()
                                     }
                                 }
                                 val event = awaitPointerEvent()
@@ -369,7 +380,10 @@ fun VideoControls(
                                 haptics.play(Haptic.Select)
                                 scheduleHide()
                             }
-                            if (brightDrag || volumeDrag) gestureHint = null
+                            if (brightDrag || volumeDrag) {
+                                gestureHideJob?.cancel()
+                                gestureHideJob = scope.launch { delay(700); gestureShown = false }
+                            }
                         }
                         return@awaitEachGesture
                     }
@@ -410,6 +424,51 @@ fun VideoControls(
             SeekIndicator(lastSide, seekAmount, { seekPulse.value }, { seekAt }, Modifier.fillMaxSize())
         }
 
+        // One renderer for both configurable rows: the top row and the bottom row.
+        val renderButton: @Composable (PlayerButton) -> Unit = { b ->
+            val looping by connection.repeat.collectAsState()
+            val audioOnly by connection.audioOnly.collectAsState()
+            val speedNow by connection.speed.collectAsState()
+            when (b) {
+                PlayerButton.SPEED -> Box(
+                    Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).pressClickable(role = Role.Button) { onSettings() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        speedNumber(speedNow), color = Color.White, maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        modifier = Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+                PlayerButton.QUALITY -> OverlayButton(OrielIcons.Quality, "Quality", onClick = onSettings)
+                PlayerButton.CAPTIONS -> if (captions.tracks.isNotEmpty()) {
+                    OverlayButton(if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
+                }
+                PlayerButton.LOOP -> OverlayButton(
+                    Glyphs.LoopOne, if (looping == Player.REPEAT_MODE_ONE) "Stop looping" else "Loop this video",
+                    glass = looping == Player.REPEAT_MODE_ONE,
+                    onClick = { haptics.play(Haptic.Select); connection.toggleLoop(); scheduleHide() },
+                )
+                PlayerButton.PIP -> if (canPip) OverlayButton(OrielIcons.Pip, "Picture in picture", onClick = { enterPip(app.activity, connection.videoSize.value) })
+                PlayerButton.AUDIO_ONLY -> OverlayButton(
+                    OrielIcons.AudioOnly, if (audioOnly) "Turn audio only off" else "Audio only",
+                    glass = audioOnly,
+                    onClick = { haptics.play(Haptic.Select); connection.setAudioOnly(!audioOnly); scheduleHide() },
+                )
+                PlayerButton.LOCK -> if (mode == ControlsMode.Fullscreen) {
+                    OverlayButton(Glyphs.LineLock, "Lock the screen", onClick = { haptics.play(Haptic.Select); locked = true; visible = false })
+                }
+                PlayerButton.CHAPTERS -> OverlayButton(OrielIcons.Chapters, "Chapters and Ask", onClick = onChapters)
+                PlayerButton.COPY_LINK -> if (settings.shareWithTimestamp) {
+                    OverlayButton(OrielIcons.Link, "Copy link at current time", onClick = {
+                        haptics.play(Haptic.Tap)
+                        connection.current.value?.id?.let { id -> app.copyLinkWithTimestamp(id, connection.position()) }
+                        scheduleHide()
+                    })
+                }
+                PlayerButton.SETTINGS -> OverlayButton(OrielIcons.Settings, "Settings", onClick = onSettings)
+            }
+        }
         AnimatedVisibility(landed && (visible || error != null || ended), enter = enterMotion(fadeIn(spring(stiffness = 700f))), exit = exitMotion(fadeOut(spring(stiffness = 500f))), modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(CONTROLS_SHADE)) {
                 val insets = if (mode == ControlsMode.Fullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
@@ -421,51 +480,8 @@ fun VideoControls(
                             Spacer(Modifier.width(8.dp))
                             Text(watch.video?.title ?: "", style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         } else Spacer(Modifier.weight(1f))
-                        val looping by connection.repeat.collectAsState()
-                        val audioOnly by connection.audioOnly.collectAsState()
-                        val speedNow by connection.speed.collectAsState()
                         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            buttons.forEach { b ->
-                                when (b) {
-                                    PlayerButton.SPEED -> Box(
-                                        Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).pressClickable(role = Role.Button) { onSettings() },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            speedNumber(speedNow), color = Color.White, maxLines = 1,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                                            modifier = Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
-                                        )
-                                    }
-                                    PlayerButton.QUALITY -> OverlayButton(OrielIcons.Quality, "Quality", onClick = onSettings)
-                                    PlayerButton.CAPTIONS -> if (captions.tracks.isNotEmpty()) {
-                                        OverlayButton(if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
-                                    }
-                                    PlayerButton.LOOP -> OverlayButton(
-                                        Glyphs.LoopOne, if (looping == Player.REPEAT_MODE_ONE) "Stop looping" else "Loop this video",
-                                        glass = looping == Player.REPEAT_MODE_ONE,
-                                        onClick = { haptics.play(Haptic.Select); connection.toggleLoop(); scheduleHide() },
-                                    )
-                                    PlayerButton.PIP -> if (canPip) OverlayButton(OrielIcons.Pip, "Picture in picture", onClick = { enterPip(app.activity, connection.videoSize.value) })
-                                    PlayerButton.AUDIO_ONLY -> OverlayButton(
-                                        OrielIcons.AudioOnly, if (audioOnly) "Turn audio only off" else "Audio only",
-                                        glass = audioOnly,
-                                        onClick = { haptics.play(Haptic.Select); connection.setAudioOnly(!audioOnly); scheduleHide() },
-                                    )
-                                    PlayerButton.LOCK -> if (mode == ControlsMode.Fullscreen) {
-                                        OverlayButton(Glyphs.LineLock, "Lock the screen", onClick = { haptics.play(Haptic.Select); locked = true; visible = false })
-                                    }
-                                    PlayerButton.CHAPTERS -> OverlayButton(OrielIcons.Chapters, "Chapters and Ask", onClick = onChapters)
-                                    PlayerButton.COPY_LINK -> if (settings.shareWithTimestamp) {
-                                        OverlayButton(OrielIcons.Link, "Copy link at current time", onClick = {
-                                            haptics.play(Haptic.Tap)
-                                            connection.current.value?.id?.let { id -> app.copyLinkWithTimestamp(id, connection.position()) }
-                                            scheduleHide()
-                                        })
-                                    }
-                                    PlayerButton.SETTINGS -> OverlayButton(OrielIcons.Settings, "Settings", onClick = onSettings)
-                                }
-                            }
+                            topButtons.forEach { b -> renderButton(b) }
                         }
                     }
                     // Centre transport, out of the way of the preview while scrubbing. Its fade is read in
@@ -486,7 +502,7 @@ fun VideoControls(
                         OverlayButton(OrielIcons.Previous, "Previous", size = 46.dp, iconSize = 28.dp, enabled = hasPrevious || canGoBack, onClick = {
                             haptics.play(Haptic.SkipPrevious); connection.previous(); scheduleHide()
                         })
-                        if (!isLive) StepButton(-1, step) { connection.seekBy(-step * 1000L); scheduleHide() }
+                        if (!isLive && settings.showSkipButton) StepButton(-1, step) { connection.seekBy(-step * 1000L); scheduleHide() }
                         // Spinner, play, pause and replay cross-scale into each other rather than swapping.
                         val centre = when { buffering && error == null -> 0; ended -> 3; playing -> 2; else -> 1 }
                         val reduce = LocalReduceAnimation.current
@@ -525,7 +541,7 @@ fun VideoControls(
                                 )
                             }
                         }
-                        if (!isLive) StepButton(1, step) { connection.seekBy(step * 1000L); scheduleHide() }
+                        if (!isLive && settings.showSkipButton) StepButton(1, step) { connection.seekBy(step * 1000L); scheduleHide() }
                         OverlayButton(OrielIcons.Next, "Next", size = 46.dp, iconSize = 28.dp, enabled = hasNext, onClick = {
                             haptics.play(Haptic.SkipNext); connection.next(); scheduleHide()
                         })
@@ -547,6 +563,15 @@ fun VideoControls(
                                     }
                                     .padding(bottom = 8.dp),
                             )
+                        }
+                        if (bottomButtons.isNotEmpty()) {
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                            ) {
+                                bottomButtons.forEach { b -> renderButton(b) }
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
                             // Weighted as one group, so the full-screen button always sits at the edge.
@@ -599,14 +624,38 @@ fun VideoControls(
             }
         }
 
-        gestureHint?.let { (label, value) ->
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(top = if (mode == ControlsMode.Fullscreen) 24.dp else 14.dp).videoGlass(RoundedCornerShape(50), 0.6f).padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        AnimatedVisibility(
+            gestureShown,
+            enter = enterMotion(fadeIn(tween(120)) + scaleIn(initialScale = 0.94f)),
+            exit = exitMotion(fadeOut(tween(260))),
+            modifier = Modifier.align(if (gestureKind < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 18.dp),
+        ) {
+            // Vertical liquid-glass slider: brightens or fills from the bottom with the swipe.
+            Column(
+                Modifier.videoGlass(RoundedCornerShape(50), 0.55f).padding(horizontal = 11.dp, vertical = 13.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
-                Spacer(Modifier.width(8.dp))
-                Text(value, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.W700, fontFeatureSettings = "tnum"), color = Color.White)
+                Icon(
+                    if (gestureKind < 0) OrielIcons.Brightness else OrielIcons.Volume,
+                    if (gestureKind < 0) "Brightness" else "Volume",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+                Box(
+                    Modifier.width(10.dp).height(168.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)),
+                ) {
+                    val level = gestureLevel.coerceIn(0f, 1f)
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level.coerceAtLeast(0.02f)).clip(RoundedCornerShape(50))
+                            .background(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.72f)))),
+                    )
+                }
+                Text(
+                    "${(gestureLevel.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.W700, fontFeatureSettings = "tnum"),
+                    color = Color.White,
+                )
             }
         }
         // "Skipped sponsor · Undo", over everything, as SponsorBlock's own extension shows it.

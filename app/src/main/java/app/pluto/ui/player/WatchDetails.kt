@@ -1,6 +1,7 @@
 package app.pluto.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,7 +64,10 @@ internal fun ChannelLine(app: AppState, video: Video, subscribers: String?, pale
     val channel = video.channel ?: return
     val subscribed by app.graph.library.subscribedIds.collectAsState()
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = channel.id != null) { app.openChannel(channel.id!!) }.padding(horizontal = inset, vertical = 8.dp),
+        Modifier.padding(horizontal = inset, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(palette.onBackground.copy(alpha = 0.06f))
+            .border(0.5.dp, palette.onBackground.copy(alpha = 0.09f), RoundedCornerShape(20.dp))
+            .clickable(enabled = channel.id != null) { app.openChannel(channel.id!!) }.padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(channel.avatar, 38.dp, name = channel.name)

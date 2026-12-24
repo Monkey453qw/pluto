@@ -57,7 +57,7 @@ class Schema(val current: Int, private val steps: Map<Int, (JsonObject) -> JsonO
          * The settings document in SharedPreferences. 1 to 2: the app was redesigned around liquid
          * glass and motion, so both start on again, once; the switches still turn them off.
          */
-        val SETTINGS = Schema(2, mapOf(0 to identity, 1 to { JsonObject(it - "liquidGlass" - "liquidMotion") }))
+        val SETTINGS = Schema(3, mapOf(0 to identity, 1 to { JsonObject(it - "liquidGlass" - "liquidMotion") }, 2 to identity))
 
         /** positions.json: resume points by video id. */
         val POSITIONS = Schema(1, mapOf(0 to identity))

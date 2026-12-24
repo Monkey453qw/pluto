@@ -122,7 +122,7 @@ internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, 
         }
         HubTile("Player buttons", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.PLAYER_BUTTONS) }) {
             Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
-                Quiet("${s.playerButtonsPortrait.size} portrait · ${s.playerButtonsFullscreen.size} fullscreen")
+                Quiet("${s.playerButtonsPortrait.size + s.playerButtonsPortraitBottom.size} portrait · ${s.playerButtonsFullscreen.size + s.playerButtonsFullscreenBottom.size} fullscreen")
             }
         }
         TilePair {

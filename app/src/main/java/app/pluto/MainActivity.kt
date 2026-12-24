@@ -10,9 +10,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
@@ -30,7 +28,7 @@ import app.pluto.playback.MediaItems
 import app.pluto.playback.PlayerConnection
 import app.pluto.ui.AppState
 import app.pluto.ui.OrielRoot
-import app.pluto.ui.PlutoSplash
+import app.pluto.ui.PlutoSplashHost
 import app.pluto.ui.player.defaultOrientation
 import app.pluto.ui.player.pipParams
 import app.pluto.ui.player.supportsPip
@@ -82,13 +80,12 @@ class MainActivity : ComponentActivity() {
                         if (supportsPip(this@MainActivity)) runCatching { setPictureInPictureParams(pipParams(size, autoEnter = auto)) }
                     }
                 }
-                // Android 12+ plays the splash animation itself; below that the app draws the same one.
-                var launchSplash by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.S) }
-                Box(Modifier.fillMaxSize()) {
-                    OrielRoot(state, inPip.value)
-                    AnimatedVisibility(visible = launchSplash, exit = fadeOut(tween(220))) {
-                        PlutoSplash { launchSplash = false }
-                    }
+                // One Flow splash on every API: the system splash is a plain night window, and
+                // the Compose splash holds at its landing pose until the first app frame is ready.
+                var contentReady by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { withFrameNanos { }; contentReady = true }
+                PlutoSplashHost(isReady = contentReady) {
+                    Box(Modifier.fillMaxSize()) { OrielRoot(state, inPip.value) }
                 }
             }
         }

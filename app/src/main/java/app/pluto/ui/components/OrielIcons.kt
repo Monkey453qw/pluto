@@ -64,6 +64,8 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BrightnessMedium
 
 /** One place for every glyph, so screens say what they mean and the set can be redrawn in one file. */
 object OrielIcons {
@@ -72,6 +74,8 @@ object OrielIcons {
     val Subscriptions = Glyphs.Subscriptions
     val You = Glyphs.Person
     val Search = Icons.Rounded.Search
+    val Volume = Icons.Rounded.VolumeUp
+    val Brightness = Icons.Rounded.BrightnessMedium
     val Play = Icons.Rounded.PlayArrow
     val Pause = Icons.Rounded.Pause
     val Next = Icons.Rounded.SkipNext
