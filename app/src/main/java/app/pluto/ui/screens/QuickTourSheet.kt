@@ -430,7 +430,7 @@ private fun LiquidOrbStage() {
 
             // Levitating, breathing, rotating Pluto sphere icon.
             Image(
-                painter = painterResource(R.drawable.ic_pluto_orb),
+                painter = painterResource(R.drawable.pluto_sphere),
                 contentDescription = "Pluto",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(76.dp).graphicsLayer {

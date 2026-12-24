@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,7 +86,7 @@ private class EditorDrag {
     var from by mutableStateOf<EditorZone?>(null)
     var pointer by mutableStateOf(Offset.Zero)
     var hoverZone by mutableStateOf<EditorZone?>(null)
-    var hoverIndex by mutableStateOf(0)
+    var hoverIndex by mutableIntStateOf(0)
     var rootOrigin by mutableStateOf(Offset.Zero)
     var topRowRect by mutableStateOf(Rect.Zero)
     var bottomRowRect by mutableStateOf(Rect.Zero)
