@@ -334,16 +334,22 @@ class StreamResolver(
             }
         }
         val stream = try {
-            try {
-                pick()
+            val primary = try {
+                try {
+                    pick()
+                } catch (e: StreamResolveException) {
+                    // Every client this video could use was benched after a refusal. A refusal says that
+                    // URL went bad, not that the client can never play the video: try them all again
+                    // rather than calling it unplayable for ten minutes.
+                    if (excludedFor(request.videoId).isEmpty()) throw e
+                    excluded.remove(request.videoId)
+                    pick()
+                }
             } catch (e: StreamResolveException) {
-                // Every client this video could use was benched after a refusal. A refusal says that
-                // URL went bad, not that the client can never play the video: try them all again
-                // rather than calling it unplayable for ten minutes.
-                if (excludedFor(request.videoId).isEmpty()) throw e
-                excluded.remove(request.videoId)
-                pick()
+                if (e.isUnreachable || e.reason !in SABR_FALLBACK_REASONS) throw e
+                forcedSabr(request, cpn) ?: throw e
             }
+            primary ?: forcedSabr(request, cpn)
         } catch (e: StreamResolveException) {
             // InnerTubeX files every unexpected failure (a parse error, a bot check) under NETWORK.
             // Only a failure that is a connection problem should be retried like one.
@@ -393,6 +399,38 @@ class StreamResolver(
             sabrAudio = sabrAudio,
             sabrVideo = sabrVideo,
         )
+    }
+
+    /**
+     * Retries with a known SABR client when automatic selection finds no playable answer.
+     * Some videos only come back as SABR formats on iOS, and the library marks that client
+     * broken, so automatic selection never asks it. The host still plays SABR itself.
+     */
+    private suspend fun forcedSabr(request: StreamRequest, cpn: String): ExtractedStream? {
+        val wantVideo = request.videoHeight != null
+        for (clientId in SABR_FALLBACK_CLIENTS) {
+            val hints =
+                ContentHints(
+                    wantVideo = wantVideo,
+                    maxVideoHeight = request.videoHeight,
+                    sabrFirst = true,
+                    playbackClientOverrideId = clientId,
+                ).withStreamCapabilities(allowHls = true, allowSabr = true, allowBoundedRange = true)
+                    .withPremium(premium && yt.isSignedIn)
+            val stream =
+                runCatching {
+                    extractor.extract(
+                        videoId = request.videoId,
+                        hints = hints,
+                        excludedClients = emptySet(),
+                        audioQuality = request.quality.audio,
+                        clientPlaybackNonce = cpn,
+                    )
+                }.onFailure { if (it is CancellationException) throw it }
+                    .getOrNull()
+            if (stream != null) return stream
+        }
+        return null
     }
 
     /** YouTube couldn't be reached: a connection failure, not an answer, is behind this. */
@@ -451,6 +489,8 @@ class StreamResolver(
         private const val DEFAULT_TTL_MS = 5 * 60 * 60_000L
         private const val EXPIRY_MARGIN_MS = 10 * 60_000L
         private const val DEFAULT_CHUNK = 1L shl 20
+        private val SABR_FALLBACK_REASONS = setOf(StreamResolveException.Reason.NO_PLAYABLE_STREAM, StreamResolveException.Reason.UNAVAILABLE)
+        internal val SABR_FALLBACK_CLIENTS = listOf("IOS_SABR", "MWEB_SABR")
         private const val MAX_URLS = 512
         private const val MAX_STREAMS = 100
         private const val FAILURE_TTL_MS = 5_000L
