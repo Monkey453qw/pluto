@@ -52,7 +52,8 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
     fun update(scope: DrawScope, contentScale: Float = 1f): Boolean {
         val newDensity = scope.density
         val newFontScale = scope.fontScale
-        val newSize = if (contentScale != 1f) scope.size * contentScale else scope.size
+        val rawSize = if (contentScale != 1f) scope.size * contentScale else scope.size
+        val newSize = if (rawSize.width.isFinite() && rawSize.height.isFinite()) rawSize else size
         val newLayoutDirection = scope.layoutDirection
 
         val changed = newDensity != density ||
@@ -76,7 +77,11 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
         padding = 0f
         renderEffect = null
         effects()
+        if (!padding.isFinite() || padding < 0f) padding = 0f
     }
+
+    /** Effects need a measured, finite surface to build valid RenderEffect and shader inputs. */
+    fun hasUsableSize(): Boolean = size.width.isFinite() && size.height.isFinite() && size.width > 0f && size.height > 0f
 
     fun reset() {
         density = 1f

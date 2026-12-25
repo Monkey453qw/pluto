@@ -50,13 +50,15 @@ fun BackdropEffectScope.lens(
     saturation: Float = 1f
 ) {
     if (!isRuntimeShaderSupported()) return
-    if (refractionHeight <= 0f || refractionAmount <= 0f) return
+    if (!refractionHeight.isFinite() || !refractionAmount.isFinite() || refractionHeight <= 0f || refractionAmount <= 0f) return
+    val drawSize = size
+    if (!drawSize.width.isFinite() || !drawSize.height.isFinite() || drawSize.width <= 0f || drawSize.height <= 0f) return
 
     if (padding > 0f) {
         padding = (padding - refractionHeight).fastCoerceAtLeast(0f)
     }
 
-    val cornerRadii = cornerRadii
+    val cornerRadii = cornerRadii?.takeIf { radii -> radii.all { it.isFinite() && it >= 0f } }
     val effect =
         if (cornerRadii != null) {
             val shader =

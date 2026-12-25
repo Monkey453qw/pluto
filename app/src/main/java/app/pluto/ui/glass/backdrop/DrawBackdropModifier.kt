@@ -419,9 +419,21 @@ private class DrawBackdropNode(
     private fun updateEffects() {
         if (!isRenderEffectSupported()) return
 
-        effectScope.apply(effects)
-        graphicsLayer?.renderEffect = effectScope.renderEffect
-        padding = effectScope.padding
+        val layer = graphicsLayer ?: return
+        if (!effectScope.hasUsableSize()) {
+            layer.renderEffect = null
+            padding = 0f
+            return
+        }
+        runCatching {
+            effectScope.apply(effects)
+            padding = effectScope.padding
+            layer.renderEffect = effectScope.renderEffect
+        }.onFailure {
+            effectScope.reset()
+            layer.renderEffect = null
+            padding = 0f
+        }
     }
 
     override fun onAttach() {
