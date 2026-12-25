@@ -33,10 +33,11 @@ internal fun isRise(moved: Offset, fingers: Int): Boolean = fingers == 1 && move
  * only vertical ones, so a sideways swipe on the expanded picture is left to the controls. The
  * mode is fixed for the whole drag when it starts.
  */
+@Suppress("LongParameterList", "CyclomaticComplexMethod")
 internal suspend fun PointerInputScope.detectPictureDrag(
     screen: ScreenPosition,
     pansFreely: () -> Boolean,
-    onStart: (mode: PictureDrag) -> Unit,
+    onStart: (mode: PictureDrag, start: Offset) -> Unit,
     onEnd: () -> Unit,
     onCancel: () -> Unit,
     onDrag: (uptimeMillis: Long, delta: Offset, zoom: Float) -> Unit,
@@ -75,7 +76,7 @@ internal suspend fun PointerInputScope.detectPictureDrag(
                 if (moved.getDistance() < viewConfiguration.touchSlop && kotlin.math.abs(1f - spread) < 0.04f) continue
                 started = true
                 rise = isRise(moved, pressed)
-                onStart(if (rise) PictureDrag.Rise else PictureDrag.Pan)
+                onStart(if (rise) PictureDrag.Rise else PictureDrag.Pan, screen.of(down.position))
                 if (rise) onDrag(event.changes.first().uptimeMillis, Offset(0f, moved.y), 1f)
                 else onDrag(event.changes.first().uptimeMillis, moved, spread)
             } else if (rise) {
@@ -90,7 +91,7 @@ internal suspend fun PointerInputScope.detectPictureDrag(
     }
     var slop = 0f
     val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, over -> change.consume(); slop = over } ?: return@awaitEachGesture
-    onStart(PictureDrag.Sheet)
+    onStart(PictureDrag.Sheet, screen.of(down.position))
     onDrag(start.uptimeMillis, Offset(0f, slop), 1f)
     var lastY = screen.of(start.position).y
     while (true) {
@@ -126,3 +127,65 @@ internal suspend fun PointerInputScope.detectPinch(onZoom: (Float) -> Unit) = aw
 /** A spring can carry the picture above its rest position; that displacement isn't a radius. */
 internal fun fullscreenPullCorner(pull: Float, maxCorner: Float): Float =
     (pull / 6f).coerceIn(0f, maxCorner)
+
+
+/**
+ * A vertical drag on the fullscreen picture. Side swipes, when enabled,
+ * reserve the outer 45% on either side for brightness and volume.
+ */
+internal enum class FullscreenSwipeAction {
+    NONE,
+    OPEN_NEXT,
+    CLOSE_NEXT,
+    EXIT_FULLSCREEN,
+}
+
+/**
+ * Decide the fullscreen vertical action after the finger lifts.
+ *
+ * The down threshold and fling threshold for exiting fullscreen match the
+ * existing PlayerHost behavior. An upward swipe uses the same thresholds
+ * to open the Next shelf.
+ */
+@Suppress("LongParameterList")
+internal fun fullscreenSwipeAction(
+    dragY: Float,
+    velocityY: Float,
+    startX: Float,
+    width: Float,
+    sideSwipes: Boolean,
+    shelfOpen: Boolean,
+    distanceThreshold: Float = 72f,
+    flingThreshold: Float = 900f,
+): FullscreenSwipeAction {
+    if (sideSwipes && width > 0f) {
+        val left = startX < width * 0.45f
+        val right = startX > width * 0.55f
+        if (left || right) return FullscreenSwipeAction.NONE
+    }
+
+    val upward = dragY < -distanceThreshold ||
+        (velocityY < -flingThreshold && dragY < -16f)
+
+    val downward = dragY > distanceThreshold ||
+        (velocityY > flingThreshold && dragY > 16f)
+
+    return when {
+        upward -> FullscreenSwipeAction.OPEN_NEXT
+        downward && shelfOpen -> FullscreenSwipeAction.CLOSE_NEXT
+        downward -> FullscreenSwipeAction.EXIT_FULLSCREEN
+        else -> FullscreenSwipeAction.NONE
+    }
+}
+
+/** The shelf's visibility transition, kept separate from pointer handling for tests. */
+internal fun nextShelfAfterSwipe(
+    currentlyOpen: Boolean,
+    action: FullscreenSwipeAction,
+): Boolean = when (action) {
+    FullscreenSwipeAction.OPEN_NEXT -> true
+    FullscreenSwipeAction.CLOSE_NEXT,
+    FullscreenSwipeAction.EXIT_FULLSCREEN -> false
+
+    FullscreenSwipeAction.NONE -> currentlyOpen
+}

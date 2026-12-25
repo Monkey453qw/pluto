@@ -141,12 +141,21 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val videoSize by connection.videoSize.collectAsState()
     var settingsOpen by remember { mutableStateOf(false) }
     var chaptersOpen by remember { mutableStateOf(false) }
+    var nextShelfOpen by remember(video.id) { mutableStateOf(false) }
     // Fill is per video and per visit to fullscreen: the next video, or the next time in, starts fitted.
     var zoomed by remember(video.id) { mutableStateOf(false) }
-    LaunchedEffect(sheet.fullscreen) { if (!sheet.fullscreen) zoomed = false }
+    LaunchedEffect(sheet.fullscreen) {
+        if (!sheet.fullscreen) {
+            zoomed = false
+            nextShelfOpen = false
+        }
+    }
 
     FullscreenEffects(app)
     BackHandler(enabled = sheet.fullscreen) { sheet.fullscreen = false }
+    BackHandler(enabled = nextShelfOpen) {
+        nextShelfOpen = false
+    }
     BackHandler(enabled = !sheet.fullscreen && sheet.expanded) { sheet.collapse() }
     LaunchedEffect(video.id) { if (app.watch.state.value.video?.id != video.id) app.watch.load(video) }
 
@@ -173,6 +182,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val liquidNow by rememberUpdatedState(liquid)
     // Collapsed, it is a bar on the dock, or a window floating free of it.
     val inBar by app.graph.settings.state.collectSlice { it.miniPlayer == MiniPlayer.BAR }
+    val sideSwipes by app.graph.settings.state.collectSlice { it.sideSwipes }
+    val sideSwipesNow = rememberUpdatedState(sideSwipes)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun pipZoneSpring() = if (liquidNow) Sp.Bouncy.unit else androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = 0.001f)
     val dragSpeed = remember { SmoothedVelocity() }
@@ -325,6 +336,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         // ---- the drag that moves the sheet ------------------------------------------------
         val tracker = remember { VelocityTracker() }
         var dragTotal by remember { mutableFloatStateOf(0f) }
+        var fullscreenStartX by remember { mutableFloatStateOf(0f) }
         var panTotal by remember { mutableStateOf(Offset.Zero) }
         var pinched by remember { mutableStateOf(false) }
         // Past the point where letting go commits (out of fullscreen, into it, the window put away):
@@ -467,13 +479,56 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         fun releaseFullscreen(cancelled: Boolean = false) {
             val v = tracker.calculateVelocity().y
             tracker.resetTracking()
-            // Cancelled (a second finger's pinch took over, the system took the touch), it only springs back.
-            val leave = !cancelled && (dragTotal > px(72.dp) || (v > 900f && dragTotal > px(16.dp)))
-            if (leave) { if (!armed) haptics.play(Haptic.Tap); sheet.fullscreen = false }
+
+            val action = if (cancelled) {
+                FullscreenSwipeAction.NONE
+            } else {
+                fullscreenSwipeAction(
+                    dragY = dragTotal,
+                    velocityY = v,
+                    startX = fullscreenStartX,
+                    width = W,
+                    sideSwipes = sideSwipesNow.value,
+                    shelfOpen = nextShelfOpen,
+                    distanceThreshold = px(72.dp),
+                )
+            }
+
+            when (action) {
+                FullscreenSwipeAction.OPEN_NEXT -> {
+                    nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, action)
+                    haptics.play(Haptic.Expand)
+                }
+
+                FullscreenSwipeAction.CLOSE_NEXT -> {
+                    nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, action)
+                    haptics.play(Haptic.Tap)
+                }
+
+                FullscreenSwipeAction.EXIT_FULLSCREEN -> {
+                    nextShelfOpen = false
+                    if (!armed) haptics.play(Haptic.Tap)
+                    sheet.fullscreen = false
+                }
+
+                FullscreenSwipeAction.NONE -> Unit
+            }
+
+            val leave = action == FullscreenSwipeAction.EXIT_FULLSCREEN
             armed = false
             val throwV = if (cancelled) 0f else v.coerceIn(-4000f, 4000f)
-            // Liquid, the picture that stays springs back with a wobble, the mock's bouncy spring.
-            scope.launch { if (reduceMotion) fsPull.snapTo(0f) else fsPull.animateTo(0f, if (liquidNow && !leave) Sp.Bouncy.px else SheetSpring, initialVelocity = throwV) }
+
+            scope.launch {
+                if (reduceMotion) {
+                    fsPull.snapTo(0f)
+                } else {
+                    fsPull.animateTo(
+                        0f,
+                        if (liquidNow && !leave) Sp.Bouncy.px else SheetSpring,
+                        initialVelocity = throwV,
+                    )
+                }
+            }
         }
         // Expanded, a drag up grows the picture toward fullscreen under the finger (the same
         // flight the button runs, held at the finger's place), and letting go past a quarter of
@@ -511,7 +566,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             detectPictureDrag(
                 screen = screen,
                 pansFreely = { progress.value < 0.01f && !sheet.fullscreen && !barNow },
-                onStart = { mode ->
+                onStart = { mode, start ->
                     val pan = mode == PictureDrag.Pan
                     onDock = barNow && progress.value < 0.01f && !sheet.fullscreen
                     rising = mode == PictureDrag.Rise || onDock
@@ -526,6 +581,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     panSpeedX.reset(); panSpeedY.reset()
                     startedExpanded = progress.value > 0.99f
                     startedFullscreen = sheet.fullscreen
+                    if (startedFullscreen) fullscreenStartX = start.x
                     if (pan) scope.launch { pipDrag.stop() }
                 },
                 onEnd = {
@@ -876,6 +932,15 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                 overTop = { if (d.docked) (sheet.over.value * 0.8f).coerceIn(0f, 0.25f) else 0f },
                 alpha = { d.shown.value },
                 fallback = fullVideo,
+            )
+        }
+
+        if (fullscreen) {
+            FullscreenNextShelf(
+                app = app,
+                currentVideo = video,
+                open = nextShelfOpen,
+                onDismiss = { nextShelfOpen = false },
             )
         }
     }

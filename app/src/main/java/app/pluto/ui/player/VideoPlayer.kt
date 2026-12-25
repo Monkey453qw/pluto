@@ -186,6 +186,7 @@ fun VideoControls(
     val chapters = watch.page?.chapters.orEmpty()
     val settings by app.graph.settings.state.collectAsState()
     val holdNow = rememberUpdatedState(settings.holdSpeed)
+    val sideSwipesNow = rememberUpdatedState(settings.sideSwipes)
     val modeNow = rememberUpdatedState(mode)
     val topButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreen else settings.playerButtonsPortrait
     val bottomButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreenBottom else settings.playerButtonsPortraitBottom
@@ -359,8 +360,8 @@ fun VideoControls(
                                     val horizontal = abs(delta.x) >= abs(delta.y)
                                     dragging = when {
                                         horizontal && !isLive && durationAt > 0 -> { seekDrag = true; true }
-                                        fullscreen && !horizontal && left -> { brightDrag = true; true }
-                                        fullscreen && !horizontal && right -> { volumeDrag = true; true }
+                                        fullscreen && sideSwipesNow.value && !horizontal && left -> { brightDrag = true; true }
+                                        fullscreen && sideSwipesNow.value && !horizontal && right -> { volumeDrag = true; true }
                                         else -> false
                                     }
                                     if (!dragging) return@awaitEachGesture

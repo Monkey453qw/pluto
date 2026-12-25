@@ -137,6 +137,8 @@ data class SettingsState(
     val captionColor: CaptionColor = CaptionColor.WHITE,
     val resumePlayback: Boolean = true,
     val doubleTapSeekSec: Int = 10,
+    /** Fullscreen left/right vertical swipes control brightness and volume. */
+    val sideSwipes: Boolean = true,
     // Start videos in the language they were made in, not YouTube's dub (often a machine one) in the app's language.
     val preferOriginalAudio: Boolean = true,
     // Community extras

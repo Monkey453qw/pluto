@@ -137,6 +137,43 @@ internal fun QualitySettings(p: SettingsPage) {
 }
 
 @Composable
+private fun SideSwipesRow(p: SettingsPage) {
+    val selected = p.s.sideSwipes
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SHEET_GUTTER)
+            .padding(top = 8.dp, bottom = 12.dp),
+    ) {
+        Text(
+            "Side swipes",
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = androidx.compose.ui.text.font.FontWeight.W500,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        Text(
+            "Fullscreen left: brightness · right: volume",
+            style = MaterialTheme.typography.bodySmall,
+            color = quietInk(),
+            modifier = Modifier.padding(top = 2.dp),
+        )
+
+        ChipFlow(Modifier.padding(top = 8.dp)) {
+            ChoiceChip("On", selected) {
+                if (!selected) p.set { it.copy(sideSwipes = true) }
+            }
+
+            ChoiceChip("Off", !selected) {
+                if (selected) p.set { it.copy(sideSwipes = false) }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun PlaybackSettings(p: SettingsPage) {
     val s = p.s
     SheetSwitch("Autoplay next", s.autoplay, { v -> p.set { it.copy(autoplay = v) } }, line = false)
@@ -146,6 +183,7 @@ internal fun PlaybackSettings(p: SettingsPage) {
         p.set { it.copy(defaultSpeed = v, lastSpeed = null) }
     }
     HoldSpeedRow(p)
+    SideSwipesRow(p)
     SheetChoice("Double tap skips", listOf(5, 10, 15, 20, 30), s.doubleTapSeekSec, { "$it s" }) { v -> p.set { it.copy(doubleTapSeekSec = v) } }
     SheetSwitch("Show skip button", s.showSkipButton, { v -> p.set { it.copy(showSkipButton = v) } }, detail = "The 10-second arrows beside play. Double tap still seeks when hidden")
     // Changing it outranks a track picked in the player earlier this session.
