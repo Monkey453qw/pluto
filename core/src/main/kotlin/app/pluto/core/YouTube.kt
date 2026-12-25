@@ -11,7 +11,6 @@ import app.pluto.core.json.text
 import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.ChannelAbout
 import app.pluto.core.model.ChannelPage
-import app.pluto.core.model.ChatPage
 import app.pluto.core.model.CommentsPage
 import app.pluto.core.model.Feed
 import app.pluto.core.model.InboxPage
@@ -30,7 +29,6 @@ import app.pluto.core.net.Answer
 import app.pluto.core.net.Link
 import app.pluto.core.net.pageClient
 import app.pluto.core.net.streamingClient
-import app.pluto.core.parse.ChatPages
 import app.pluto.core.parse.CommentPages
 import app.pluto.core.parse.Pages
 import com.metrolist.innertubex.InnerTube
@@ -92,11 +90,9 @@ class YouTube(
     private val logger: InnerTubeLogger = InnerTubeLogger.NONE,
 ) {
     val http: HttpClient = pageClient(okHttp)
-
     /** Connections of its own, for asking again when [http]'s have gone quiet. */
     private val spareHttp by lazy { pageClient(okHttp.newBuilder().connectionPool(ConnectionPool(2, 1, TimeUnit.MINUTES)).build()) }
     val streamingHttp: HttpClient = streamingClient(okHttp)
-
     /** How the way to YouTube is doing. */
     val link = Link(onStall = ::dropConnections)
 
@@ -220,7 +216,6 @@ class YouTube(
     }
 
     fun clearCache() = cache.clear()
-
     // ---- transport -----------------------------------------------------------------------
 
     private suspend fun HttpResponse.json(): JsonElement = parsed(status.value, bodyAsText())
@@ -342,7 +337,6 @@ class YouTube(
         params?.let { put("params", it) }
         continuation?.let { put("continuation", it) }
     }
-
     // ---- discovery -----------------------------------------------------------------------
 
     /**
@@ -427,16 +421,9 @@ class YouTube(
 
     suspend fun comments(token: String): CommentsPage = CommentPages.comments(post("next") { put("continuation", token) })
 
-    /**
-     * One page of the live chat. The continuation also tells the caller when
-     * YouTube wants the next request; this method does not poll by itself.
-     */
-    suspend fun liveChat(token: String): ChatPage =
-        ChatPages.page(
-            post("live_chat/get_live_chat") {
-                put("continuation", token)
-            },
-        )
+    /** One page of the live chat; the continuation tells the caller when to ask again. */
+    suspend fun liveChat(token: String): app.pluto.core.model.ChatPage =
+        app.pluto.core.parse.ChatPages.page(post("live_chat/get_live_chat") { put("continuation", token) })
 
     // ---- channels & playlists ------------------------------------------------------------
 
@@ -816,8 +803,7 @@ class YouTube(
         private val READS = setOf(
             "browse", "next", "search", "player", "reel/reel_watch_sequence", "reel/reel_item_watch", "navigation/resolve_url",
             "account/account_menu", "playlist/get_add_to_playlist",
-            "notification/get_notification_menu", "notification/get_unseen_count",
-            "live_chat/get_live_chat",
+            "notification/get_notification_menu", "notification/get_unseen_count", "live_chat/get_live_chat",
         )
         private const val ORIGIN = "https://www.youtube.com"
         private const val API = "$ORIGIN/youtubei/v1"

@@ -134,7 +134,16 @@ class FeedModel(
             viewModelScope.launch {
                 val cached = savedCopy(key)
                 awaitHistory()
-                if (cached != null && requestVersion == initialVersion && graph.pages.generation == generation) _state.update { if (it.feed == null) it.copy(feed = tidy(cached.first), stale = true, updatedAt = cached.second, loading = false) else it }
+                val stillWanted = requestVersion == initialVersion || (shownKey == null && _state.value.feed == null)
+                if (cached != null && stillWanted && graph.pages.generation == generation) {
+                    _state.update { state ->
+                        if (state.feed == null) {
+                            state.copy(feed = tidy(cached.first), stale = true, updatedAt = cached.second, loading = false)
+                        } else {
+                            state
+                        }
+                    }
+                }
             }
         }
         reload(fresh = false, whenAtTop = true)

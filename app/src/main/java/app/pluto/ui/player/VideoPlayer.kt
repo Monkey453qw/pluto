@@ -109,26 +109,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Remembers the window's own brightness once, then restores it when fullscreen ends or the controls leave. */
-private class WindowBrightness {
-    private var original: Float? = null
-
-    fun set(window: android.view.Window, value: Float) {
-        if (original == null) original = window.attributes.screenBrightness
-        val attrs = window.attributes
-        attrs.screenBrightness = value
-        window.attributes = attrs
-    }
-
-    fun restore(window: android.view.Window) {
-        val back = original ?: return
-        original = null
-        val attrs = window.attributes
-        attrs.screenBrightness = back
-        window.attributes = attrs
-    }
-}
-
 /** The playing position, refreshed every [intervalMs] while composed. Read it in draw/layout lambdas where possible. */
 @Composable
 fun rememberPosition(connection: PlayerConnection, intervalMs: Long = 200): MutableLongState {
@@ -436,19 +416,9 @@ fun VideoControls(
         // Captions sit above the scrubber when the controls show, near the bottom when they don't.
         val cueBottom = if (visible) (if (mode == ControlsMode.Fullscreen) 92.dp else 54.dp) else 14.dp
         CaptionsOverlay(
-            captions = captions,
-            position = position,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(
-                    bottom = cueBottom,
-                    start = 24.dp,
-                    end = 24.dp,
-                ),
-            large = mode == ControlsMode.Fullscreen,
-            size = settings.captionSize,
-            look = settings.captionLook,
-            color = settings.captionColor,
+            captions, position,
+            Modifier.align(Alignment.BottomCenter).padding(bottom = cueBottom, start = 24.dp, end = 24.dp),
+            mode == ControlsMode.Fullscreen, settings.captionSize, settings.captionLook, settings.captionColor,
         )
 
         var lastSide by remember { mutableIntStateOf(1) }

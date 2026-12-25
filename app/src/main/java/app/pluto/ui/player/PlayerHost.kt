@@ -144,24 +144,14 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     var nextShelfOpen by remember(video.id) { mutableStateOf(false) }
     // Fill is per video and per visit to fullscreen: the next video, or the next time in, starts fitted.
     var zoomed by remember(video.id) { mutableStateOf(false) }
-    LaunchedEffect(sheet.fullscreen) {
-        if (!sheet.fullscreen) {
-            zoomed = false
-            nextShelfOpen = false
-        }
-    }
-
+    LaunchedEffect(sheet.fullscreen) { if (!sheet.fullscreen) { zoomed = false; nextShelfOpen = false } }
     FullscreenEffects(app)
     BackHandler(enabled = sheet.fullscreen) { sheet.fullscreen = false }
-    BackHandler(enabled = nextShelfOpen) {
-        nextShelfOpen = false
-    }
+    BackHandler(enabled = nextShelfOpen) { nextShelfOpen = false }
     BackHandler(enabled = !sheet.fullscreen && sheet.expanded) { sheet.collapse() }
     LaunchedEffect(video.id) { if (app.watch.state.value.video?.id != video.id) app.watch.load(video) }
-
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val barsBottom = floatingBarInsets.asPaddingValues().calculateBottomPadding() + 2.dp + (if (withTabBar) TAB_BAR_HEIGHT else 0.dp)
-
     // Collapsed, the picture floats over the app as a picture-in-picture window: it can be
     // thrown to any corner, or away to stop. These hold its drag, relative to
     // the corner it rests in, and the fade of a throw away.
@@ -182,8 +172,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val liquidNow by rememberUpdatedState(liquid)
     // Collapsed, it is a bar on the dock, or a window floating free of it.
     val inBar by app.graph.settings.state.collectSlice { it.miniPlayer == MiniPlayer.BAR }
-    val sideSwipes by app.graph.settings.state.collectSlice { it.sideSwipes }
-    val sideSwipesNow = rememberUpdatedState(sideSwipes)
+    val sideSwipesNow = rememberUpdatedState(app.graph.settings.state.collectSlice { it.sideSwipes }.value)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun pipZoneSpring() = if (liquidNow) Sp.Bouncy.unit else androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = 0.001f)
     val dragSpeed = remember { SmoothedVelocity() }
@@ -225,7 +214,6 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         val W = constraints.maxWidth.toFloat()
         val H = constraints.maxHeight.toFloat()
         val px = { d: Dp -> with(density) { d.toPx() } }
-
         // Tall videos get a taller frame on the watch page, as YouTube gives them, up to 62% of the screen.
         val aspect = if (videoSize.width > 0 && videoSize.height > 0) videoSize.width.toFloat() / videoSize.height else 16f / 9f
         // In landscape (a phone turned for fullscreen, a tablet) 16:9 of the width is taller
@@ -238,7 +226,6 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         val fullH = (fullW / aspect).coerceIn(minOf(fullW * 9f / 16f, maxH), maxH)
         val fullVideo = Box4(0f, px(statusTop), fullW, fullH)
         val screen = Box4(0f, 0f, W, H)
-
         // The window: about half the width for a wide video, as tall as a third of the screen
         // for a tall one, kept clear of the status bar's row of buttons and of the tab bar.
         // A pinch scales that, up to the width of the screen or 45% of its height.
@@ -266,22 +253,14 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         val pipRest = mini?.picture ?: Box4(rest.x, rest.y, pipW, pipH)
         // The mini player tucks into the folded tab bar the same way.
         val pipShift = { pipDrag.value + (mini?.shift(app.dock.fold.value) ?: Offset.Zero) }
-        val pipRect = {
-            val from = mini?.at(app.dock.fold.value) ?: pipRest
-            val d = pipDrag.value
-            from.copy(x = from.x + d.x, y = from.y + d.y)
-        }
+        val pipRect = { val from = mini?.at(app.dock.fold.value) ?: pipRest; val d = pipDrag.value; from.copy(x = from.x + d.x, y = from.y + d.y) }
         val travel = ((if (mini != null) pipRest.y else pipBottom) - fullVideo.y).coerceAtLeast(1f)
         // The details start under the picture, or (split) at its top, beside it.
         val contentTop = if (split) fullVideo.y else fullVideo.y + fullVideo.h
         // Where the picture rests at the sheet's progress now: what a drop flies into.
-        val pictureAt = {
-            val d = mini?.shift(app.dock.fold.value) ?: Offset.Zero
-            pipRest.copy(x = pipRest.x + d.x, y = pipRest.y + d.y).lerpTo(fullVideo, sheet.progress.value)
-        }
+        val pictureAt = { val d = mini?.shift(app.dock.fold.value) ?: Offset.Zero; pipRest.copy(x = pipRest.x + d.x, y = pipRest.y + d.y).lerpTo(fullVideo, sheet.progress.value) }
         // The sheet grows out of the tapped thumbnail, not the dock, while one is flying with it.
         val sheetFrom = { drop?.takeIf { it.docked }?.from ?: pipRect() }
-
         // ---- a new video: its thumbnail hands off into the player ------------------------------
         val handoff = sheet.handoff
         LaunchedEffect(handoff) {
@@ -328,8 +307,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         LaunchedEffect(fullscreen) {
             val target = if (fullscreen) 1f else 0f
             val v = fsThrow[0].also { fsThrow[0] = 0f }
-            // Liquid, on the mock's player spring: it carries past the screen's edges and back
-            // (drawn as a stretch going in and a squash landing on the page), as the flight to the window does.
+            // Liquid, on the mock's player spring: it carries past the screen's edges and back.
             if (reduceMotion) fsAnim.snapTo(target) else fsAnim.animateTo(target, if (liquidNow) Sp.Player.unit else PlayerSpring, initialVelocity = v)
         }
 
@@ -479,56 +457,20 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         fun releaseFullscreen(cancelled: Boolean = false) {
             val v = tracker.calculateVelocity().y
             tracker.resetTracking()
-
-            val action = if (cancelled) {
-                FullscreenSwipeAction.NONE
-            } else {
-                fullscreenSwipeAction(
-                    dragY = dragTotal,
-                    velocityY = v,
-                    startX = fullscreenStartX,
-                    width = W,
-                    sideSwipes = sideSwipesNow.value,
-                    shelfOpen = nextShelfOpen,
-                    distanceThreshold = px(72.dp),
-                )
-            }
-
+            val action = if (cancelled) FullscreenSwipeAction.NONE else fullscreenSwipeAction(
+                dragTotal, v, fullscreenStartX, W, sideSwipesNow.value, nextShelfOpen, px(72.dp),
+            )
             when (action) {
-                FullscreenSwipeAction.OPEN_NEXT -> {
-                    nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, action)
-                    haptics.play(Haptic.Expand)
-                }
-
-                FullscreenSwipeAction.CLOSE_NEXT -> {
-                    nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, action)
-                    haptics.play(Haptic.Tap)
-                }
-
-                FullscreenSwipeAction.EXIT_FULLSCREEN -> {
-                    nextShelfOpen = false
-                    if (!armed) haptics.play(Haptic.Tap)
-                    sheet.fullscreen = false
-                }
-
+                FullscreenSwipeAction.OPEN_NEXT -> { nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, action); haptics.play(Haptic.Expand) }
+                FullscreenSwipeAction.CLOSE_NEXT -> { nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, action); haptics.play(Haptic.Tap) }
+                FullscreenSwipeAction.EXIT_FULLSCREEN -> { nextShelfOpen = false; if (!armed) haptics.play(Haptic.Tap); sheet.fullscreen = false }
                 FullscreenSwipeAction.NONE -> Unit
             }
-
             val leave = action == FullscreenSwipeAction.EXIT_FULLSCREEN
             armed = false
             val throwV = if (cancelled) 0f else v.coerceIn(-4000f, 4000f)
-
-            scope.launch {
-                if (reduceMotion) {
-                    fsPull.snapTo(0f)
-                } else {
-                    fsPull.animateTo(
-                        0f,
-                        if (liquidNow && !leave) Sp.Bouncy.px else SheetSpring,
-                        initialVelocity = throwV,
-                    )
-                }
-            }
+            // Liquid, the picture that stays springs back with a wobble, the mock's bouncy spring.
+            scope.launch { if (reduceMotion) fsPull.snapTo(0f) else fsPull.animateTo(0f, if (liquidNow && !leave) Sp.Bouncy.px else SheetSpring, initialVelocity = throwV) }
         }
         // Expanded, a drag up grows the picture toward fullscreen under the finger (the same
         // flight the button runs, held at the finger's place), and letting go past a quarter of
@@ -935,14 +877,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             )
         }
 
-        if (fullscreen) {
-            FullscreenNextShelf(
-                app = app,
-                currentVideo = video,
-                open = nextShelfOpen,
-                onDismiss = { nextShelfOpen = false },
-            )
-        }
+        if (fullscreen) FullscreenNextShelf(app, video, nextShelfOpen) { nextShelfOpen = false }
     }
 
     // The pages' backdrop hasn't the player in it to be glass over.

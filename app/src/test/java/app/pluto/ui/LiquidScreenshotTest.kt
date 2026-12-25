@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -93,22 +92,35 @@ class LiquidScreenshotTest {
 
     private fun capture(name: String) = rule.onRoot().captureRoboImage("build/screenshots/$name.png")
 
-    /** Waits for Home's first feed card to appear, instead of assuming a fixed number of frames is enough. */
+    /** Waits for Home's feed card to appear, instead of assuming a fixed number of frames is enough. */
     private fun awaitCard(title: String) {
-        repeat(40) {
-            if (rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty()) return
-            Thread.sleep(25)
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
             ShadowLooper.idleMainLooper(120, java.util.concurrent.TimeUnit.MILLISECONDS)
-            rule.mainClock.advanceTimeBy(120)
+            rule.mainClock.advanceTimeBy(120L)
+            if (rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(25L)
         }
-        rule.onNodeWithText(title)
+        throw AssertionError("Home card did not appear within 5 seconds: $title")
     }
 
     private fun start(theme: ThemeMode = ThemeMode.DARK, playing: Boolean = true, setup: suspend (AppState) -> Unit = {}) {
         rule.mainClock.autoAdvance = false
-        graph.pages.write("home-false", Feed.serializer(), Fixtures.homeFeed)
+        graph.settings.update { it.copy(homePlaylists = true) }
+        seedFeed("home-false", Fixtures.homeFeed)
         rule.setContent { Frame(theme, playing, setup) }
         settle(28)
+    }
+
+    /** Page writes happen on an IO thread; wait for this test's page to be on disk before composing. */
+    private fun seedFeed(key: String, feed: Feed) {
+        graph.pages.write(key, Feed.serializer(), feed)
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            if (graph.pages.read(key, Feed.serializer()) != null) return
+            Thread.sleep(10L)
+        }
+        throw AssertionError("Home feed did not save within 5 seconds")
     }
 
     @Composable

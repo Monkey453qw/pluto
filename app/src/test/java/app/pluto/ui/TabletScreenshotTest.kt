@@ -101,6 +101,29 @@ class TabletScreenshotTest {
         }
     }
 
+    /** Waits for Home's feed card to appear, instead of assuming a fixed number of frames is enough. */
+    private fun awaitCard(title: String) {
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(120, java.util.concurrent.TimeUnit.MILLISECONDS)
+            rule.mainClock.advanceTimeBy(120L)
+            if (rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(25L)
+        }
+        throw AssertionError("Home card did not appear within 5 seconds: $title")
+    }
+
+    /** Page writes happen on an IO thread; wait for this test's page to be on disk before composing. */
+    private fun seedFeed(key: String, feed: Feed) {
+        graph.pages.write(key, Feed.serializer(), feed)
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            if (graph.pages.read(key, Feed.serializer()) != null) return
+            Thread.sleep(10L)
+        }
+        throw AssertionError("Feed $key did not save within 5 seconds")
+    }
+
     private fun seedLibrary() {
         val lib = graph.library
         Fixtures.videos.take(12).forEach { lib.addHistory(it) }
@@ -122,7 +145,8 @@ class TabletScreenshotTest {
         screen: Boolean = false,
     ) {
         rule.mainClock.autoAdvance = false
-        graph.pages.write("home-false", Feed.serializer(), Fixtures.homeFeed)
+        graph.settings.update { it.copy(homePlaylists = true) }
+        seedFeed("home-false", Fixtures.homeFeed)
         rule.setContent { Frame(theme, playing, setup) }
         settle()
         after()
@@ -159,7 +183,7 @@ class TabletScreenshotTest {
 
     @Test fun subscriptions() {
         seedLibrary()
-        graph.pages.write("subs-false", Feed.serializer(), Feed(shelves = Fixtures.homeFeed.shelves.drop(1)))
+        seedFeed("subs-false", Feed(shelves = Fixtures.homeFeed.shelves.drop(1)))
         shoot("03_subscriptions", setup = { it.selectTab(Tab.SUBSCRIPTIONS) })
     }
 
@@ -316,7 +340,8 @@ class TabletScreenshotTest {
             override val containerSize get() = IntSize((window.width.value * 2).toInt(), (window.height.value * 2).toInt())
         }
         rule.mainClock.autoAdvance = false
-        graph.pages.write("home-false", Feed.serializer(), Fixtures.homeFeed)
+        graph.settings.update { it.copy(homePlaylists = true) }
+        seedFeed("home-false", Fixtures.homeFeed)
         rule.setContent {
             CompositionLocalProvider(LocalWindowInfo provides info) {
                 Box(Modifier.requiredSize(window.width, window.height)) { Frame(ThemeMode.DARK, false) {} }
@@ -324,8 +349,9 @@ class TabletScreenshotTest {
         }
         settle()
         // The first three cards of the feed's first shelf, as laid out by the masonry.
-        fun bounds(title: String) = rule.onAllNodes(hasText(title)).onFirst().fetchSemanticsNode().boundsInRoot
         val first = "Building a tiny cabin by the lake in 30 days"
+        awaitCard(first)
+        fun bounds(title: String) = rule.onAllNodes(hasText(title)).onFirst().fetchSemanticsNode().boundsInRoot
         val second = "I tried cooking every recipe from a 1950s cookbook"
         val third = "The quiet engineering behind city bridges"
         val a = bounds(first)
