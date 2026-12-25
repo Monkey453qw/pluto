@@ -47,7 +47,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -432,41 +431,35 @@ private fun PlayerPreviewFrame(
             .background(Brush.verticalGradient(listOf(Color(0xFF1A2030), Color(0xFF0B0D14), Color(0xFF15101E))))
             .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
             .padding(8.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
+        // Top row: minimise/exit at the start, the title beside it only in fullscreen, buttons at the end.
         Row(
             Modifier.fillMaxWidth().onGloballyPositioned { drag.topRowRect = it.boundsInRoot() }.padding(2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OverlaySlot(OrielIcons.Collapse, null)
-            Spacer(Modifier.weight(1f))
+            OverlaySlot(
+                icon = OrielIcons.Collapse,
+                label = if (landscape) "Portrait preview" else null,
+                onClick = if (landscape) onFlip else null,
+            )
+            if (landscape) {
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    "Video title", style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             if (top.isEmpty()) EmptyRowHint("Top row", topHover) else top.forEach { btn ->
                 EditableSlot(btn, EditorZone.TOP, selected, drag, onSelect) { onCommitDrop() }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Video title", style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text("0:00 / 0:00", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f))
-            }
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                    .clickable(role = Role.Button) { onFlip() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (landscape) OrielIcons.Collapse else OrielIcons.Fullscreen,
-                    if (landscape) "Portrait preview" else "Landscape preview",
-                    tint = Color.White, modifier = Modifier.size(21.dp),
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.weight(1f))
+        // Bottom: the custom bottom row, then time and the fullscreen button, then the scrub bar.
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(
                 Modifier.fillMaxWidth().onGloballyPositioned { drag.bottomRowRect = it.boundsInRoot() }.padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
@@ -476,7 +469,20 @@ private fun PlayerPreviewFrame(
                     EditableSlot(btn, EditorZone.BOTTOM, selected, drag, onSelect) { onCommitDrop() }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "0:00 / 0:00", style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.70f), modifier = Modifier.weight(1f),
+                )
+                OverlaySlot(
+                    icon = if (landscape) OrielIcons.FullscreenExit else OrielIcons.Fullscreen,
+                    label = if (landscape) "Portrait preview" else "Landscape preview",
+                    onClick = onFlip,
+                    size = 30.dp,
+                    iconSize = 18.dp,
+                )
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
         }
     }
 }
@@ -514,11 +520,18 @@ private fun EmptyRowHint(label: String, hover: Boolean) {
 }
 
 @Composable
-private fun OverlaySlot(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String?) {
+private fun OverlaySlot(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String?,
+    onClick: (() -> Unit)? = null,
+    size: androidx.compose.ui.unit.Dp = 38.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 19.dp,
+) {
+    val base = Modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = 0.32f))
     Box(
-        Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.32f)),
+        if (onClick != null) base.clickable(role = Role.Button, onClick = onClick) else base,
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(19.dp)) }
+    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(iconSize)) }
 }
 
 @Composable
@@ -535,7 +548,7 @@ private fun EditableSlot(
     val isSelected = selected == btn
     val ring = if (isSelected) accent() else Color.White.copy(alpha = 0.18f)
     var origin by remember { mutableStateOf(Offset.Zero) }
-    Row(
+    Box(
         Modifier
             .onGloballyPositioned {
                 val r = it.boundsInRoot()
@@ -543,10 +556,10 @@ private fun EditableSlot(
                 origin = r.topLeft
             }
             .graphicsLayer { alpha = if (isDragged) 0.22f else 1f }
-            .heightIn(min = 38.dp)
-            .clip(RoundedCornerShape(13.dp))
+            .size(36.dp)
+            .clip(CircleShape)
             .background(if (isSelected) accent().copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.34f))
-            .border(1.dp, ring, RoundedCornerShape(13.dp))
+            .border(1.dp, ring, CircleShape)
             .pointerInput(btn, zone) {
                 detectDragGestures(
                     onDragStart = { at ->
@@ -561,12 +574,9 @@ private fun EditableSlot(
                     onDragCancel = { drag.clear() },
                 )
             }
-            .clickable(role = Role.Button) { haptics.play(Haptic.Tap); onSelect(btn) }
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .clickable(role = Role.Button) { haptics.play(Haptic.Tap); onSelect(btn) },
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(buttonIcon(btn), null, tint = Color.White, modifier = Modifier.size(16.dp))
-        Text(btn.label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1)
+        Icon(buttonIcon(btn), btn.label, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
