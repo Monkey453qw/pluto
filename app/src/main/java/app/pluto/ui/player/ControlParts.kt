@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -51,6 +52,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pluto.data.CaptionColor
+import app.pluto.data.CaptionLook
+import app.pluto.data.CaptionSize
+import app.pluto.data.captionAppearance
+import app.pluto.data.resolvedSp
 import app.pluto.ui.components.Glyphs
 import app.pluto.ui.components.SwapIcon
 import app.pluto.ui.components.sheetOrigin
@@ -252,11 +258,84 @@ fun OverlayButton(icon: ImageVector, contentDescription: String, onClick: () -> 
 
 /** The cue under the position, on YouTube's own black caption plate. */
 @Composable
-fun CaptionsOverlay(captions: CaptionsState, position: MutableLongState, modifier: Modifier = Modifier, large: Boolean = false) {
+fun CaptionsOverlay(
+    captions: CaptionsState,
+    position: MutableLongState,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    size: CaptionSize = CaptionSize.MEDIUM,
+    look: CaptionLook = CaptionLook.CLASSIC,
+    color: CaptionColor = CaptionColor.WHITE,
+) {
     if (captions.selected == null || captions.cues.isEmpty()) return
+
     val now = position.longValue
-    val cue = captions.cues.lastOrNull { it.startMs <= now && now < it.endMs } ?: return
-    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.66f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-        Text(cue.text, color = Color.White, fontSize = if (large) 19.sp else 14.sp, lineHeight = if (large) 25.sp else 19.sp, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+    val cue = captions.cues.lastOrNull {
+        it.startMs <= now && now < it.endMs
+    } ?: return
+
+    CaptionText(
+        text = cue.text,
+        modifier = modifier,
+        size = size,
+        look = look,
+        color = color,
+        large = large,
+    )
+}
+
+/**
+ * Shared renderer for the live Settings preview and actual video captions.
+ */
+@Composable
+internal fun CaptionText(
+    text: String,
+    modifier: Modifier = Modifier,
+    size: CaptionSize = CaptionSize.MEDIUM,
+    look: CaptionLook = CaptionLook.CLASSIC,
+    color: CaptionColor = CaptionColor.WHITE,
+    large: Boolean = false,
+) {
+    val appearance = captionAppearance(look, color)
+    val fontSize = size.resolvedSp(large)
+
+    val shape = RoundedCornerShape(
+        if (look == CaptionLook.SOFT) 12.dp else 6.dp,
+    )
+
+    Box(
+        modifier
+            .clip(shape)
+            .background(
+                appearance.backgroundColor.copy(
+                    alpha = appearance.backgroundAlpha,
+                ),
+            )
+            .padding(
+                horizontal = if (look == CaptionLook.SOFT) 12.dp else 8.dp,
+                vertical = if (look == CaptionLook.SOFT) 7.dp else 3.dp,
+            ),
+    ) {
+        if (appearance.outlined) {
+            Text(
+                text = text,
+                color = Color.Black,
+                fontSize = fontSize.sp,
+                lineHeight = (fontSize * 1.3f).sp,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    drawStyle = Stroke(width = 3.5f),
+                ),
+            )
+        }
+
+        Text(
+            text = text,
+            color = appearance.textColor,
+            fontSize = fontSize.sp,
+            lineHeight = (fontSize * 1.3f).sp,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }

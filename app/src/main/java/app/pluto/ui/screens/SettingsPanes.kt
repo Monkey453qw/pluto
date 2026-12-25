@@ -45,6 +45,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pluto.core.extras.SponsorBlock
 import app.pluto.data.Accent
+import app.pluto.data.CaptionColor
+import app.pluto.data.CaptionLook
+import app.pluto.data.CaptionSize
 import app.pluto.data.AudioQuality
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -71,6 +74,7 @@ import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.rowLine
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
+import app.pluto.ui.player.CaptionText
 import app.pluto.ui.theme.LocalAccent
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalReduceAnimation
@@ -147,6 +151,7 @@ internal fun PlaybackSettings(p: SettingsPage) {
     // Changing it outranks a track picked in the player earlier this session.
     SheetSwitch("Original sound over dubs", s.preferOriginalAudio, { v -> p.graph.sessionAudio = null; p.set { it.copy(preferOriginalAudio = v) } })
     SheetSwitch("Captions", s.captions, { v -> p.set { it.copy(captions = v) } })
+    CaptionAppearanceSettings(p)
     SheetSwitch("Keep playing in background", s.backgroundPlay, { v -> p.set { it.copy(backgroundPlay = v) } })
     SheetSwitch("Shorts keep playing in background", s.shortsBackgroundPlay, { v -> p.set { it.copy(shortsBackgroundPlay = v) } }, detail = "Uses the background play setting")
     SheetSwitch("Copy link with timestamp", s.shareWithTimestamp, { v -> p.set { it.copy(shareWithTimestamp = v) } }, detail = "Shows a copy button in the player and item menus")
@@ -156,6 +161,105 @@ internal fun PlaybackSettings(p: SettingsPage) {
         detail = "A small window instead of a bar on the dock",
     )
     SheetSwitch("Ready the next video", s.prefetchNext, { v -> p.set { it.copy(prefetchNext = v) } }, detail = "It starts at once, for a little more data")
+}
+
+@Composable
+private fun CaptionAppearanceSettings(p: SettingsPage) {
+    val s = p.s
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = SHEET_GUTTER,
+                vertical = 12.dp,
+            ),
+    ) {
+        Text(
+            "Caption appearance",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        Text(
+            "Changes apply to the player and fullscreen captions.",
+            style = MaterialTheme.typography.labelMedium,
+            color = quietInk(),
+            modifier = Modifier.padding(top = 3.dp, bottom = 12.dp),
+        )
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF171719))
+                .height(112.dp)
+                .padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CaptionText(
+                text = "This is how your captions will look.",
+                size = s.captionSize,
+                look = s.captionLook,
+                color = s.captionColor,
+                large = false,
+            )
+        }
+
+        Text(
+            "Size",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+        )
+
+        ChipFlow {
+            CaptionSize.entries.forEach { option ->
+                ChoiceChip(
+                    option.label,
+                    selected = s.captionSize == option,
+                ) {
+                    p.set { it.copy(captionSize = option) }
+                }
+            }
+        }
+
+        Text(
+            "Look",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+        )
+
+        ChipFlow {
+            CaptionLook.entries.forEach { option ->
+                ChoiceChip(
+                    option.label,
+                    selected = s.captionLook == option,
+                ) {
+                    p.set { it.copy(captionLook = option) }
+                }
+            }
+        }
+
+        Text(
+            "Color",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+        )
+
+        ChipFlow {
+            CaptionColor.entries.forEach { option ->
+                ChoiceChip(
+                    option.label,
+                    selected = s.captionColor == option,
+                ) {
+                    p.set { it.copy(captionColor = option) }
+                }
+            }
+        }
+    }
 }
 
 @Composable

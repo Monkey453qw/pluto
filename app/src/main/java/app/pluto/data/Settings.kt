@@ -131,6 +131,10 @@ data class SettingsState(
     val quickTourSeen: Boolean = false,
     val captions: Boolean = false,
     val captionLanguage: String? = null,
+    // Caption appearance. Defaults preserve the previous player renderer.
+    val captionSize: CaptionSize = CaptionSize.MEDIUM,
+    val captionLook: CaptionLook = CaptionLook.CLASSIC,
+    val captionColor: CaptionColor = CaptionColor.WHITE,
     val resumePlayback: Boolean = true,
     val doubleTapSeekSec: Int = 10,
     // Start videos in the language they were made in, not YouTube's dub (often a machine one) in the app's language.

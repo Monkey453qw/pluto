@@ -434,7 +434,21 @@ fun VideoControls(
     ) {
         // Captions sit above the scrubber when the controls show, near the bottom when they don't.
         val cueBottom = if (visible) (if (mode == ControlsMode.Fullscreen) 92.dp else 54.dp) else 14.dp
-        CaptionsOverlay(captions, position, Modifier.align(Alignment.BottomCenter).padding(bottom = cueBottom, start = 24.dp, end = 24.dp), large = mode == ControlsMode.Fullscreen)
+        CaptionsOverlay(
+            captions = captions,
+            position = position,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    bottom = cueBottom,
+                    start = 24.dp,
+                    end = 24.dp,
+                ),
+            large = mode == ControlsMode.Fullscreen,
+            size = settings.captionSize,
+            look = settings.captionLook,
+            color = settings.captionColor,
+        )
 
         var lastSide by remember { mutableIntStateOf(1) }
         if (seekSide != 0) lastSide = seekSide
