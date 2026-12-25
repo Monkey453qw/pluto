@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -91,6 +92,17 @@ class LiquidScreenshotTest {
     }
 
     private fun capture(name: String) = rule.onRoot().captureRoboImage("build/screenshots/$name.png")
+
+    /** Waits for Home's first feed card to appear, instead of assuming a fixed number of frames is enough. */
+    private fun awaitCard(title: String) {
+        repeat(40) {
+            if (rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(25)
+            ShadowLooper.idleMainLooper(120, java.util.concurrent.TimeUnit.MILLISECONDS)
+            rule.mainClock.advanceTimeBy(120)
+        }
+        rule.onNodeWithText(title)
+    }
 
     private fun start(theme: ThemeMode = ThemeMode.DARK, playing: Boolean = true, setup: suspend (AppState) -> Unit = {}) {
         rule.mainClock.autoAdvance = false
@@ -181,6 +193,7 @@ class LiquidScreenshotTest {
     @Test fun handoffFromFeedCard() {
         // The window up in the top corner, clear of the card.
         start(setup = { it.sheet.progress.snapTo(0f); it.sheet.pipCorner = 0 })
+        awaitCard(Fixtures.videos[4].title)
         rule.onAllNodes(hasText(Fixtures.videos[4].title)).onFirst().performClick()
         frames(112)
         capture("76_liquid_handoff_feed_mid_flight")
@@ -192,6 +205,7 @@ class LiquidScreenshotTest {
     /** Nothing playing yet: the first video grows out of its card, not out of a corner. */
     @Test fun firstVideoFromFeedCard() {
         start(playing = false)
+        awaitCard(Fixtures.videos[4].title)
         rule.onAllNodes(hasText(Fixtures.videos[4].title)).onFirst().performClick()
         frames(112)
         capture("77_liquid_first_open_mid_flight")
