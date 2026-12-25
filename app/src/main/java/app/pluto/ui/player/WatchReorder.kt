@@ -85,16 +85,16 @@ internal class RelatedReorder(
 
     val hasRows: Boolean get() = saved.isNotEmpty()
 
-    fun rowModifier(id: String): Modifier =
-        if (held != id) Modifier
-        else Modifier.zIndex(1f).graphicsLayer {
+    fun Modifier.rowModifier(id: String): Modifier =
+        if (held != id) this
+        else zIndex(1f).graphicsLayer {
             translationY = offsetY
             scaleX = 1.025f
             scaleY = 1.025f
             shadowElevation = 14f * density
         }
 
-    fun handle(id: String): Modifier = Modifier.pointerInput(id) {
+    fun Modifier.handle(id: String): Modifier = pointerInput(id) {
         detectDragGesturesAfterLongPress(
             onDragStart = { start(id) },
             onDragEnd = { release() },

@@ -537,8 +537,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(
                 val id = first.id
                 val canReorder = reorder && drag != null && id.isNotBlank() &&
                     ((video != null && !video.isShort && !video.isUpcoming) || playlist != null)
-                val rowModifier = if (canReorder) drag.rowModifier(id) else Modifier
-                val handleModifier = if (canReorder) Modifier.then(drag.handle(id)).size(44.dp).padding(10.dp) else Modifier
+                val rowModifier = if (canReorder) with(drag) { Modifier.rowModifier(id) } else Modifier
+                val handleModifier = if (canReorder) with(drag) { Modifier.handle(id) }.size(44.dp).padding(10.dp) else Modifier
                 val dragHandle: (@Composable () -> Unit)? = if (canReorder) {
                     { Icon(OrielIcons.DragHandle, "Move", tint = palette.onBackgroundVariant, modifier = handleModifier) }
                 } else null
