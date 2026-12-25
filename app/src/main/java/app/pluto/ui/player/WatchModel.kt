@@ -7,6 +7,7 @@ import app.pluto.core.Cue
 import app.pluto.core.Storyboard
 import app.pluto.core.extras.ReturnDislike
 import app.pluto.core.model.Item
+import app.pluto.core.model.Playlist
 import app.pluto.core.model.Video
 import app.pluto.core.model.WatchPage
 import app.pluto.playback.PlayerConnection
@@ -190,21 +191,23 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
     )
 
     /**
-     * Puts the long-form Next videos into [videos]' order, keeping the rows around them in place,
-     * and makes that order the player's next/autoplay queue.
+     * Puts the long-form videos and playlists in the Next section into [items]' order, keeping
+     * the rows around them in place, and makes the video order the player's next/autoplay queue.
      */
-    fun setRelatedVideoOrder(videos: List<Video>) {
-        val ordered = videos.filter(::upNextVideo).distinctBy { it.id }
+    fun setRelatedOrder(items: List<Item>) {
+        val ordered = items.filter(::reorderableItem).distinctBy { it.id }
         if (ordered.isEmpty()) return
         val pool = ArrayDeque(ordered)
         val updated = _state.value.related.map { item ->
-            if (upNextVideo(item)) pool.removeFirstOrNull() ?: item else item
+            if (reorderableItem(item)) pool.removeFirstOrNull() ?: item else item
         }
         _state.update { it.copy(related = updated) }
-        connection.setUpNext(ordered)
+        connection.setUpNext(ordered.filterIsInstance<Video>())
     }
 
-    private fun upNextVideo(item: Item): Boolean = item is Video && !item.isShort && !item.isUpcoming && item.id.isNotBlank()
+    private fun reorderableItem(item: Item): Boolean =
+        (item is Video && !item.isShort && !item.isUpcoming && item.id.isNotBlank()) ||
+            (item is Playlist && item.id.isNotBlank())
 
     fun loadMoreRelated() {
         val s = _state.value

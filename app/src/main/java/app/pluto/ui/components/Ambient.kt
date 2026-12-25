@@ -61,7 +61,13 @@ private const val SIDE = 24
  * frame costs one small bitmap. [scrolled] (px down the page) is read while drawing.
  */
 @Composable
-fun AmbientLight(url: String?, page: Color, scrolled: () -> Float, modifier: Modifier = Modifier) {
+fun AmbientLight(
+    url: String?,
+    page: Color,
+    scrolled: () -> Float,
+    modifier: Modifier = Modifier,
+    fadeRight: Boolean = false,
+) {
     val context = LocalContext.current
     val dark = LocalIsDark.current
     val strength = (if (dark) 0.62f else 0.42f) * LocalWash.current
@@ -82,6 +88,7 @@ fun AmbientLight(url: String?, page: Color, scrolled: () -> Float, modifier: Mod
         modifier.fillMaxSize().clipToBounds().drawWithCache {
             val h = minOf(size.width * 1.5f, size.height)
             val out = Brush.verticalGradient(0f to page.copy(alpha = 0f), 0.28f to page.copy(alpha = 0f), 0.62f to page.copy(alpha = 0.62f), 1f to page, endY = h)
+            val rightFade = rightFadeBrush(fadeRight, page, size.width)
             val spread = IntSize((size.width * 1.2f).toInt(), (h * 1.05f).toInt())
             onDrawBehind {
                 val y = scrolled()
@@ -93,10 +100,21 @@ fun AmbientLight(url: String?, page: Color, scrolled: () -> Float, modifier: Mod
                     drawImage(now, IntOffset.Zero, IntSize(now.width, now.height), at, spread, alpha = strength * fade.value)
                     drawRect(out, size = Size(size.width, h * 1.06f))
                 }
+                drawRect(rightFade)
             }
         },
     )
 }
+
+private fun rightFadeBrush(enabled: Boolean, page: Color, width: Float): Brush =
+    if (!enabled) Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Transparent, endX = width)
+    else Brush.horizontalGradient(
+        0f to Color.Transparent,
+        0.48f to Color.Transparent,
+        0.74f to page.copy(alpha = 0.58f),
+        1f to page.copy(alpha = 0.94f),
+        endX = width,
+    )
 
 private suspend fun load(context: Context, url: String): ImageBitmap? {
     val request = ImageRequest.Builder(context).data(url).size(SIDE * 2).allowHardware(false).memoryCachePolicy(CachePolicy.DISABLED).build()

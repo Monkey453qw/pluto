@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Item
+import app.pluto.core.model.Playlist
 import app.pluto.ui.components.ChoiceChip
 import app.pluto.core.model.Video
 import app.pluto.ui.AppState
@@ -63,6 +65,7 @@ import app.pluto.ui.components.LoadingRow
 import app.pluto.ui.components.MessageState
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.PAGE_GUTTER
+import app.pluto.ui.components.PlaylistRow
 import app.pluto.ui.components.ScrollMeter
 import app.pluto.ui.components.SectionHeader
 import app.pluto.ui.components.ShortsStrip
@@ -136,10 +139,7 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     // The list that ends in what to watch next: the page's own, or the second pane's.
     val endList = if (split != null) relatedState else listState
     val nearEnd by remember(endList) { derivedStateOf { endList.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= endList.layoutInfo.totalItemsCount - 4 } == true } }
-    val reorderable = remember(state.related) {
-        state.related.filterIsInstance<Video>().filter { !it.isShort && !it.isUpcoming && it.id.isNotBlank() }.distinctBy { it.id }
-    }
-    val relatedDrag = rememberRelatedReorder(app, endList, video.id, reorderable)
+    val relatedDrag = rememberRelatedReorder(app, endList, video.id, state.related)
     LaunchedEffect(reorder, video.id) { if (!reorder) relatedDrag.cancel() }
     LaunchedEffect(nearEnd, state.relatedContinuation) { if (nearEnd) app.watch.loadMoreRelated() }
     // Liquid, a panel grows out of the card or the button that opened it and shrinks back into it.
@@ -157,19 +157,26 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     // The dock and the panel are glass over the page: the page records itself for them, and they stay outside it.
     val backdrop = rememberLayerBackdrop()
     val glass = backdropWanted()
+    val primaryModifier = if (split != null) {
+        Modifier.padding(top = split.videoHeight).width(split.primaryWidth).fillMaxHeight()
+    } else {
+        Modifier.fillMaxSize()
+    }
     Box(modifier.fillMaxSize()) {
-        Box((if (split != null) Modifier.padding(top = split.videoHeight).width(split.primaryWidth).fillMaxHeight() else Modifier.fillMaxSize()).onPlaced {
-            if (split == null) morph.box = it
-            about.box = it
-            chatMorph.box = it
-        }) {
-            Box(
-                Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.wash, palette.background, palette.background))),
-            ) {
-                // The picture's own light, running down from it over the page.
-                val meter = remember(listState) { ScrollMeter(listState) }
-                AmbientLight(remember(video.id) { Thumbnails.of(video, 320) }, palette.background, meter::px)
+        Box(
+            Modifier.fillMaxSize()
+                .then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.wash, palette.background, palette.background))),
+        ) {
+            // The picture's own light, running smoothly across both panes in split view.
+            val meter = remember(listState) { ScrollMeter(listState) }
+            AmbientLight(
+                url = remember(video.id) { Thumbnails.of(video, 320) },
+                page = palette.background,
+                scrolled = meter::px,
+                fadeRight = split != null,
+            )
+            Box(primaryModifier) {
                 WatchList(
                     app, video, state, palette, listState, related = split == null && built >= BUILD_STEPS,
                     filter = queueFilter, onFilter = { queueFilter = it; if (reorder) reorder = false }, onOpenChapters = onOpenChapters,
@@ -178,107 +185,146 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                     onOpen = { key -> if (key == "about") { about.leave(key); aboutOpen = true } else openFrom(key) },
                 )
             }
-            CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
-                if (built > 1) WatchDock(
-                    app,
-                    video,
-                    state,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .onPlaced {
-                            morph.cards["dock"] = it
-                            chatMorph.cards["dock"] = it
-                        }
-                        .graphicsLayer {
-                            alpha = 1f - smoothstep(
-                                0.1f,
-                                0.6f,
-                                maxOf(
-                                    morph.progress(),
-                                    about.progress(),
-                                    chatMorph.progress(),
-                                ),
-                            )
-                        },
-                    onComments = { openFrom("dock") },
-                    onChat = {
-                        chatMorph.leave("dock")
-                        chatOpen = true
-                    },
-                )
-                state.page?.let { page ->
-                    val list = rememberPageState()
-                    LaunchedEffect(video.id) { list.scrollToItem(0) }
-                    PagePanel(
-                        "About",
-                        null,
-                        aboutOpen,
-                        about,
-                        list,
-                        onBack = { aboutOpen = false },
-                        onClose = { aboutOpen = false },
-                    ) {
-                        AboutPanel(
-                            app,
-                            video,
-                            page,
-                            list,
-                        ) {
-                            app.watch.wantTranscript()
-                            transcriptOpen = true
-                        }
-                    }
-                }
-                PagePanel(
-                    title = "Transcript",
-                    count = null,
-                    open = transcriptOpen,
-                    morph = transcriptMorph,
-                    list = transcriptList,
-                    onBack = { transcriptOpen = false },
-                    onClose = { transcriptOpen = false },
-                ) {
-                    TranscriptPanel(
-                        app = app,
-                        video = video,
-                        list = transcriptList,
+            if (split != null && !commentsOpen && !morph.shown) {
+                Box(Modifier.fillMaxSize().padding(start = split.primaryWidth)) {
+                    SplitRelatedPane(
+                        app, state, palette, video, relatedState, queueFilter,
+                        onFilter = { queueFilter = it; if (reorder) reorder = false },
+                        reorder = reorder, drag = relatedDrag,
                     )
                 }
-                state.page?.chatToken?.let { token ->
-                    ChatPanel(
-                        app = app,
-                        video = video,
-                        token = token,
-                        open = chatOpen,
-                        morph = chatMorph,
-                    ) {
-                        chatOpen = false
+            }
+        }
+        CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
+            Box(
+                primaryModifier.onPlaced {
+                    if (split == null) morph.box = it
+                    about.box = it
+                    chatMorph.box = it
+                },
+            ) {
+                WatchPrimaryPanels(
+                    app, video, state, built, split, morph, about, transcriptMorph, transcriptList, chatMorph,
+                    commentsOpen, aboutOpen, transcriptOpen, chatOpen, openFrom,
+                    onCommentsClose = { commentsOpen = false },
+                    onAboutClose = { aboutOpen = false },
+                    onTranscriptOpen = { transcriptOpen = true },
+                    onTranscriptClose = { transcriptOpen = false },
+                    onChatOpen = { chatMorph.leave("dock"); chatOpen = true },
+                    onChatClose = { chatOpen = false },
+                )
+            }
+            if (split != null) {
+                Box(Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it }) {
+                    if (commentsOpen || morph.shown) {
+                        CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
                     }
                 }
-                if (split == null) CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
             }
         }
-        if (split != null) Box(
-            Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it },
-        ) {
-            if (commentsOpen || morph.shown) {
-                CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
-            } else {
-                SplitRelatedPane(app, state, palette, video, relatedState, queueFilter, onFilter = { queueFilter = it; if (reorder) reorder = false }, reorder = reorder, drag = relatedDrag)
-            }
-        }
-        if (reorderable.isNotEmpty() && !commentsOpen && !morph.shown && (split != null || nearEnd)) {
-            RelatedReorderPill(
-                done = reorder,
-                onClick = {
-                    if (!reorder) queueFilter = WatchQueueFilter.ALL
-                    reorder = !reorder
-                },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = PAGE_GUTTER, bottom = if (split != null) 20.dp else 86.dp),
-            )
+        ReorderOverlay(relatedDrag.hasRows, !commentsOpen && !morph.shown, split, nearEnd, reorder) {
+            if (!reorder) queueFilter = WatchQueueFilter.ALL
+            reorder = !reorder
         }
         BackHandler(enabled = reorder && !app.sheet.fullscreen) { reorder = false }
     }
+}
+
+@Composable
+private fun BoxScope.WatchPrimaryPanels(
+    app: AppState, video: Video, state: WatchState, built: Int, split: WatchSplit?,
+    morph: PanelMorph, about: PanelMorph, transcriptMorph: PanelMorph, transcriptList: LazyListState, chatMorph: PanelMorph,
+    commentsOpen: Boolean, aboutOpen: Boolean, transcriptOpen: Boolean, chatOpen: Boolean, openFrom: (String) -> Unit,
+    onCommentsClose: () -> Unit, onAboutClose: () -> Unit, onTranscriptOpen: () -> Unit, onTranscriptClose: () -> Unit,
+    onChatOpen: () -> Unit, onChatClose: () -> Unit,
+) {
+    if (built > 1) WatchDock(
+        app,
+        video,
+        state,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .onPlaced {
+                morph.cards["dock"] = it
+                chatMorph.cards["dock"] = it
+            }
+            .graphicsLayer {
+                alpha = 1f - smoothstep(
+                    0.1f,
+                    0.6f,
+                    maxOf(
+                        morph.progress(),
+                        about.progress(),
+                        chatMorph.progress(),
+                    ),
+                )
+            },
+        onComments = { openFrom("dock") },
+        onChat = onChatOpen,
+    )
+    state.page?.let { page ->
+        val list = rememberPageState()
+        LaunchedEffect(video.id) { list.scrollToItem(0) }
+        PagePanel(
+            "About",
+            null,
+            aboutOpen,
+            about,
+            list,
+            onBack = onAboutClose,
+            onClose = onAboutClose,
+        ) {
+            AboutPanel(
+                app,
+                video,
+                page,
+                list,
+            ) {
+                app.watch.wantTranscript()
+                onTranscriptOpen()
+            }
+        }
+    }
+    PagePanel(
+        title = "Transcript",
+        count = null,
+        open = transcriptOpen,
+        morph = transcriptMorph,
+        list = transcriptList,
+        onBack = onTranscriptClose,
+        onClose = onTranscriptClose,
+    ) {
+        TranscriptPanel(
+            app = app,
+            video = video,
+            list = transcriptList,
+        )
+    }
+    state.page?.chatToken?.let { token ->
+        ChatPanel(
+            app = app,
+            video = video,
+            token = token,
+            open = chatOpen,
+            morph = chatMorph,
+        ) {
+            onChatClose()
+        }
+    }
+    if (split == null) CommentsPanel(app, video, commentsOpen, morph, onCommentsClose)
+}
+
+@Composable
+private fun BoxScope.ReorderOverlay(
+    hasRows: Boolean, pageClear: Boolean, split: WatchSplit?, nearEnd: Boolean, reorder: Boolean, onToggle: () -> Unit,
+) {
+    if (!hasRows || !pageClear) return
+    if (split == null && !nearEnd) return
+    RelatedReorderPill(
+        done = reorder,
+        onClick = onToggle,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = PAGE_GUTTER, bottom = if (split != null) 20.dp else 86.dp),
+    )
 }
 
 @Composable
@@ -327,7 +373,7 @@ private fun SplitRelatedPane(
 ) {
     val groups = remember(state.related, queueFilter) { groupRelated(filterRelated(state.related, queueFilter, video.channel?.id), true) }
     LazyColumn(state = relatedState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
-        upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = onFilter, reorder = reorder, drag = drag) {
+        upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = onFilter) {
             relatedItems(groups, palette, reorder, drag)
         }
     }
@@ -385,7 +431,7 @@ private fun WatchList(
         if (page?.commentTeaser != null) item(key = "comments") { CommentsTeaser(page, palette, Modifier.onPlaced { onCard("comments", it) }) { onOpen("comments") } }
         if (playlist != null) playlistPanelItems(app, playlist, current?.id, playlistOpen, { playlistOpen = !playlistOpen }, palette)
         if (segments.isNotEmpty()) item(key = "sponsorblock") { SponsorBlockCard(app, segments, palette) }
-        if (related) upNext(app, state, palette, rows = true, filter, onFilter, reorder, drag) { relatedItems(groups, palette, reorder, drag) }
+        if (related) upNext(app, state, palette, rows = true, filter, onFilter) { relatedItems(groups, palette, reorder, drag) }
     }
 }
 
@@ -399,7 +445,6 @@ class WatchSplit(val videoHeight: androidx.compose.ui.unit.Dp, val primaryWidth:
 private fun LazyListScope.upNext(
     app: AppState, state: WatchState, palette: ArtworkPalette, rows: Boolean,
     filter: WatchQueueFilter = WatchQueueFilter.ALL, onFilter: (WatchQueueFilter) -> Unit = {},
-    reorder: Boolean = false, drag: RelatedReorder? = null,
     items: LazyListScope.() -> Unit,
 ) {
     when {
@@ -488,29 +533,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(
         } else {
             item(key = "rel:${first.id}", contentType = first::class.simpleName) {
                 val video = first as? Video
-                val id = video?.id.orEmpty()
-                val canReorder = reorder && drag != null && video != null && id.isNotBlank() && !video.isShort && !video.isUpcoming
+                val playlist = first as? Playlist
+                val id = first.id
+                val canReorder = reorder && drag != null && id.isNotBlank() &&
+                    ((video != null && !video.isShort && !video.isUpcoming) || playlist != null)
                 val rowModifier = if (canReorder) drag.rowModifier(id) else Modifier
+                val handleModifier = if (canReorder) Modifier.then(drag.handle(id)).size(44.dp).padding(10.dp) else Modifier
+                val dragHandle: (@Composable () -> Unit)? = if (canReorder) {
+                    { Icon(OrielIcons.DragHandle, "Move", tint = palette.onBackgroundVariant, modifier = handleModifier) }
+                } else null
                 Box(feedItem().then(rowModifier)) {
-                    if (video != null) {
-                        VideoRow(
+                    when {
+                        video != null -> VideoRow(
                             video,
                             titleColor = palette.onBackground,
                             metaColor = palette.onBackgroundVariant,
                             thumbWidth = 150.dp,
-                            trailing = if (canReorder) {
-                                {
-                                    val handleDrag = drag
-                                    Icon(
-                                        OrielIcons.DragHandle,
-                                        "Move",
-                                        tint = palette.onBackgroundVariant,
-                                        modifier = Modifier.then(handleDrag.handle(id)).size(44.dp).padding(10.dp),
-                                    )
-                                }
-                            } else null,
+                            trailing = dragHandle,
+                            longPressEnabled = !reorder,
                         )
-                    } else ItemRow(first)
+                        playlist != null -> PlaylistRow(playlist, longPressEnabled = !reorder, trailing = dragHandle)
+                        else -> ItemRow(first)
+                    }
                 }
             }
         }

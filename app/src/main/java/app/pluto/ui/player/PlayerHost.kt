@@ -53,6 +53,8 @@ import app.pluto.data.MiniPlayer
 import app.pluto.ui.AppState
 import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.VideoHandoff
+import app.pluto.ui.components.CARD_CORNER
+import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.TAB_BAR_HEIGHT
 import app.pluto.ui.components.TopBarContentHeight
 import app.pluto.ui.components.floatingBarInsets
@@ -222,9 +224,12 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         // A wide tablet in landscape puts what to watch next beside the video, so the picture
         // takes the left part of the screen rather than all of it.
         val split = LocalWindowLayout.current.splitWatch
-        val fullW = if (split) W * SPLIT_VIDEO_FRACTION else W
+        val primaryW = if (split) W * SPLIT_VIDEO_FRACTION else W
+        val splitTopInset = if (split) px(8.dp) else 0f
+        val splitInset = if (split) px(PAGE_GUTTER) else 0f
+        val fullW = primaryW - splitInset * 2f
         val fullH = (fullW / aspect).coerceIn(minOf(fullW * 9f / 16f, maxH), maxH)
-        val fullVideo = Box4(0f, px(statusTop), fullW, fullH)
+        val fullVideo = Box4(splitInset, px(statusTop) + splitTopInset, fullW, fullH)
         val screen = Box4(0f, 0f, W, H)
         // The window: about half the width for a wide video, as tall as a third of the screen
         // for a tall one, kept clear of the status bar's row of buttons and of the tab bar.
@@ -256,7 +261,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         val pipRect = { val from = mini?.at(app.dock.fold.value) ?: pipRest; val d = pipDrag.value; from.copy(x = from.x + d.x, y = from.y + d.y) }
         val travel = ((if (mini != null) pipRest.y else pipBottom) - fullVideo.y).coerceAtLeast(1f)
         // The details start under the picture, or (split) at its top, beside it.
-        val contentTop = if (split) fullVideo.y else fullVideo.y + fullVideo.h
+        val contentTop = if (split) px(statusTop) else fullVideo.y + fullVideo.h
         // Where the picture rests at the sheet's progress now: what a drop flies into.
         val pictureAt = { val d = mini?.shift(app.dock.fold.value) ?: Offset.Zero; pipRest.copy(x = pipRest.x + d.x, y = pipRest.y + d.y).lerpTo(fullVideo, sheet.progress.value) }
         // The sheet grows out of the tapped thumbnail, not the dock, while one is flying with it.
@@ -298,7 +303,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             }
         }
 
-        val pipCorner = px(if (inBar) MINI_PICTURE_CORNER else PIP_CORNER)
+        val pipCorner = px(if (inBar) MINI_PICTURE_CORNER else PIP_CORNER); val expandedCorner = if (split) px(CARD_CORNER) else 0f
         val progress = sheet.progress
         val fullscreen = sheet.fullscreen
         val fsAnim = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -310,7 +315,6 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             // Liquid, on the mock's player spring: it carries past the screen's edges and back.
             if (reduceMotion) fsAnim.snapTo(target) else fsAnim.animateTo(target, if (liquidNow) Sp.Player.unit else PlayerSpring, initialVelocity = v)
         }
-
         // ---- the drag that moves the sheet ------------------------------------------------
         val tracker = remember { VelocityTracker() }
         var dragTotal by remember { mutableFloatStateOf(0f) }
@@ -595,7 +599,6 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                 dragVelocity = dragSpeed.velocity
             }
         }
-
         // ---- the mini player's bar, under the picture --------------------------------------
         val barShowing by remember { derivedStateOf { progress.value < 0.3f && !sheet.fullscreen } }
         if (mini != null && barShowing && !hidden) {
@@ -610,7 +613,6 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     .then(dragging(barScreen)),
             ) { haptics.play(Haptic.Expand); sheet.expand() }
         }
-
         // ---- the sheet: grows out of the window into the page ------------------------------
         val warm = rememberWarm()
         if (showing || warm) {
@@ -680,12 +682,11 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                         },
                 ) {
                     CompositionLocalProvider(LocalOpenChapters provides { chaptersOpen = true }) {
-                        WatchContent(app, palette, split = if (split) WatchSplit(with(density) { fullH.toDp() }, with(density) { fullW.toDp() }) else null)
+                        WatchContent(app, palette, split = if (split) WatchSplit(with(density) { (fullH + splitTopInset).toDp() }, with(density) { primaryW.toDp() }) else null)
                     }
                 }
             }
         }
-
         // ---- the droplet left at the dock --------------------------------------------------------
         val dockShowing by remember(liquid, inBar) {
             derivedStateOf {
@@ -698,7 +699,6 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         if (dockShowing) {
             DockDrop(pipRest, fullVideo, screen, travel, panning, { pipDrag.value }, { progress.value }, palette)
         }
-
         // ---- the picture ----------------------------------------------------------------------
         Box(
             Modifier
@@ -716,7 +716,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     val pull = fsPull.value
                     val p = progress.value.coerceIn(0f, 1f)
                     val drag = pipShift() * (1f - p)
-                    val corner = lerp(pipCorner, 0f, p) + fullscreenPullCorner(pull, px(20.dp))
+                    val corner = lerp(pipCorner, lerp(expandedCorner, 0f, fsAnim.value.coerceIn(0f, 1f)), p) + fullscreenPullCorner(pull, px(20.dp))
                     val d = drop
                     val fs = fsAnim.value
                     if (liquid && (pull != 0f || fs != 0f || fullscreen) && d?.docked != true) {
@@ -759,7 +759,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                         scaleX = kx
                         scaleY = ky
                         transformOrigin = TransformOrigin(0.5f, if (land > 0.001f) 0.9f else 0.5f)
-                        val r = (lerp(pipCorner, 0f, smoothstep(0.55f, 1f, p)) + midFlight(p) * px(22.dp))
+                        val r = (lerp(pipCorner, expandedCorner, smoothstep(0.55f, 1f, p)) + midFlight(p) * px(22.dp))
                             .coerceAtMost(minOf(size.width * kx, size.height * ky) / 2f)
                         shape = DropletShape(r / kx, r / ky)
                     } else {
@@ -859,7 +859,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             HandoffDrop(
                 d,
                 target = { if (d.docked) fullVideo else pictureAt() },
-                targetCorner = { lerp(pipCorner, 0f, progress.value) },
+                targetCorner = { lerp(pipCorner, expandedCorner, progress.value) },
                 t = { if (d.docked) progress.value else d.flight.value },
                 // In the sheet's units, whichever is moving it: the sheet's own travel or the flight's.
                 speed = {

@@ -115,6 +115,7 @@ fun VideoRow(
     thumbWidth: Dp = 160.dp,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    longPressEnabled: Boolean = true,
 ) {
     val app = LocalAppState.current
     val shortsFeed = LocalShortsFeed.current
@@ -123,7 +124,11 @@ fun VideoRow(
         modifier
             .fillMaxWidth()
             .background(if (active) activeTint.copy(alpha = 0.14f) else Color.Transparent)
-            .longPressMenuClickable(onClick = { origin.record(); onClick?.invoke() ?: app.openVideo(video, shortsFeed = shortsFeed) }, onLongClick = { app.showMenu(video) }, onPress = { app.press(video) })
+            .longPressMenuClickable(
+                onClick = { origin.record(); onClick?.invoke() ?: app.openVideo(video, shortsFeed = shortsFeed) },
+                onLongClick = if (longPressEnabled) { { app.showMenu(video) } } else null,
+                onPress = { app.press(video) },
+            )
             .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -203,10 +208,18 @@ fun PlaylistShelfCard(playlist: Playlist, width: Dp = 220.dp) {
 }
 
 @Composable
-fun PlaylistRow(playlist: Playlist, modifier: Modifier = Modifier) {
+fun PlaylistRow(
+    playlist: Playlist,
+    modifier: Modifier = Modifier,
+    longPressEnabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val app = LocalAppState.current
     Row(
-        modifier.fillMaxWidth().longPressMenuClickable(onClick = { app.openItem(playlist) }, onLongClick = { app.showMenu(playlist) }).padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+        modifier.fillMaxWidth().longPressMenuClickable(
+            onClick = { app.openItem(playlist) },
+            onLongClick = if (longPressEnabled) { { app.showMenu(playlist) } } else null,
+        ).padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaylistFrame(playlist, Modifier.width(160.dp), ROW_CORNER, 160.dp)
@@ -216,7 +229,7 @@ fun PlaylistRow(playlist: Playlist, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(3.dp))
             Text(playlistMeta(playlist), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        MoreButton({ app.showMenu(playlist) })
+        if (trailing != null) trailing() else MoreButton({ app.showMenu(playlist) })
     }
 }
 

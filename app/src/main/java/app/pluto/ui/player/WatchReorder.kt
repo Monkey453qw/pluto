@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import app.pluto.core.model.Item
+import app.pluto.core.model.Playlist
 import app.pluto.core.model.Video
 import app.pluto.ui.AppState
 import app.pluto.ui.components.OrielIcons
@@ -51,6 +53,11 @@ import kotlinx.coroutines.launch
 
 internal fun relatedRowKey(id: String): String = "rel:$id"
 
+internal fun reorderableItems(related: List<Item>): List<Item> = related.filter {
+    (it is Video && !it.isShort && !it.isUpcoming && it.id.isNotBlank()) ||
+        (it is Playlist && it.id.isNotBlank())
+}.distinctBy { it.id }
+
 /**
  * Reorders the Next list in place while a handle is held. The order is written as rows pass
  * each other, and the list scrolls near its top or bottom edge, faster with a faster drag.
@@ -61,10 +68,10 @@ internal class RelatedReorder(
     private val haptics: Haptics,
     private val list: LazyListState,
     var density: Float,
-    var onReorder: (List<Video>) -> Unit,
+    var onReorder: (List<Item>) -> Unit,
 ) {
-    private var saved: List<Video> = emptyList()
-    private var working: List<Video> = emptyList()
+    private var saved: List<Item> = emptyList()
+    private var working: List<Item> = emptyList()
     private var autoJob: Job? = null
     private var velocity = 0f
     private var lastDragAt = 0L
@@ -72,9 +79,11 @@ internal class RelatedReorder(
     var held: String? by mutableStateOf(null)
         private set
 
-    fun sync(videos: List<Video>) {
-        if (held == null) saved = videos
+    fun sync(items: List<Item>) {
+        if (held == null) saved = items
     }
+
+    val hasRows: Boolean get() = saved.isNotEmpty()
 
     fun rowModifier(id: String): Modifier =
         if (held != id) Modifier
@@ -205,17 +214,18 @@ internal fun rememberRelatedReorder(
     app: AppState,
     list: LazyListState,
     videoId: String,
-    videos: List<Video>,
+    related: List<Item>,
 ): RelatedReorder {
+    val rows = remember(related) { reorderableItems(related) }
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val density = LocalDensity.current.density
     val controller = remember(list, videoId) {
-        RelatedReorder(scope, haptics, list, density) { order -> app.watch.setRelatedVideoOrder(order) }
+        RelatedReorder(scope, haptics, list, density) { order -> app.watch.setRelatedOrder(order) }
     }
     controller.density = density
-    controller.onReorder = { order -> app.watch.setRelatedVideoOrder(order) }
-    controller.sync(videos)
+    controller.onReorder = { order -> app.watch.setRelatedOrder(order) }
+    controller.sync(rows)
     DisposableEffect(controller) { onDispose { controller.cancel() } }
     return controller
 }
