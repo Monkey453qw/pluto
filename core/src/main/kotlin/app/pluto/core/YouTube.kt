@@ -11,6 +11,7 @@ import app.pluto.core.json.text
 import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.ChannelAbout
 import app.pluto.core.model.ChannelPage
+import app.pluto.core.model.ChatPage
 import app.pluto.core.model.CommentsPage
 import app.pluto.core.model.Feed
 import app.pluto.core.model.InboxPage
@@ -29,6 +30,7 @@ import app.pluto.core.net.Answer
 import app.pluto.core.net.Link
 import app.pluto.core.net.pageClient
 import app.pluto.core.net.streamingClient
+import app.pluto.core.parse.ChatPages
 import app.pluto.core.parse.CommentPages
 import app.pluto.core.parse.Pages
 import com.metrolist.innertubex.InnerTube
@@ -425,6 +427,17 @@ class YouTube(
 
     suspend fun comments(token: String): CommentsPage = CommentPages.comments(post("next") { put("continuation", token) })
 
+    /**
+     * One page of the live chat. The continuation also tells the caller when
+     * YouTube wants the next request; this method does not poll by itself.
+     */
+    suspend fun liveChat(token: String): ChatPage =
+        ChatPages.page(
+            post("live_chat/get_live_chat") {
+                put("continuation", token)
+            },
+        )
+
     // ---- channels & playlists ------------------------------------------------------------
 
     suspend fun channel(channelId: String, params: String? = null, fresh: Boolean = false): ChannelPage {
@@ -804,6 +817,7 @@ class YouTube(
             "browse", "next", "search", "player", "reel/reel_watch_sequence", "reel/reel_item_watch", "navigation/resolve_url",
             "account/account_menu", "playlist/get_add_to_playlist",
             "notification/get_notification_menu", "notification/get_unseen_count",
+            "live_chat/get_live_chat",
         )
         private const val ORIGIN = "https://www.youtube.com"
         private const val API = "$ORIGIN/youtubei/v1"

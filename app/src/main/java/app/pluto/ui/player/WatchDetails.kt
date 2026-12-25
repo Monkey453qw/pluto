@@ -85,7 +85,14 @@ internal fun ChannelLine(app: AppState, video: Video, subscribers: String?, pale
 
 /** What can be done with the video playing, and its comments. */
 @Composable
-internal fun WatchDock(app: AppState, video: Video, state: WatchState, modifier: Modifier, onComments: () -> Unit) {
+internal fun WatchDock(
+    app: AppState,
+    video: Video,
+    state: WatchState,
+    modifier: Modifier,
+    onComments: () -> Unit,
+    onChat: () -> Unit = {},
+) {
     val liked = video.id in app.graph.library.likedIds.collectAsState().value
     val disliked = video.id in app.graph.library.dislikedIds.collectAsState().value
     val actions = app.graph.actions
@@ -93,6 +100,12 @@ internal fun WatchDock(app: AppState, video: Video, state: WatchState, modifier:
         listOf(
             DockAction(OrielIcons.Like, "Like", state.page?.likeCount ?: state.votes?.likes?.let(Format::compact), liked, OrielIcons.Liked) { actions.toggleLike(video) },
             DockAction(OrielIcons.Dislike, "Dislike", state.votes?.dislikes?.let(Format::compact), disliked, OrielIcons.Disliked) { actions.toggleDislike(video) },
+            DockAction(
+                OrielIcons.Stream,
+                "Live chat",
+                enabled = state.page?.chatToken != null,
+                onClick = onChat,
+            ),
             DockAction(OrielIcons.Save, "Save") { app.saveTarget = video },
             DockAction(OrielIcons.Share, "Share") { app.share(video) },
         ),

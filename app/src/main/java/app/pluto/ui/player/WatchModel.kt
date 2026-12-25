@@ -74,6 +74,7 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
     private val _state = MutableStateFlow(WatchState())
     val state: StateFlow<WatchState> = _state.asStateFlow()
     val talk = CommentsModel(graph.yt, scope)
+    val chat = LiveChatModel(graph.yt, scope)
     private val _captions = MutableStateFlow(CaptionsState())
     val captions: StateFlow<CaptionsState> = _captions.asStateFlow()
     /** Scrub previews for the video on the page; null until loaded, and for live streams. */
@@ -126,6 +127,7 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
         transcriptWanted = false
         _captions.value = CaptionsState()
         talk.clear()
+        chat.clear()
         _state.value = WatchState(video = video, loading = true)
         loadJob = scope.launch {
             val page = try {

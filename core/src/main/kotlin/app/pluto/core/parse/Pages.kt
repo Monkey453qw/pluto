@@ -328,6 +328,9 @@ object Pages {
                 ?: false,
             chapters = chapters(root),
             commentsToken = commentsToken,
+            chatToken = ChatPages.token(
+                watchNext.at("conversationBar", "liveChatRenderer"),
+            ),
             commentsCount = commentsCount,
             commentSort = commentSort,
             related = related,

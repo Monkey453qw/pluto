@@ -199,6 +199,8 @@ data class WatchPage(
     val subscribed: Boolean = false,
     val chapters: List<Chapter> = emptyList(),
     val commentsToken: String? = null,
+    /** Initial continuation for the live chat beside this stream; null for replays/offline videos. */
+    val chatToken: String? = null,
     val commentsCount: String? = null,
     /** How the comments can be ordered (Top, Newest), each with the token that loads it. */
     val commentSort: List<SortOption> = emptyList(),
@@ -347,6 +349,34 @@ data class CommentsPage(
     val disabledReason: String? = null,
     /** What a new comment is sent with; null when signed out or comments can't be written. */
     val writeToken: String? = null,
+)
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val author: String,
+    val avatar: String? = null,
+    val channelId: String? = null,
+    val text: String = "",
+    val paid: String? = null,
+    val isOwner: Boolean = false,
+    val isModerator: Boolean = false,
+    val isMember: Boolean = false,
+)
+
+/**
+ * One live-chat continuation response.
+ *
+ * Messages are parsed in YouTube's response order. The UI/model merge makes
+ * the accumulated list newest-first.
+ */
+@Serializable
+data class ChatPage(
+    val messages: List<ChatMessage> = emptyList(),
+    val removedIds: Set<String> = emptySet(),
+    val removedAuthors: Set<String> = emptySet(),
+    val continuation: String? = null,
+    val waitMs: Long = 5_000L,
 )
 
 // ---- search ------------------------------------------------------------------------------

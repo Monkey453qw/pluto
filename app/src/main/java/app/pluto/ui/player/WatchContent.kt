@@ -115,12 +115,23 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     var transcriptOpen by rememberSaveable(video.id) {
         mutableStateOf(false)
     }
+    var chatOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var queueFilter by rememberSaveable(video.id) { mutableStateOf(WatchQueueFilter.ALL) }
     val listState = rememberPageState()
     val relatedState = rememberPageState()
     LaunchedEffect(video.id) { listState.scrollToItem(0); relatedState.scrollToItem(0) }
     // The page outlives its visit; the panels over it don't.
-    LaunchedEffect(app.sheet) { snapshotFlow { app.sheet.progress.value < 0.01f }.collect { if (it) { commentsOpen = false; aboutOpen = false; transcriptOpen = false } } }
+    LaunchedEffect(app.sheet) {
+        snapshotFlow { app.sheet.progress.value < 0.01f }.collect {
+            if (it) {
+                commentsOpen = false
+                aboutOpen = false
+                transcriptOpen = false
+                chatOpen = false
+                app.watch.chat.stop()
+            }
+        }
+    }
     // The list that ends in what to watch next: the page's own, or the second pane's.
     val endList = if (split != null) relatedState else listState
     val nearEnd by remember(endList) { derivedStateOf { endList.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= endList.layoutInfo.totalItemsCount - 4 } == true } }
@@ -130,6 +141,7 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     val about = remember { PanelMorph() }
     val transcriptMorph = remember { PanelMorph() }
     val transcriptList = rememberPageState()
+    val chatMorph = remember { PanelMorph() }
     val density = LocalDensity.current
     fun PanelMorph.leave(from: String) {
         this.from = boundsOf(from)
@@ -144,7 +156,11 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     val backdrop = rememberLayerBackdrop()
     val glass = backdropWanted()
     Box(modifier.fillMaxSize()) {
-        Box((if (split != null) Modifier.padding(top = split.videoHeight).width(split.primaryWidth).fillMaxHeight() else Modifier.fillMaxSize()).onPlaced { morph.box = it; about.box = it }) {
+        Box((if (split != null) Modifier.padding(top = split.videoHeight).width(split.primaryWidth).fillMaxHeight() else Modifier.fillMaxSize()).onPlaced {
+            morph.box = it
+            about.box = it
+            chatMorph.box = it
+        }) {
             Box(
                 Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.wash, palette.background, palette.background))),
@@ -161,9 +177,32 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
             }
             CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
                 if (built > 1) WatchDock(
-                    app, video, state,
-                    Modifier.align(Alignment.BottomCenter).onPlaced { morph.cards["dock"] = it }.graphicsLayer { alpha = 1f - smoothstep(0.1f, 0.6f, maxOf(morph.progress(), about.progress())) },
-                ) { openFrom("dock") }
+                    app,
+                    video,
+                    state,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .onPlaced {
+                            morph.cards["dock"] = it
+                            chatMorph.cards["dock"] = it
+                        }
+                        .graphicsLayer {
+                            alpha = 1f - smoothstep(
+                                0.1f,
+                                0.6f,
+                                maxOf(
+                                    morph.progress(),
+                                    about.progress(),
+                                    chatMorph.progress(),
+                                ),
+                            )
+                        },
+                    onComments = { openFrom("dock") },
+                    onChat = {
+                        chatMorph.leave("dock")
+                        chatOpen = true
+                    },
+                )
                 state.page?.let { page ->
                     val list = rememberPageState()
                     LaunchedEffect(video.id) { list.scrollToItem(0) }
@@ -202,10 +241,59 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                         list = transcriptList,
                     )
                 }
+                state.page?.chatToken?.let { token ->
+                    ChatPanel(
+                        app = app,
+                        video = video,
+                        token = token,
+                        open = chatOpen,
+                        morph = chatMorph,
+                    ) {
+                        chatOpen = false
+                    }
+                }
                 CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
             }
         }
         if (split != null) SplitRelatedPane(app, state, palette, video, split, relatedState, queueFilter) { queueFilter = it }
+    }
+}
+
+@Composable
+private fun ChatPanel(
+    app: AppState,
+    video: Video,
+    token: String,
+    open: Boolean,
+    morph: PanelMorph,
+    onClose: () -> Unit,
+) {
+    val chatList = rememberPageState()
+
+    LaunchedEffect(video.id) {
+        chatList.scrollToItem(0)
+    }
+
+    val closeChat = {
+        app.watch.chat.stop()
+        onClose()
+    }
+
+    PagePanel(
+        "Live chat",
+        null,
+        open,
+        morph,
+        chatList,
+        onBack = closeChat,
+        onClose = closeChat,
+    ) {
+        LiveChat(
+            app = app,
+            videoId = video.id,
+            token = token,
+            list = chatList,
+        )
     }
 }
 
