@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 rootProject.name = "Pluto"
 include(":core")
 include(":app")
+include(":liveprobe")
