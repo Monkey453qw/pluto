@@ -19,6 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -93,7 +95,17 @@ private fun WatchPage.blurb(): Blurb = blurb(description.orEmpty(), chapters = c
 
 /** The whole description: its figures, what the author says, the chapters, their links, and whatever they put after those. */
 @Composable
-internal fun AboutPanel(app: AppState, video: Video, page: WatchPage, list: LazyListState) {
+internal fun AboutPanel(
+    app: AppState,
+    video: Video,
+    page: WatchPage,
+    list: LazyListState,
+    onTranscript: () -> Unit,
+) {
+    LaunchedEffect(video.id) {
+        app.watch.wantExtras()
+    }
+    val captions by app.watch.captions.collectAsState()
     val parts = remember(page.description, page.chapters.isEmpty()) { page.blurb() }
     val taps = remember(app) { TextTaps(onTime = { app.connection.seekTo(it) }, onLink = { if (!app.openLink(it)) app.openExternally(it) }) }
     val chapters = remember(page.chapters) { page.chapters.distinctBy { it.startMs } }
@@ -104,6 +116,17 @@ internal fun AboutPanel(app: AppState, video: Video, page: WatchPage, list: Lazy
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp)) {
         item(key = "title") { Text(video.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = gutter) }
         item(key = "figures") { Figures(video, page) }
+        if (captions.tracksLoaded && captions.tracks.isNotEmpty()) {
+            item(key = "transcript") {
+                TranscriptTile(
+                    Modifier.padding(
+                        horizontal = SHEET_GUTTER,
+                        vertical = 6.dp,
+                    ),
+                    onTranscript,
+                )
+            }
+        }
         if (parts.body.isNotEmpty()) item(key = "body") { LinkedText(parts.body, taps, gutter.padding(top = 4.dp, bottom = 8.dp), style = reading) }
         if (chapters.isNotEmpty()) {
             item(key = "chapters") { AboutHeading("Chapters") }
@@ -130,6 +153,66 @@ private fun AboutHeading(text: String) = Text(
 )
 
 /** The numbers side by side, then the exact ones under them. */
+@Composable
+private fun TranscriptTile(
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(veil())
+            .clickable(
+                null,
+                TilePress,
+                role = Role.Button,
+                onClickLabel = "Open transcript",
+                onClick = onClick,
+            )
+            .heightIn(min = 60.dp)
+            .padding(
+                horizontal = 16.dp,
+                vertical = 10.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            OrielIcons.Captions,
+            null,
+            tint = ink,
+            modifier = Modifier.size(22.dp),
+        )
+
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp),
+        ) {
+            Text(
+                "Transcript",
+                style = MaterialTheme.typography.titleSmall,
+                color = ink,
+            )
+
+            Text(
+                "Read along, or find a moment by its words",
+                style = MaterialTheme.typography.labelMedium,
+                color = quietInk(),
+            )
+        }
+
+        Icon(
+            OrielIcons.Chevron,
+            null,
+            tint = quietInk(),
+            modifier = Modifier.size(13.dp),
+        )
+    }
+}
+
 @Composable
 private fun Figures(video: Video, page: WatchPage) {
     val figures = buildList {

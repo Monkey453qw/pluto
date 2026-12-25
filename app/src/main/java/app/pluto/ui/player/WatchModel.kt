@@ -45,6 +45,22 @@ data class CaptionsState(
     val selected: CaptionTrack? = null,
     val translateTo: String? = null,
     val cues: List<Cue> = emptyList(),
+
+    // Track-list request.
+    val tracksLoaded: Boolean = false,
+    val tracksLoading: Boolean = false,
+    val tracksFailed: Boolean = false,
+
+    // Cues used by the player caption overlay.
+    val cuesLoaded: Boolean = false,
+    val cuesLoading: Boolean = false,
+    val cuesFailed: Boolean = false,
+
+    // Transcript cues are independent of whether captions are displayed.
+    val transcriptTrack: CaptionTrack? = null,
+    val transcriptCues: List<Cue>? = null,
+    val transcriptLoading: Boolean = false,
+    val transcriptFailed: Boolean = false,
 )
 
 /**
@@ -66,6 +82,12 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
 
     private var loadJob: Job? = null
     private var captionsJob: Job? = null
+    private var cuesJob: Job? = null
+    private var cuesJobTrack: CaptionTrack? = null
+    private var cuesJobTranslation: String? = null
+
+    /** True while the transcript panel or Chapters & Ask needs transcript data. */
+    private var transcriptWanted = false
     private var storyboardJob: Job? = null
     // Tracked so a new video cancels it: a late answer would otherwise land on whatever the page shows by then.
     private var relatedMoreJob: Job? = null
@@ -96,6 +118,13 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
         this.index = index
         loadJob?.cancel()
         relatedMoreJob?.cancel()
+        captionsJob?.cancel()
+        cuesJob?.cancel()
+        cuesJob = null
+        cuesJobTrack = null
+        cuesJobTranslation = null
+        transcriptWanted = false
+        _captions.value = CaptionsState()
         talk.clear()
         _state.value = WatchState(video = video, loading = true)
         loadJob = scope.launch {
@@ -185,13 +214,52 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
 
     private fun loadCaptions(videoId: String, wanted: Deferred<Unit>) {
         captionsJob?.cancel()
-        _captions.value = CaptionsState()
+        cuesJob?.cancel()
+        cuesJob = null
+        cuesJobTrack = null
+        cuesJobTranslation = null
+
+        _captions.value = CaptionsState(tracksLoading = true)
+
         captionsJob = scope.launch {
             wanted.await()
-            val tracks = withContext(Dispatchers.IO) { runCatching { graph.yt.captionTracks(videoId) }.getOrDefault(emptyList()) }
+
+            val result = try {
+                Result.success(
+                    withContext(Dispatchers.IO) {
+                        graph.yt.captionTracks(videoId)
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+
             if (_state.value.video?.id != videoId) return@launch
-            _captions.value = CaptionsState(tracks = tracks)
-            if (graph.settings.current.captions) preferredTrack(tracks)?.let { selectCaptions(it) }
+
+            val tracks = result.getOrDefault(emptyList())
+
+            _captions.value = CaptionsState(
+                tracks = tracks,
+                tracksLoaded = result.isSuccess,
+                tracksFailed = result.isFailure,
+            )
+
+            if (result.isFailure) {
+                if (transcriptWanted) {
+                    _captions.update { it.copy(transcriptFailed = true) }
+                }
+                return@launch
+            }
+
+            if (graph.settings.current.captions) {
+                preferredTrack(tracks)?.let { selectCaptions(it) }
+            }
+
+            if (transcriptWanted) {
+                wantTranscript()
+            }
         }
     }
 
@@ -203,11 +271,232 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
     }
 
     fun selectCaptions(track: CaptionTrack?, translateTo: String? = null) {
-        _captions.update { it.copy(selected = track, translateTo = translateTo, cues = emptyList()) }
-        if (track == null) return
-        scope.launch {
-            val cues = withContext(Dispatchers.IO) { runCatching { graph.yt.captionCues(track, translateTo) }.getOrDefault(emptyList()) }
-            _captions.update { if (it.selected == track && it.translateTo == translateTo) it.copy(cues = cues) else it }
+        if (track == null) {
+            _captions.update {
+                it.copy(
+                    selected = null,
+                    translateTo = null,
+                    cues = emptyList(),
+                    cuesLoaded = false,
+                    cuesLoading = false,
+                    cuesFailed = false,
+                )
+            }
+            return
+        }
+
+        val before = _captions.value
+
+        if (
+            before.selected == track &&
+            before.translateTo == translateTo &&
+            cuesUsable(before)
+        ) {
+            return
+        }
+
+        _captions.update {
+            it.copy(
+                selected = track,
+                translateTo = translateTo,
+                cues = emptyList(),
+                cuesLoaded = false,
+                cuesLoading = true,
+                cuesFailed = false,
+
+                transcriptTrack = if (transcriptWanted) track else it.transcriptTrack,
+                transcriptCues = if (transcriptWanted) null else it.transcriptCues,
+                transcriptLoading = transcriptWanted,
+                transcriptFailed = false,
+            )
+        }
+
+        requestCues(track, translateTo)
+    }
+
+    private fun cuesUsable(state: CaptionsState): Boolean =
+        state.cuesLoading || (state.cuesLoaded && !state.cuesFailed)
+
+    /**
+     * One request serves both the player caption overlay and the transcript
+     * whenever they need the same track and translation.
+     */
+    private fun requestCues(
+        track: CaptionTrack,
+        translateTo: String?,
+    ) {
+        val videoId = _state.value.video?.id ?: return
+
+        if (
+            cuesJob?.isActive == true &&
+            cuesJobTrack == track &&
+            cuesJobTranslation == translateTo
+        ) {
+            return
+        }
+
+        cuesJob?.cancel()
+
+        cuesJobTrack = track
+        cuesJobTranslation = translateTo
+
+        cuesJob = scope.launch {
+            val result = try {
+                Result.success(
+                    withContext(Dispatchers.IO) {
+                        graph.yt.captionCues(track, translateTo)
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+
+            if (_state.value.video?.id != videoId) return@launch
+
+            val cues = result.getOrDefault(emptyList())
+
+            _captions.update { current ->
+                var next = current
+
+                if (
+                    current.selected == track &&
+                    current.translateTo == translateTo
+                ) {
+                    next = next.copy(
+                        cues = cues,
+                        cuesLoaded = true,
+                        cuesLoading = false,
+                        cuesFailed = result.isFailure,
+                    )
+                }
+
+                if (current.transcriptTrack == track) {
+                    next = next.copy(
+                        transcriptCues = cues,
+                        transcriptLoading = false,
+                        transcriptFailed = result.isFailure,
+                    )
+                }
+
+                next
+            }
+        }
+    }
+
+    /**
+     * Requests transcript data using the existing caption tracks and cue
+     * infrastructure. It never activates the video caption overlay.
+     */
+    fun wantTranscript(force: Boolean = false) {
+        transcriptWanted = true
+        wantExtras()
+
+        val current = _captions.value
+        if (awaitingTracks(current)) return
+        if (current.tracksFailed) {
+            _captions.update { it.copy(transcriptFailed = true) }
+            return
+        }
+        if (current.tracks.isEmpty()) {
+            markNoTranscript()
+            return
+        }
+
+        val track = current.selected ?: preferredTrack(current.tracks) ?: return
+        val translation = if (current.selected == track) current.translateTo else null
+        if (!force && transcriptAlreadyCurrent(current, track)) return
+        if (!force && reusePlayerCues(current, track)) return
+        if (!force && attachToCueRequest(current, track, translation)) return
+
+        beginTranscriptLoad(current, track, translation)
+    }
+
+    private fun awaitingTracks(current: CaptionsState): Boolean =
+        current.tracksLoading || (!current.tracksLoaded && !current.tracksFailed)
+
+    private fun markNoTranscript() = _captions.update {
+        it.copy(
+            transcriptTrack = null,
+            transcriptCues = emptyList(),
+            transcriptLoading = false,
+            transcriptFailed = false,
+        )
+    }
+
+    private fun transcriptAlreadyCurrent(current: CaptionsState, track: CaptionTrack): Boolean =
+        current.transcriptTrack == track &&
+            (current.transcriptLoading || current.transcriptCues != null)
+
+    private fun reusePlayerCues(current: CaptionsState, track: CaptionTrack): Boolean {
+        if (current.selected != track || !current.cuesLoaded || current.cuesFailed) return false
+        _captions.update {
+            it.copy(
+                transcriptTrack = track,
+                transcriptCues = current.cues,
+                transcriptLoading = false,
+                transcriptFailed = false,
+            )
+        }
+        return true
+    }
+
+    private fun attachToCueRequest(
+        current: CaptionsState,
+        track: CaptionTrack,
+        translation: String?,
+    ): Boolean {
+        if (current.selected != track || !current.cuesLoading) return false
+        val running = cuesJob?.isActive == true &&
+            cuesJobTrack == track &&
+            cuesJobTranslation == translation
+        if (!running) return false
+        _captions.update {
+            it.copy(
+                transcriptTrack = track,
+                transcriptCues = null,
+                transcriptLoading = true,
+                transcriptFailed = false,
+            )
+        }
+        return true
+    }
+
+    private fun beginTranscriptLoad(
+        current: CaptionsState,
+        track: CaptionTrack,
+        translation: String?,
+    ) {
+        val sameTrack = current.selected == track
+        _captions.update {
+            it.copy(
+                transcriptTrack = track,
+                transcriptCues = null,
+                transcriptLoading = true,
+                transcriptFailed = false,
+                cuesLoading = if (sameTrack) true else it.cuesLoading,
+                cuesLoaded = if (sameTrack) false else it.cuesLoaded,
+                cuesFailed = if (sameTrack) false else it.cuesFailed,
+            )
+        }
+        requestCues(track, translation)
+    }
+
+    /** Retries whichever part of transcript loading failed. */
+    fun retryTranscript() {
+        val videoId = _state.value.video?.id ?: return
+        transcriptWanted = true
+
+        val current = _captions.value
+
+        if (current.tracksFailed) {
+            loadCaptions(
+                videoId,
+                CompletableDeferred<Unit>().also { it.complete(Unit) },
+            )
+        } else {
+            wantTranscript(force = true)
         }
     }
 

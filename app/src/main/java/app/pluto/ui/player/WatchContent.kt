@@ -112,12 +112,15 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     if (built == 0) return
     var commentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var aboutOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    var transcriptOpen by rememberSaveable(video.id) {
+        mutableStateOf(false)
+    }
     var queueFilter by rememberSaveable(video.id) { mutableStateOf(WatchQueueFilter.ALL) }
     val listState = rememberPageState()
     val relatedState = rememberPageState()
     LaunchedEffect(video.id) { listState.scrollToItem(0); relatedState.scrollToItem(0) }
     // The page outlives its visit; the panels over it don't.
-    LaunchedEffect(app.sheet) { snapshotFlow { app.sheet.progress.value < 0.01f }.collect { if (it) { commentsOpen = false; aboutOpen = false } } }
+    LaunchedEffect(app.sheet) { snapshotFlow { app.sheet.progress.value < 0.01f }.collect { if (it) { commentsOpen = false; aboutOpen = false; transcriptOpen = false } } }
     // The list that ends in what to watch next: the page's own, or the second pane's.
     val endList = if (split != null) relatedState else listState
     val nearEnd by remember(endList) { derivedStateOf { endList.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= endList.layoutInfo.totalItemsCount - 4 } == true } }
@@ -125,6 +128,8 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     // Liquid, a panel grows out of the card or the button that opened it and shrinks back into it.
     val morph = remember { PanelMorph() }
     val about = remember { PanelMorph() }
+    val transcriptMorph = remember { PanelMorph() }
+    val transcriptList = rememberPageState()
     val density = LocalDensity.current
     fun PanelMorph.leave(from: String) {
         this.from = boundsOf(from)
@@ -162,7 +167,40 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                 state.page?.let { page ->
                     val list = rememberPageState()
                     LaunchedEffect(video.id) { list.scrollToItem(0) }
-                    PagePanel("About", null, aboutOpen, about, list, onBack = { aboutOpen = false }, onClose = { aboutOpen = false }) { AboutPanel(app, video, page, list) }
+                    PagePanel(
+                        "About",
+                        null,
+                        aboutOpen,
+                        about,
+                        list,
+                        onBack = { aboutOpen = false },
+                        onClose = { aboutOpen = false },
+                    ) {
+                        AboutPanel(
+                            app,
+                            video,
+                            page,
+                            list,
+                        ) {
+                            app.watch.wantTranscript()
+                            transcriptOpen = true
+                        }
+                    }
+                }
+                PagePanel(
+                    title = "Transcript",
+                    count = null,
+                    open = transcriptOpen,
+                    morph = transcriptMorph,
+                    list = transcriptList,
+                    onBack = { transcriptOpen = false },
+                    onClose = { transcriptOpen = false },
+                ) {
+                    TranscriptPanel(
+                        app = app,
+                        video = video,
+                        list = transcriptList,
+                    )
                 }
                 CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
             }

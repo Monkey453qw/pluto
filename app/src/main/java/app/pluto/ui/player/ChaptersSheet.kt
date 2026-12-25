@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,12 +34,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pluto.AppGraph
 import app.pluto.core.Cue
 import app.pluto.core.model.Chapter
 import app.pluto.ui.AppState
 import app.pluto.ui.components.ActivityIndicator
 import app.pluto.ui.components.LocalSheetClose
+import app.pluto.ui.components.MessageState
 import app.pluto.ui.components.OrielSheet
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.SHEET_GUTTER
@@ -52,9 +51,6 @@ import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.theme.TilePress
 import app.pluto.util.Format
 import app.pluto.util.Thumbnails
-import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Chapters & Ask: the list of places to jump to in this video. YouTube's own chapters first;
@@ -68,30 +64,44 @@ fun ChaptersSheet(app: AppState, onDismiss: () -> Unit) {
     val page = watch.page
     val pageChapters = page?.chapters.orEmpty()
     val description = page?.description.orEmpty()
-    val graph = app.graph
+    val captions by app.watch.captions.collectAsState()
+
     val given = remember(videoId, pageChapters, description) {
         when {
-            pageChapters.isNotEmpty() -> pageChapters.distinctBy { it.startMs }.sortedBy { it.startMs }
-            else -> parseChapterLines(description).takeIf { it.isNotEmpty() }
+            pageChapters.isNotEmpty() ->
+                pageChapters.distinctBy { it.startMs }
+                    .sortedBy { it.startMs }
+
+            else ->
+                parseChapterLines(description)
+                    .takeIf { it.isNotEmpty() }
         }
     }
-    var transcript by remember(videoId) { mutableStateOf<List<Chapter>?>(null) }
-    var reading by remember(videoId) { mutableStateOf(false) }
+
     LaunchedEffect(videoId, given) {
-        if (given != null || videoId.isBlank()) return@LaunchedEffect
-        reading = true
-        transcript = withContext(Dispatchers.IO) { runCatching { transcriptChapters(graph, videoId) }.getOrDefault(emptyList()) }
-        reading = false
+        if (given == null && videoId.isNotBlank()) {
+            app.watch.wantTranscript()
+        }
     }
+
+    val transcript = remember(captions.transcriptCues) {
+        captions.transcriptCues?.let(::topicChapters)
+    }
+
+    val reading = given == null && (
+        captions.tracksLoading ||
+            captions.transcriptLoading ||
+            (!captions.tracksLoaded && !captions.tracksFailed)
+        )
+
+    val failed = given == null && (
+        captions.tracksFailed ||
+            captions.transcriptFailed
+        )
+
     val chapters = given ?: transcript.orEmpty()
-    val source = when {
-        given != null && pageChapters.isNotEmpty() -> "Chapters"
-        given != null -> "Timestamps from the description"
-        reading -> "Reading the transcript…"
-        transcript != null && chapters.isNotEmpty() -> "Topics from the transcript"
-        transcript != null -> "No chapters or transcript found"
-        else -> ""
-    }
+
+    val source = chapterSource(given, pageChapters, reading, failed, transcript)
     val position = rememberPosition(app.connection, 500)
     val currentIndex by remember(chapters) { derivedStateOf { chapters.indexOfLast { it.startMs <= position.longValue } } }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0))
@@ -102,21 +112,65 @@ fun ChaptersSheet(app: AppState, onDismiss: () -> Unit) {
         SheetTitle("Chapters & Ask")
         if (source.isNotEmpty()) SheetNote(source)
         when {
-            reading -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
+            reading -> Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 40.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 ActivityIndicator(size = 26.dp)
             }
-            chapters.isEmpty() -> SheetNote("This video has no chapters, no timestamped description and no transcript yet.")
-            else -> LazyColumn(state = list, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)) {
-                itemsIndexed(chapters, key = { _, ch -> ch.startMs }) { i, ch ->
-                    AskRow(ch, playing = i == currentIndex) {
+
+            failed -> MessageState(
+                "Couldn't load the transcript.",
+                action = "Try again",
+                onAction = app.watch::retryTranscript,
+            )
+
+            chapters.isEmpty() -> SheetNote(
+                "This video has no chapters, no timestamped description and no transcript yet.",
+            )
+
+            else -> LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    top = 4.dp,
+                    bottom = 16.dp,
+                ),
+            ) {
+                itemsIndexed(
+                    chapters,
+                    key = { _, chapter -> chapter.startMs },
+                ) { i, chapter ->
+                    AskRow(
+                        chapter,
+                        playing = i == currentIndex,
+                    ) {
                         haptics.play(Haptic.Select)
-                        app.connection.seekTo(ch.startMs)
+                        app.connection.seekTo(chapter.startMs)
                         close {}
                     }
                 }
             }
         }
     }
+}
+
+private fun chapterSource(
+    given: List<Chapter>?,
+    pageChapters: List<Chapter>,
+    reading: Boolean,
+    failed: Boolean,
+    transcript: List<Chapter>?,
+): String = when {
+    given != null && pageChapters.isNotEmpty() -> "Chapters"
+    given != null -> "Timestamps from the description"
+    reading -> "Reading the transcript…"
+    failed -> "Couldn't load the transcript"
+    transcript != null && transcript.isNotEmpty() -> "Topics from the transcript"
+    transcript != null -> "No chapters or transcript found"
+    else -> ""
 }
 
 @Composable
@@ -163,19 +217,6 @@ internal fun parseStamp(text: String): Long {
         3 -> (parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000
         else -> 0
     }
-}
-
-/** Fetches the preferred caption track and splits it into topic sections; works with captions off. */
-internal suspend fun transcriptChapters(graph: AppGraph, videoId: String): List<Chapter> {
-    val tracks = graph.yt.captionTracks(videoId)
-    if (tracks.isEmpty()) return emptyList()
-    val lang = Locale.getDefault().language.lowercase()
-    val track = tracks.firstOrNull { !it.isAuto && it.languageCode.lowercase().startsWith(lang) }
-        ?: tracks.firstOrNull { !it.isAuto }
-        ?: tracks.firstOrNull { it.languageCode.lowercase().startsWith(lang) }
-        ?: tracks.first()
-    val cues = graph.yt.captionCues(track)
-    return topicChapters(cues)
 }
 
 /** Groups cues into roughly minute-and-a-half sections, each named after its most used words. */
