@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pluto.core.model.Comment
 import app.pluto.core.model.SortOption
+import app.pluto.ui.AlertAction
+import app.pluto.ui.AlertSpec
 import app.pluto.ui.AppState
 import app.pluto.ui.components.Avatar
 import app.pluto.ui.components.LoadingRow
@@ -89,7 +91,13 @@ private fun orderName(title: String): String = when {
 
 /** What a comment's taps do; [onTime] is null where there's no video to seek (a Short loops). */
 @Stable
-internal class CommentTaps(val text: TextTaps, val onAuthor: (String) -> Unit, val onReplies: (Comment) -> Unit, val onAnswer: (Comment) -> Unit)
+internal class CommentTaps(
+    val text: TextTaps,
+    val onAuthor: (String) -> Unit,
+    val onReplies: (Comment) -> Unit,
+    val onAnswer: (Comment) -> Unit,
+    val onOwn: (Comment) -> Unit,
+)
 
 /**
  * The comments under a video or a Short: their order, then each beside its author's face. Replies open in place, under their comment. [clock] adds Timed: the comments
@@ -110,10 +118,20 @@ internal fun CommentList(app: AppState, model: CommentsModel, list: LazyListStat
     val shown = filterComments(base, query)
     val taps = remember(app, model, clock) {
         CommentTaps(
-            TextTaps(onTime = { clock?.seek?.invoke(it) }, onLink = { if (!app.openLink(it)) app.openExternally(it) }),
+            TextTaps(
+                onTime = { clock?.seek?.invoke(it) },
+                onLink = { if (!app.openLink(it)) app.openExternally(it) },
+            ),
             onAuthor = { app.openChannel(it) },
-            onReplies = { if (model.state.value.thread?.id == it.id) model.closeReplies() else model.openReplies(it) },
+            onReplies = {
+                if (model.state.value.thread?.id == it.id) {
+                    model.closeReplies()
+                } else {
+                    model.openReplies(it)
+                }
+            },
             onAnswer = model::answer,
+            onOwn = { comment -> changeOwn(app, model, comment) },
         )
     }
     Column(Modifier.fillMaxSize()) {
@@ -121,6 +139,46 @@ internal fun CommentList(app: AppState, model: CommentsModel, list: LazyListStat
         CommentThreads(c, shown, showTimed, creator, taps, model, list)
         CommentWriter(app, model) { byTime = false; list.animateScrollToItem(0) }
     }
+}
+
+/** Actions for an account-owned comment. Deletion always gets its own confirmation. */
+private fun changeOwn(
+    app: AppState,
+    model: CommentsModel,
+    comment: Comment,
+) {
+    val delete = AlertSpec(
+        "Delete this comment?",
+        comment.text.take(120),
+        listOf(
+            AlertAction(
+                "Delete",
+                destructive = true,
+            ) {
+                model.delete(comment) { failure ->
+                    app.notice(failure ?: "Comment deleted")
+                }
+            },
+            AlertAction("Cancel", emphasized = true),
+        ),
+    )
+
+    app.alert = AlertSpec(
+        "Your comment",
+        comment.text.take(120),
+        listOf(
+            AlertAction("Edit") {
+                model.edit(comment)
+            },
+            AlertAction(
+                "Delete",
+                destructive = true,
+            ) {
+                app.alert = delete
+            },
+            AlertAction("Cancel", emphasized = true),
+        ),
+    )
 }
 
 @Composable
@@ -306,9 +364,16 @@ private fun Reception(comment: Comment, creator: String?, open: Boolean, taps: C
     val quiet = quietInk()
     val replies = comment.replyCount > 0 && comment.repliesToken != null
     val answerable = comment.replyToken != null
+    val own = comment.editToken != null
     val received = comment.likes != null || comment.hearted
-    if (!received && !replies && !answerable) return Spacer(Modifier.height(10.dp))
-    Row(Modifier.heightIn(min = if (replies || answerable) 44.dp else 34.dp), verticalAlignment = Alignment.CenterVertically) {
+    val tappable = replies || answerable || own
+
+    if (!received && !tappable) return Spacer(Modifier.height(10.dp))
+
+    Row(
+        Modifier.heightIn(min = if (tappable) 44.dp else 34.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         comment.likes?.let {
             Icon(OrielIcons.Like, "Likes", tint = quiet, modifier = Modifier.size(16.dp))
             Text(it, style = MaterialTheme.typography.labelLarge, color = quiet, modifier = Modifier.padding(start = 6.dp, end = 18.dp))
@@ -316,6 +381,7 @@ private fun Reception(comment: Comment, creator: String?, open: Boolean, taps: C
         if (comment.hearted) Icon(OrielIcons.Heart, "${creator ?: "The creator"} liked this", tint = HeartRed, modifier = Modifier.padding(end = 18.dp).size(15.dp))
         if (answerable) AnswerButton(comment) { taps.onAnswer(comment) }
         if (replies) RepliesButton(comment, open) { taps.onReplies(comment) }
+        if (own) OwnButton { taps.onOwn(comment) }
     }
 }
 
@@ -326,6 +392,33 @@ private fun AnswerButton(comment: Comment, onClick: () -> Unit) {
         Modifier.heightIn(min = 44.dp).clickable(null, TilePress, role = Role.Button, onClickLabel = "Reply to ${comment.author}") { haptics.play(Haptic.Tap); onClick() }.padding(end = 18.dp),
         contentAlignment = Alignment.CenterStart,
     ) { Text("Reply", style = MaterialTheme.typography.labelLarge, color = quietInk()) }
+}
+
+@Composable
+private fun OwnButton(onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+
+    Box(
+        Modifier
+            .size(44.dp)
+            .clickable(
+                null,
+                TilePress,
+                role = Role.Button,
+                onClickLabel = "Edit or delete your comment",
+            ) {
+                haptics.play(Haptic.Tap)
+                onClick()
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Icon(
+            OrielIcons.More,
+            "Edit or delete your comment",
+            tint = quietInk(),
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 @Composable

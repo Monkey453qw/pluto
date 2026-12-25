@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.core.COMMENT_LIMIT
 import app.pluto.core.model.AccountInfo
+import app.pluto.core.model.Comment
 import app.pluto.ui.AppState
 import app.pluto.ui.components.ActivityIndicator
 import app.pluto.ui.components.Avatar
@@ -62,12 +63,17 @@ private val Field = RoundedCornerShape(22.dp)
 /** Where a comment is written, at the foot of the others and above the keyboard. [onPosted]: a comment of its own went up. */
 @Composable
 internal fun CommentWriter(app: AppState, model: CommentsModel, onPosted: suspend () -> Unit) {
-    val page = model.state.collectAsState().value.page
+    val state = model.state.collectAsState().value
+    val page = state.page
     val account by app.graph.account.account.collectAsState()
     val room = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(horizontal = SHEET_GUTTER - 4.dp).padding(top = 6.dp, bottom = 10.dp)
     // Known only once the comments are here; where they're off or closed there's nothing to write in.
     if (page == null || page.disabledReason != null) return
-    if (!app.graph.yt.isSignedIn) SignInToWrite(app, room) else if (page.writeToken != null) Writer(app, model, account, room, onPosted)
+    if (!app.graph.yt.isSignedIn) {
+        SignInToWrite(app, room)
+    } else if (page.writeToken != null || state.editing != null) {
+        Writer(app, model, account, room, onPosted)
+    }
 }
 
 @Composable
@@ -89,11 +95,25 @@ private fun Writer(app: AppState, model: CommentsModel, me: AccountInfo?, modifi
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val answering = c.answering
-    BackHandler(enabled = answering != null) { model.answer(null) }
-    LaunchedEffect(answering?.id) { if (answering != null) focus.requestFocus() }
-    val label = if (answering != null) "Write a reply" else "Comment as ${me.shownName()}"
+    val editing = c.editing
+
+    BackHandler(enabled = answering != null || editing != null) {
+        model.stop()
+    }
+
+    LaunchedEffect(answering?.id, editing?.id) {
+        if (answering != null || editing != null) {
+            focus.requestFocus()
+        }
+    }
+
+    val label = when {
+        editing != null -> "Edit your comment"
+        answering != null -> "Write a reply"
+        else -> "Comment as ${me.shownName()}"
+    }
     val send = {
-        val own = answering == null
+        val own = answering == null && editing == null
         haptics.play(Haptic.Select)
         model.send(me) { failure ->
             if (failure != null) app.notice(failure) else {
@@ -103,7 +123,12 @@ private fun Writer(app: AppState, model: CommentsModel, me: AccountInfo?, modifi
         }
     }
     Column(modifier) {
-        if (answering != null) Answering(answering.author) { haptics.play(Haptic.Tap); model.answer(null) }
+        if (answering != null || editing != null) {
+            Doing(answering, editing) {
+                haptics.play(Haptic.Tap)
+                model.stop()
+            }
+        }
         Row(verticalAlignment = Alignment.Bottom) {
             Avatar(me?.avatar, 32.dp, Modifier.padding(bottom = 6.dp), name = me?.name)
             Row(Modifier.padding(start = 10.dp).weight(1f).background(veil(), Field), verticalAlignment = Alignment.Bottom) {
@@ -127,14 +152,57 @@ private fun Writer(app: AppState, model: CommentsModel, me: AccountInfo?, modifi
 private fun AccountInfo?.shownName() = this?.handle ?: this?.name ?: "yourself"
 
 @Composable
-private fun Answering(author: String, onStop: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 42.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Doing(
+    answering: Comment?,
+    editing: Comment?,
+    onStop: () -> Unit,
+) {
+    val what = if (editing != null) {
+        "Editing your comment"
+    } else {
+        "Replying to ${answering?.author ?: return}"
+    }
+
+    val stop = if (editing != null) {
+        "Stop editing"
+    } else {
+        "Stop replying"
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 42.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
-            "Replying to $author", style = MaterialTheme.typography.labelLarge, color = quietInk(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 16.dp),
+            what,
+            style = MaterialTheme.typography.labelLarge,
+            color = quietInk(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 16.dp),
         )
-        Box(Modifier.size(44.dp).clickable(null, GlyphPress, role = Role.Button, onClick = onStop), contentAlignment = Alignment.Center) {
-            Icon(OrielIcons.Close, "Stop replying", tint = quietInk(), modifier = Modifier.size(13.dp))
+
+        Box(
+            Modifier
+                .size(44.dp)
+                .clickable(
+                    null,
+                    GlyphPress,
+                    role = Role.Button,
+                    onClick = onStop,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                OrielIcons.Close,
+                stop,
+                tint = quietInk(),
+                modifier = Modifier.size(13.dp),
+            )
         }
     }
 }

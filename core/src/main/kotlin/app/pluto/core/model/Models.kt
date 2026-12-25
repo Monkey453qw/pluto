@@ -327,6 +327,12 @@ data class Comment(
     val isReply: Boolean = false,
     /** What an answer to it is sent with; null when signed out or replies are off. */
     val replyToken: String? = null,
+    /** What editing this comment or reply is sent with; only supplied for its author. */
+    val editToken: String? = null,
+    /** The text YouTube pre-fills in its edit dialog. */
+    val editText: String? = null,
+    /** The confirmed deletion action; only supplied for an editable comment. */
+    val deleteToken: String? = null,
 )
 
 @Serializable
