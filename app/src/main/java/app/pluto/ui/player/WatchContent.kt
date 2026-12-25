@@ -518,6 +518,12 @@ private fun groupRelated(related: List<Item>, rows: Boolean): List<List<Item>> {
     return groups
 }
 
+private fun Item.reorderableInNext(): Boolean = when (this) {
+    is Video -> !isShort && !isUpcoming && id.isNotBlank()
+    is Playlist -> id.isNotBlank()
+    else -> false
+}
+
 private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(
     groups: List<List<Item>>, palette: ArtworkPalette, reorder: Boolean, drag: RelatedReorder?,
 ) {
@@ -535,8 +541,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(
                 val video = first as? Video
                 val playlist = first as? Playlist
                 val id = first.id
-                val canReorder = reorder && drag != null && id.isNotBlank() &&
-                    ((video != null && !video.isShort && !video.isUpcoming) || playlist != null)
+                val canReorder = reorder && drag != null && first.reorderableInNext()
                 val rowModifier = if (canReorder) with(drag) { Modifier.rowModifier(id) } else Modifier
                 val handleModifier = if (canReorder) with(drag) { Modifier.handle(id) }.size(44.dp).padding(10.dp) else Modifier
                 val dragHandle: (@Composable () -> Unit)? = if (canReorder) {
