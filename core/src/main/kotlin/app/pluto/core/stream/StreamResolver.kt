@@ -305,10 +305,7 @@ class StreamResolver(
     internal suspend fun extractRaw(videoId: String, hints: ContentHints, quality: StreamQuality = StreamQuality.HIGH) =
         extractor.extract(videoId = videoId, hints = hints, excludedClients = emptySet(), audioQuality = quality.audio, clientPlaybackNonce = generateClientPlaybackNonce())
 
-    private suspend fun extract(request: StreamRequest): ResolvedStream {
-        yt.ensureVisitorData()
-        val wantVideo = request.videoHeight != null
-        val cpn = generateClientPlaybackNonce()
+    private suspend fun pickPrimary(request: StreamRequest, cpn: String, wantVideo: Boolean): ExtractedStream? {
         suspend fun attempt(sabr: Boolean) = extractor.extract(
             videoId = request.videoId,
             hints = ContentHints(wantVideo = wantVideo, maxVideoHeight = request.videoHeight, sabrFirst = sabr)
@@ -334,23 +331,29 @@ class StreamResolver(
                 if (usable) classic else runCatching { attempt(sabr = true) }.getOrNull() ?: classic
             }
         }
-        val stream = try {
-            val primary = try {
-                try {
-                    pick()
-                } catch (e: StreamResolveException) {
-                    // Every client this video could use was benched after a refusal. A refusal says that
-                    // URL went bad, not that the client can never play the video: try them all again
-                    // rather than calling it unplayable for ten minutes.
-                    if (excludedFor(request.videoId).isEmpty()) throw e
-                    excluded.remove(request.videoId)
-                    pick()
-                }
+        return try {
+            try {
+                pick()
             } catch (e: StreamResolveException) {
-                if (e.isUnreachable || e.reason !in SABR_FALLBACK_REASONS) throw e
-                forcedSabr(request, cpn) ?: throw e
+                // Every client this video could use was benched after a refusal. A refusal says that
+                // URL went bad, not that the client can never play the video: try them all again
+                // rather than calling it unplayable for ten minutes.
+                if (excludedFor(request.videoId).isEmpty()) throw e
+                excluded.remove(request.videoId)
+                pick()
             }
-            primary ?: forcedSabr(request, cpn)
+        } catch (e: StreamResolveException) {
+            if (e.isUnreachable || e.reason !in SABR_FALLBACK_REASONS) throw e
+            forcedSabr(request, cpn) ?: throw e
+        }
+    }
+
+    private suspend fun extract(request: StreamRequest): ResolvedStream {
+        yt.ensureVisitorData()
+        val wantVideo = request.videoHeight != null
+        val cpn = generateClientPlaybackNonce()
+        val stream = try {
+            pickPrimary(request, cpn, wantVideo) ?: forcedSabr(request, cpn)
         } catch (e: StreamResolveException) {
             // InnerTubeX files every unexpected failure (a parse error, a bot check) under NETWORK.
             // Only a failure that is a connection problem should be retried like one.
