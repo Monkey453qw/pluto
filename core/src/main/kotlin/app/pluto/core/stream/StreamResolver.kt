@@ -305,8 +305,8 @@ class StreamResolver(
     internal suspend fun extractRaw(videoId: String, hints: ContentHints, quality: StreamQuality = StreamQuality.HIGH) =
         extractor.extract(videoId = videoId, hints = hints, excludedClients = emptySet(), audioQuality = quality.audio, clientPlaybackNonce = generateClientPlaybackNonce())
 
-    private suspend fun pickPrimary(request: StreamRequest, cpn: String, wantVideo: Boolean): ExtractedStream? {
-        suspend fun attempt(sabr: Boolean) = extractor.extract(
+    private suspend fun attempt(request: StreamRequest, cpn: String, wantVideo: Boolean, sabr: Boolean): ExtractedStream? =
+        extractor.extract(
             videoId = request.videoId,
             hints = ContentHints(wantVideo = wantVideo, maxVideoHeight = request.videoHeight, sabrFirst = sabr)
                 .withStreamCapabilities(allowHls = true, allowSabr = sabr, allowBoundedRange = true)
@@ -315,38 +315,40 @@ class StreamResolver(
             audioQuality = request.quality.audio,
             clientPlaybackNonce = cpn,
         )
-        suspend fun pick() = when (protocol) {
-            StreamProtocol.CLASSIC -> attempt(sabr = false)
-            StreamProtocol.SABR -> attempt(sabr = true)
-            // Classic URLs first, the longest-proven path; SABR when no client offers a usable one.
-            // Not when YouTube couldn't be reached at all: SABR would make the same failing requests.
-            StreamProtocol.AUTO -> {
-                val classic = try {
-                    attempt(sabr = false)
-                } catch (e: StreamResolveException) {
-                    if (e.isUnreachable) throw e
-                    runCatching { attempt(sabr = true) }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: throw e
-                }
-                val usable = classic != null && (!wantVideo || classic.videoUrl != null || classic.mimeType == "application/x-mpegURL")
-                if (usable) classic else runCatching { attempt(sabr = true) }.getOrNull() ?: classic
+
+    private suspend fun pick(request: StreamRequest, cpn: String, wantVideo: Boolean): ExtractedStream? = when (protocol) {
+        StreamProtocol.CLASSIC -> attempt(request, cpn, wantVideo, sabr = false)
+        StreamProtocol.SABR -> attempt(request, cpn, wantVideo, sabr = true)
+        // Classic URLs first, the longest-proven path; SABR when no client offers a usable one.
+        // Not when YouTube couldn't be reached at all: SABR would make the same failing requests.
+        StreamProtocol.AUTO -> {
+            val classic = try {
+                attempt(request, cpn, wantVideo, sabr = false)
+            } catch (e: StreamResolveException) {
+                if (e.isUnreachable) throw e
+                runCatching { attempt(request, cpn, wantVideo, sabr = true) }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: throw e
             }
+            val usable = classic != null && (!wantVideo || classic.videoUrl != null || classic.mimeType == "application/x-mpegURL")
+            if (usable) classic else runCatching { attempt(request, cpn, wantVideo, sabr = true) }.getOrNull() ?: classic
         }
-        return try {
+    }
+
+    private suspend fun pickPrimary(request: StreamRequest, cpn: String, wantVideo: Boolean): ExtractedStream? =
+        try {
             try {
-                pick()
+                pick(request, cpn, wantVideo)
             } catch (e: StreamResolveException) {
                 // Every client this video could use was benched after a refusal. A refusal says that
                 // URL went bad, not that the client can never play the video: try them all again
                 // rather than calling it unplayable for ten minutes.
                 if (excludedFor(request.videoId).isEmpty()) throw e
                 excluded.remove(request.videoId)
-                pick()
+                pick(request, cpn, wantVideo)
             }
         } catch (e: StreamResolveException) {
             if (e.isUnreachable || e.reason !in SABR_FALLBACK_REASONS) throw e
             forcedSabr(request, cpn) ?: throw e
         }
-    }
 
     private suspend fun extract(request: StreamRequest): ResolvedStream {
         yt.ensureVisitorData()
