@@ -112,9 +112,7 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     if (built == 0) return
     var commentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var aboutOpen by rememberSaveable(video.id) { mutableStateOf(false) }
-    var transcriptOpen by rememberSaveable(video.id) {
-        mutableStateOf(false)
-    }
+    var transcriptOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var chatOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var queueFilter by rememberSaveable(video.id) { mutableStateOf(WatchQueueFilter.ALL) }
     val listState = rememberPageState()
@@ -147,17 +145,13 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
         this.from = boundsOf(from)
         fromCorner = with(density) { (if (from == "dock") TAB_BAR_HEIGHT / 2 else CARD_CORNER).toPx() }
     }
-    val openFrom = { from: String ->
-        morph.leave(from)
-        app.watch.openComments()
-        commentsOpen = true
-    }
+    val openFrom = { from: String -> morph.leave(from); app.watch.openComments(); commentsOpen = true }
     // The dock and the panel are glass over the page: the page records itself for them, and they stay outside it.
     val backdrop = rememberLayerBackdrop()
     val glass = backdropWanted()
     Box(modifier.fillMaxSize()) {
         Box((if (split != null) Modifier.padding(top = split.videoHeight).width(split.primaryWidth).fillMaxHeight() else Modifier.fillMaxSize()).onPlaced {
-            morph.box = it
+            if (split == null) morph.box = it
             about.box = it
             chatMorph.box = it
         }) {
@@ -252,10 +246,18 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                         chatOpen = false
                     }
                 }
-                CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
+                if (split == null) CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
             }
         }
-        if (split != null) SplitRelatedPane(app, state, palette, video, split, relatedState, queueFilter) { queueFilter = it }
+        if (split != null) Box(
+            Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it },
+        ) {
+            if (commentsOpen || morph.shown) {
+                CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
+            } else {
+                SplitRelatedPane(app, state, palette, video, relatedState, queueFilter) { queueFilter = it }
+            }
+        }
     }
 }
 
@@ -299,11 +301,11 @@ private fun ChatPanel(
 
 @Composable
 private fun SplitRelatedPane(
-    app: AppState, state: WatchState, palette: ArtworkPalette, video: Video, split: WatchSplit,
+    app: AppState, state: WatchState, palette: ArtworkPalette, video: Video,
     relatedState: LazyListState, queueFilter: WatchQueueFilter, onFilter: (WatchQueueFilter) -> Unit,
 ) {
     val groups = remember(state.related, queueFilter) { groupRelated(filterRelated(state.related, queueFilter, video.channel?.id), true) }
-    LazyColumn(state = relatedState, modifier = Modifier.fillMaxSize().padding(start = split.primaryWidth), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
+    LazyColumn(state = relatedState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
         upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = onFilter) { relatedItems(groups, palette) }
     }
 }

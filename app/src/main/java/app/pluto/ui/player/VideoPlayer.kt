@@ -183,6 +183,7 @@ fun VideoControls(
     LaunchedEffect(scrubbing) { if (scrubbing) app.watch.wantExtras() }
     var scrubValue by remember { mutableFloatStateOf(0f) }
     var hideJob by remember { mutableStateOf<Job?>(null) }
+    var quickMenu by remember { mutableStateOf<PlayerButton?>(null) }
     // Hidden, only captions need the position, and with none showing nothing does: polled at a walk.
     val position = rememberPosition(connection, if (visible) 200 else if (captions.selected != null) 250 else 1_000)
 
@@ -198,6 +199,7 @@ fun VideoControls(
     LaunchedEffect(playing) { if (playing) scheduleHide() else visible = true }
     // Opening the chapters cancels the hide; closing them starts it again.
     LaunchedEffect(sheetOpen) { if (sheetOpen) hideJob?.cancel() else if (playing && visible) scheduleHide() }
+    LaunchedEffect(quickMenu) { if (quickMenu != null) hideJob?.cancel() else if (playing && visible) scheduleHide() }
 
     // Double-tap seeking: each tap on a side adds the step and restarts the label.
     val step = app.graph.settings.current.doubleTapSeekSec
@@ -278,8 +280,8 @@ fun VideoControls(
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change == null || event.changes.any { it.id != down.id && it.pressed }) { other = true; break }
-                            if (change.changedToUp()) { up = change; break }
                             if (change.isConsumed) { other = true; break }
+                            if (change.changedToUp()) { up = change; break }
                             if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) { movedTo = change.position; break }
                             if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) { other = true; break }
                         }
@@ -439,7 +441,7 @@ fun VideoControls(
             val speedNow by connection.speed.collectAsState()
             when (b) {
                 PlayerButton.SPEED -> Box(
-                    Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).pressClickable(role = Role.Button) { onSettings() },
+                    Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).pressClickable(role = Role.Button) { quickMenu = PlayerButton.SPEED },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -448,7 +450,7 @@ fun VideoControls(
                         modifier = Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
-                PlayerButton.QUALITY -> OverlayButton(OrielIcons.Quality, "Quality", onClick = onSettings)
+                PlayerButton.QUALITY -> OverlayButton(OrielIcons.Quality, "Quality", onClick = { quickMenu = PlayerButton.QUALITY })
                 PlayerButton.CAPTIONS -> if (captions.tracks.isNotEmpty()) {
                     OverlayButton(if (captions.selected != null) OrielIcons.Captions else OrielIcons.CaptionsOff, "Captions", onClick = { app.watch.toggleCaptions(); scheduleHide() })
                 }
@@ -572,18 +574,8 @@ fun VideoControls(
                                     .padding(bottom = 8.dp),
                             )
                         }
-                        if (bottomButtons.isNotEmpty()) {
-                            Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
-                            ) {
-                                bottomButtons.forEach { b -> renderButton(b) }
-                            }
-                        }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
-                            // Weighted as one group, so the full-screen button always sits at the edge.
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (isLive) {
                                     LiveBadge(onClick = { connection.seekToLiveEdge() })
                                 } else {
@@ -591,6 +583,13 @@ fun VideoControls(
                                         haptics.play(Haptic.Tap); hideJob?.cancel(); onChapters()
                                     }
                                 }
+                            }
+                            Row(
+                                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                            ) {
+                                bottomButtons.forEach { b -> renderButton(b) }
                             }
                             OverlayButton(
                                 if (mode == ControlsMode.Fullscreen) OrielIcons.FullscreenExit else OrielIcons.Fullscreen,
@@ -690,5 +689,6 @@ fun VideoControls(
             }
         }
         if (locked) LockLayer { locked = false; visible = true; scheduleHide() }
+        quickMenu?.let { PlayerQuickMenu(app, it) { quickMenu = null } }
     }
 }

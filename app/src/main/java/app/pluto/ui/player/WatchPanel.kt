@@ -122,6 +122,7 @@ internal fun Panel(title: String, count: String?, scrolled: () -> Boolean, onClo
             .glassSurface(RoundedCornerShape(PANEL_CORNER), panel = true)
             // Pages of small text: the glass is only its edges.
             .background(MaterialTheme.colorScheme.background.copy(alpha = PANEL_BACKING), RoundedCornerShape(PANEL_CORNER))
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent() } } }
             .nestedScroll(pullToClose.connection)
             .then(
                 if (morph == null) Modifier else Modifier.graphicsLayer {

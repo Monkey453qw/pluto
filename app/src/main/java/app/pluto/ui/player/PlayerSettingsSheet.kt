@@ -120,10 +120,10 @@ fun PlayerSettingsSheet(app: AppState, onDismiss: () -> Unit, onPip: () -> Unit,
 }
 
 /** What's playing, as far as the sheet needs to say: the heights there are, the one on screen, and the stream itself. */
-private class Picture(val auto: Int, val playing: Int?, val chosen: Int?, val heights: List<Int>, val info: String?)
+internal class Picture(val auto: Int, val playing: Int?, val chosen: Int?, val heights: List<Int>, val info: String?)
 
 @Composable
-private fun rememberPicture(app: AppState): Picture {
+internal fun rememberPicture(app: AppState): Picture {
     val connection = app.connection
     val graph = app.graph
     val current by connection.current.collectAsState()

@@ -101,7 +101,7 @@ internal fun WatchDock(
             DockAction(OrielIcons.Like, "Like", state.page?.likeCount ?: state.votes?.likes?.let(Format::compact), liked, OrielIcons.Liked) { actions.toggleLike(video) },
             DockAction(OrielIcons.Dislike, "Dislike", state.votes?.dislikes?.let(Format::compact), disliked, OrielIcons.Disliked) { actions.toggleDislike(video) },
             DockAction(
-                OrielIcons.Stream,
+                OrielIcons.LiveChat,
                 "Live chat",
                 enabled = state.page?.chatToken != null,
                 onClick = onChat,

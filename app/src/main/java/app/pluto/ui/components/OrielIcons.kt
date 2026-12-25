@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.WatchLater
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Stream
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.FastForward
@@ -109,6 +110,7 @@ object OrielIcons {
     val Speed = Icons.Rounded.Speed
     val Quality = Icons.Rounded.HighQuality
     val Stream = Icons.Rounded.Stream
+    val LiveChat = Icons.Rounded.LiveTv
     val AudioOnly = Icons.Rounded.Headphones
     val Loop = Icons.Rounded.RepeatOne
     val Repeat = Icons.Rounded.Repeat
