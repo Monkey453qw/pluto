@@ -174,7 +174,8 @@ fun ShortsScreen(startId: String?, queue: List<String> = emptyList()) {
         graph.library.addHistory(Video(shownId, shownTitle.orEmpty(), channel = infos[shownId]?.channel, isShort = true))
     }
 
-    val barArea = floatingBarInsets.asPaddingValues().calculateBottomPadding() + 2.dp + TAB_BAR_HEIGHT + 4.dp
+    val barArea = floatingBarInsets.asPaddingValues().calculateBottomPadding() +
+        if (LocalTabBarVisible.current) 2.dp + TAB_BAR_HEIGHT + 4.dp else 0.dp
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val glass = backdropWanted()
     val backdrop = rememberLayerBackdrop()

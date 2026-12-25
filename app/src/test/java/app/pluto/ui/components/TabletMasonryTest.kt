@@ -37,6 +37,32 @@ class TabletMasonryTest {
         assertEquals(140, flow.bottom)
     }
 
+    @Test fun wideCardsOnlyOccupyEqualHeightColumns() {
+        val flow = MasonryColumns(columns = 3, gap = 10)
+        assertEquals(MasonryPlacement(0, 0), flow.place(1, 100))
+        assertEquals(MasonryPlacement(1, 0), flow.place(1, 50))
+        assertEquals(MasonryPlacement(2, 0), flow.place(1, 80))
+        assertEquals(MasonryPlacement(1, 60), flow.place(1, 40))
+        assertEquals(MasonryPlacement(2, 90), flow.place(1, 40))
+        // Columns 0 and 1 are equal here, so the wide card can take both without a hole.
+        assertEquals(MasonryPlacement(0, 110), flow.place(2, 30))
+        assertEquals(140, flow.bottom)
+    }
+
+    @Test fun unequalColumnsDemoteWideCardsToOneColumn() {
+        val flow = MasonryColumns(columns = 3, gap = 10)
+        assertEquals(MasonryPlacement(0, 0), flow.place(1, 100))
+        assertEquals(MasonryPlacement(1, 0), flow.place(1, 50))
+        assertEquals(MasonryPlacement(2, 0), flow.place(1, 80))
+        // No neighbouring pair is at the same height, so a requested wide card uses the shortest column.
+        val slot = flow.plan(2)
+        assertEquals(1, slot.column)
+        assertEquals(60, slot.top)
+        assertEquals(1, slot.span)
+        flow.commit(slot, 30)
+        assertEquals(100, flow.bottom)
+    }
+
     @Test fun aFeedForPhonesIsNotChangedByMasonry() {
         val feed = Fixtures.homeFeed
         val entries = masonryEntries(feed, columns = 2)

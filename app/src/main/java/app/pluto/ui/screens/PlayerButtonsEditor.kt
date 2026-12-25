@@ -379,21 +379,65 @@ private fun PlayerPreview(
     onCommitDrop: () -> Unit,
 ) {
     val shape = RoundedCornerShape(22.dp)
+    if (landscape) {
+        // Fullscreen landscape preview, as the player looks in full screen.
+        PlayerPreviewFrame(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            landscape = true,
+            top = top,
+            bottom = bottom,
+            selected = selected,
+            drag = drag,
+            onSelect = onSelect,
+            onFlip = onFlip,
+            onCommitDrop = onCommitDrop,
+        )
+    } else {
+        // Portrait watch page: the small inline 16:9 player with the page below it.
+        Column(Modifier.fillMaxWidth()) {
+            PlayerPreviewFrame(
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                landscape = false,
+                top = top,
+                bottom = bottom,
+                selected = selected,
+                drag = drag,
+                onSelect = onSelect,
+                onFlip = onFlip,
+                onCommitDrop = onCommitDrop,
+            )
+            PortraitWatchPageMock(shape)
+        }
+    }
+}
+
+@Composable
+private fun PlayerPreviewFrame(
+    modifier: Modifier,
+    landscape: Boolean,
+    top: List<PlayerButton>,
+    bottom: List<PlayerButton>,
+    selected: PlayerButton?,
+    drag: EditorDrag,
+    onSelect: (PlayerButton) -> Unit,
+    onFlip: () -> Unit,
+    onCommitDrop: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
     val topHover = drag.active != null && drag.hoverZone == EditorZone.TOP
     val bottomHover = drag.active != null && drag.hoverZone == EditorZone.BOTTOM
     Column(
-        Modifier.fillMaxWidth().aspectRatio(if (landscape) 16f / 9f else 0.86f)
+        modifier
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xFF1A2030), Color(0xFF0B0D14), Color(0xFF15101E))))
             .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-            .padding(10.dp),
+            .padding(8.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            Modifier.fillMaxWidth()
-                .onGloballyPositioned { drag.topRowRect = it.boundsInRoot() }
-                .padding(2.dp),
+            Modifier.fillMaxWidth().onGloballyPositioned { drag.topRowRect = it.boundsInRoot() }.padding(2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             OverlaySlot(OrielIcons.Collapse, null)
             Spacer(Modifier.weight(1f))
@@ -403,22 +447,28 @@ private fun PlayerPreview(
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Video title", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Video title", style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 Text("0:00 / 0:00", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f))
             }
             Box(
-                Modifier.size(50.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f))
+                Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))
                     .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
                     .clickable(role = Role.Button) { onFlip() },
                 contentAlignment = Alignment.Center,
-            ) { Icon(if (landscape) OrielIcons.Collapse else OrielIcons.Fullscreen, if (landscape) "Portrait preview" else "Landscape preview", tint = Color.White, modifier = Modifier.size(22.dp)) }
+            ) {
+                Icon(
+                    if (landscape) OrielIcons.Collapse else OrielIcons.Fullscreen,
+                    if (landscape) "Portrait preview" else "Landscape preview",
+                    tint = Color.White, modifier = Modifier.size(21.dp),
+                )
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
-                Modifier.fillMaxWidth()
-                    .onGloballyPositioned { drag.bottomRowRect = it.boundsInRoot() }
-                    .padding(2.dp),
+                Modifier.fillMaxWidth().onGloballyPositioned { drag.bottomRowRect = it.boundsInRoot() }.padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -427,6 +477,28 @@ private fun PlayerPreview(
                 }
             }
             Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.26f)))
+        }
+    }
+}
+
+@Composable
+private fun PortraitWatchPageMock(shape: RoundedCornerShape) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.fillMaxWidth(0.88f).height(12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)))
+            Box(Modifier.fillMaxWidth(0.58f).height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.fillMaxWidth(0.48f).height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)))
+                Box(Modifier.fillMaxWidth(0.68f).height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)))
+            }
+            Box(Modifier.width(76.dp).height(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)))
         }
     }
 }

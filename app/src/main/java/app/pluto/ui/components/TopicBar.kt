@@ -1,7 +1,15 @@
 package app.pluto.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,6 +57,8 @@ import app.pluto.ui.glass.glassContentColor
 import app.pluto.ui.glass.glassSurface
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
+import app.pluto.ui.theme.LocalLiquidMotion
+import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.Sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -69,6 +80,14 @@ fun TopicBar(chips: List<Chip>, onSelect: (Chip) -> Unit, modifier: Modifier = M
     val menuShape = RoundedCornerShape(18.dp)
     val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
     val barPx = with(LocalDensity.current) { BAR_HEIGHT.roundToPx() }
+    val liquid = LocalLiquidMotion.current && !LocalReduceAnimation.current
+    val menuState = remember { MutableTransitionState(false) }
+    menuState.targetState = open
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (open) 180f else 90f,
+        animationSpec = if (liquid) Sp.Bouncy.unit else snap(),
+        label = "topicChevron",
+    )
 
     Box(modifier) {
         Box(
@@ -86,46 +105,90 @@ fun TopicBar(chips: List<Chip>, onSelect: (Chip) -> Unit, modifier: Modifier = M
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
                 Spacer(Modifier.width(6.dp))
-                Icon(OrielIcons.Chevron, null, tint = ink.copy(alpha = 0.85f), modifier = Modifier.size(13.dp).rotate(90f))
+                Icon(
+                    OrielIcons.Chevron, null, tint = ink.copy(alpha = 0.85f),
+                    modifier = Modifier.size(13.dp).rotate(chevronRotation),
+                )
             }
         }
-        if (open) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, barPx + gap),
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                Column(
-                    Modifier.widthIn(min = 180.dp, max = 280.dp).glassSurface(menuShape, panel = true).clip(menuShape)
-                        .padding(vertical = 6.dp),
-                ) {
-                    chips.forEach { chip ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                                .clickable(remember { MutableInteractionSource() }, indication = null) {
-                                    open = false
-                                    if (!chip.selected) {
-                                        haptics.play(Haptic.Select)
-                                        onSelect(chip)
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                chip.title, color = ink.copy(alpha = if (chip.selected) 1f else 0.82f),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (chip.selected) FontWeight.SemiBold else FontWeight.Medium),
-                                maxLines = 1, modifier = Modifier.weight(1f),
-                            )
-                            if (chip.selected) {
-                                Spacer(Modifier.width(10.dp))
-                                Icon(OrielIcons.Check, "Selected", tint = ink, modifier = Modifier.size(16.dp))
-                            }
-                        }
+        if (menuState.currentState || menuState.targetState) {
+            TopicMenu(
+                menuState = menuState,
+                liquid = liquid,
+                chips = chips,
+                ink = ink,
+                menuShape = menuShape,
+                barPx = barPx,
+                gap = gap,
+                onDismiss = { open = false },
+                onPick = { chip ->
+                    open = false
+                    if (!chip.selected) {
+                        haptics.play(Haptic.Select)
+                        onSelect(chip)
                     }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopicMenu(
+    menuState: MutableTransitionState<Boolean>,
+    liquid: Boolean,
+    chips: List<Chip>,
+    ink: androidx.compose.ui.graphics.Color,
+    menuShape: RoundedCornerShape,
+    barPx: Int,
+    gap: Int,
+    onDismiss: () -> Unit,
+    onPick: (Chip) -> Unit,
+) {
+    val menuMotion = if (liquid) Sp.Bouncy.unit else snap()
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(0, barPx + gap),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        AnimatedVisibility(
+            visibleState = menuState,
+            enter = fadeIn(menuMotion) + scaleIn(
+                initialScale = 0.88f, transformOrigin = TransformOrigin(1f, 0f), animationSpec = menuMotion,
+            ),
+            exit = fadeOut(menuMotion) + scaleOut(
+                targetScale = 0.88f, transformOrigin = TransformOrigin(1f, 0f), animationSpec = menuMotion,
+            ),
+        ) {
+            Column(
+                Modifier.widthIn(min = 180.dp, max = 280.dp).glassSurface(menuShape, panel = true).clip(menuShape)
+                    .padding(vertical = 6.dp),
+            ) {
+                chips.forEach { chip ->
+                    TopicRow(chip, ink, onPick)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TopicRow(chip: Chip, ink: androidx.compose.ui.graphics.Color, onPick: (Chip) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp)
+            .clickable(remember { MutableInteractionSource() }, indication = null) { onPick(chip) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            chip.title, color = ink.copy(alpha = if (chip.selected) 1f else 0.82f),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (chip.selected) FontWeight.SemiBold else FontWeight.Medium),
+            maxLines = 1, modifier = Modifier.weight(1f),
+        )
+        if (chip.selected) {
+            Spacer(Modifier.width(10.dp))
+            Icon(OrielIcons.Check, "Selected", tint = ink, modifier = Modifier.size(16.dp))
         }
     }
 }

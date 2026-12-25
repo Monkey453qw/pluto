@@ -127,23 +127,36 @@ internal class MasonryColumns(private val columns: Int, private val gap: Int) {
     var bottom = 0
         private set
 
-    fun place(span: Int, height: Int): MasonryPlacement {
-        val wide = span.coerceIn(1, columns)
-        var bestColumn = 0
-        var bestTop = Int.MAX_VALUE
-        for (c in 0..(columns - wide)) {
-            val top = (c until c + wide).maxOf { heights[it] }
-            if (top < bestTop) {
-                bestTop = top
-                bestColumn = c
+    /** Where the next card goes and how many columns it can really take without leaving a hole. */
+    fun plan(span: Int): MasonrySlot {
+        val requested = span.coerceIn(1, columns)
+        // A wide card is only safe when every column it covers has exactly the same height;
+        // otherwise it would leave a permanent hole above the shorter column.
+        val wideColumn = if (requested > 1) {
+            (0..columns - requested).firstOrNull { c ->
+                (c until c + requested).all { heights[it] == heights[c] }
             }
+        } else {
+            null
         }
-        val top = if (bestTop == Int.MAX_VALUE) 0 else bestTop
-        for (c in bestColumn until bestColumn + wide) heights[c] = top + height + gap
-        bottom = maxOf(bottom, top + height)
-        return MasonryPlacement(bestColumn, top)
+        val column = wideColumn ?: (0 until columns).minByOrNull { heights[it] } ?: 0
+        return MasonrySlot(column, heights[column], if (wideColumn != null) requested else 1)
+    }
+
+    fun commit(slot: MasonrySlot, height: Int) {
+        for (c in slot.column until slot.column + slot.span) heights[c] = slot.top + height + gap
+        bottom = maxOf(bottom, slot.top + height)
+    }
+
+    fun place(span: Int, height: Int): MasonryPlacement {
+        val slot = plan(span)
+        commit(slot, height)
+        return MasonryPlacement(slot.column, slot.top)
     }
 }
+
+/** A planned card: where it starts and the column count it will really use. */
+internal data class MasonrySlot(val column: Int, val top: Int, val span: Int)
 
 /**
  * Lays children into [columns] equal columns, each at the top of the shortest column that can
@@ -157,12 +170,13 @@ private fun MasonryFlow(columns: Int, spacing: Dp, spans: List<Int>, modifier: M
         val width = constraints.maxWidth
         val columnWidth = ((width - gap * (columns - 1)) / columns).coerceAtLeast(1)
         val flow = MasonryColumns(columns, gap)
-        val placed = ArrayList<Pair<Placeable, MasonryPlacement>>()
+        val placed = ArrayList<Pair<Placeable, MasonrySlot>>()
         measurables.forEachIndexed { i, measurable ->
-            val span = spans.getOrElse(i) { 1 }.coerceIn(1, columns)
-            val itemWidth = columnWidth * span + gap * (span - 1)
+            val slot = flow.plan(spans.getOrElse(i) { 1 })
+            val itemWidth = columnWidth * slot.span + gap * (slot.span - 1)
             val placeable = measurable.measure(Constraints(minWidth = itemWidth, maxWidth = itemWidth))
-            placed += placeable to flow.place(span, placeable.height)
+            flow.commit(slot, placeable.height)
+            placed += placeable to slot
         }
         layout(width, flow.bottom.coerceAtLeast(0)) {
             placed.forEach { (p, at) ->

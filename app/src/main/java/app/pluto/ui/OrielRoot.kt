@@ -148,7 +148,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
     val selectedTab = backStack.asReversed().firstNotNullOfOrNull { it.tabRoot() } ?: Tab.HOME
     val onSearch = top?.isAt(SearchRoute::class) == true
     // A Short full screen, not the tab's page of them.
-    val onShorts = top?.isAt(ShortsRoute::class) == true && backStack.lastOrNull()?.tabRoot() == null
+    val onShorts = top?.isAt(ShortsRoute::class) == true
     val onLogin = top?.isAt(LoginRoute::class) == true
     val showTabBar = !onLogin && !onShorts
     val face = app.graph.account.account.collectAsState().value?.avatar
