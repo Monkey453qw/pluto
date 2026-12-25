@@ -123,7 +123,7 @@ fun HomeScreen() {
     var selected by model::selectedChip
     val baseChips = model.baseChips.ifEmpty { state.feed?.takeIf { selected == null }?.chips.orEmpty() }
     val bannerDismissed by graph.settings.state.collectSlice { it.signInBannerDismissed }
-    val feed = state.feed
+    val shownFeed = homeShownFeed(state.feed)
     val layout = LocalWindowLayout.current
     val columns = layout.columns(PageWidth.Feed)
     // On a tablet the whole feed is one masonry item, so its footer coming into view is the near-end signal.
@@ -228,7 +228,7 @@ fun HomeScreen() {
             }
         },
     )
-    CompositionLocalProvider(LocalPinnedBar provides pinned, LocalAmbient provides feed?.lead()?.let { Thumbnails.of(it, 320) }) {
+    CompositionLocalProvider(LocalPinnedBar provides pinned, LocalAmbient provides shownFeed?.lead()?.let { Thumbnails.of(it, 320) }) {
         PageScaffold(
             title = null,
             state = listState,
@@ -244,18 +244,18 @@ fun HomeScreen() {
                 SignInCard(onSignIn = { app.signIn() }, onDismiss = { graph.settings.update { it.copy(signInBannerDismissed = true) } })
             }
             when {
-                feed == null && state.loading -> cardSkeletons(5, columns, feedLayout)
+                shownFeed == null && state.loading -> cardSkeletons(5, columns, feedLayout)
                 // A chip's page that failed is tried again as that chip, not as the whole feed under it.
-                feed == null && state.error != null -> item(key = "error", contentType = "message") { MessageState(state.error!!, action = "Try again", onAction = ::retry) }
-                feed != null && feed.isEmpty && !state.loading -> item(key = "empty", contentType = "message") {
-                    MessageState(feed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
+                shownFeed == null && state.error != null -> item(key = "error", contentType = "message") { MessageState(state.error!!, action = "Try again", onAction = ::retry) }
+                shownFeed != null && shownFeed.isEmpty && !state.loading -> item(key = "empty", contentType = "message") {
+                    MessageState(shownFeed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
                 }
-                feed != null -> {
+                shownFeed != null -> {
                     if (state.loading) cardSkeletons(5, columns, feedLayout) else if (layout.wide) {
                         // A wide tablet, portrait or landscape: an irregular masonry of videos, Shorts and posts.
-                        tabletMasonry(feed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
+                        tabletMasonry(shownFeed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
                     } else {
-                        feedShelves(feed, keyPrefix = "home", columns = columns, shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic)
+                        feedShelves(shownFeed, keyPrefix = "home", columns = columns, shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic)
                     }
                 }
             }
@@ -307,4 +307,11 @@ private fun IncognitoBadge() {
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
             .padding(horizontal = 9.dp, vertical = 5.dp),
     )
+}
+
+/** Home's feed without playlists when the setting is off; the setting changes it at once. */
+@Composable
+private fun homeShownFeed(feed: Feed?): Feed? {
+    val showPlaylists by LocalAppState.current.graph.settings.state.collectSlice { it.homePlaylists }
+    return remember(feed, showPlaylists) { if (feed == null || showPlaylists) feed else HomeComposer.dropPlaylists(feed) }
 }

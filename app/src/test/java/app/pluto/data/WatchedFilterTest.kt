@@ -1,6 +1,7 @@
 package app.pluto.data
 
 import app.pluto.core.model.Feed
+import app.pluto.core.model.Playlist
 import app.pluto.core.model.Shelf
 import app.pluto.core.model.ShelfKind
 import app.pluto.core.model.Video
@@ -61,6 +62,27 @@ class WatchedFilterTest {
     @Test fun theContinueWatchingShelfIsNeverFiltered() {
         val f = feed(shelf("a", title = HomeComposer.RESUME_TITLE, kind = ShelfKind.CAROUSEL))
         assertEquals(listOf("a"), HomeComposer.dropWatched(f, setOf("a")).items.map { it.id })
+    }
+
+    @Test fun playlistsAreDroppedFromHomeSuggestions() {
+        val mixed = Shelf(
+            items = listOf(Video("a", "A"), Playlist("p1", "Mix"), Video("b", "B"), Playlist("p2", "List", isMix = true)),
+            kind = ShelfKind.FEED,
+        )
+        val out = HomeComposer.dropPlaylists(feed(mixed))
+        assertEquals(listOf("a", "b"), out.items.map { it.id })
+    }
+
+    @Test fun aShelfOfOnlyPlaylistsGoes() {
+        val only = Shelf(items = listOf(Playlist("p1", "Mix")), kind = ShelfKind.CAROUSEL)
+        val out = HomeComposer.dropPlaylists(feed(shelf("a"), only))
+        assertEquals(1, out.shelves.size)
+        assertEquals(listOf("a"), out.items.map { it.id })
+    }
+
+    @Test fun aFeedWithoutPlaylistsIsLeftAsItIs() {
+        val f = feed(shelf("a", "b"))
+        assertSame(f, HomeComposer.dropPlaylists(f))
     }
 
     @Test fun nothingWatchedLeavesTheFeedAsItIs() {

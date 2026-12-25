@@ -5,6 +5,7 @@ import app.pluto.core.YTException
 import app.pluto.core.YouTube
 import app.pluto.core.model.Chip
 import app.pluto.core.model.Feed
+import app.pluto.core.model.Playlist
 import app.pluto.core.model.Item
 import app.pluto.core.model.Shelf
 import app.pluto.core.model.ShelfKind
@@ -207,6 +208,16 @@ class HomeComposer(private val yt: YouTube, private val library: ActiveLibrary) 
         fun dropWatched(feed: Feed, watched: Set<String>): Feed = filterVideos(feed) { v ->
             val progress = v.progress
             if (progress != null) progress < WATCHED_FRACTION else v.id !in watched
+        }
+
+        /** [feed] with every playlist removed: they are suggestions, not videos. Emptied shelves go. */
+        fun dropPlaylists(feed: Feed): Feed {
+            var changed = false
+            val shelves = feed.shelves.mapNotNull { shelf ->
+                val kept = shelf.items.filter { it !is Playlist }
+                if (kept.size == shelf.items.size) shelf else { changed = true; if (kept.isEmpty()) null else shelf.copy(items = kept) }
+            }
+            return if (changed) feed.copy(shelves = shelves) else feed
         }
 
         /**

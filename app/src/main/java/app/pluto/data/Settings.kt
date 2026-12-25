@@ -151,6 +151,8 @@ data class SettingsState(
     // Dark pages in pure black; off, a near-black that glass and panes lift off more gently.
     val trueBlack: Boolean = true,
     val feedLayout: FeedLayout = FeedLayout.MIXED,
+    /** Show playlists in Home suggestions; off, they still show in search. */
+    val homePlaylists: Boolean = true,
     val liquidGlass: Boolean = true,
     // Interactions that stretch and morph like liquid.
     val liquidMotion: Boolean = true,

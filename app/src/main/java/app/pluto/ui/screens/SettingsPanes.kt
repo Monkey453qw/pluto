@@ -201,6 +201,7 @@ internal fun AppearanceSettings(p: SettingsPage) {
         detail = if (s.reduceAnimation) "Off with reduced motion" else "Controls stretch and settle like drops", enabled = !s.reduceAnimation,
     )
     SheetSwitch("Highest refresh rate", s.highRefreshRate, { v -> p.set { it.copy(highRefreshRate = v) } })
+    SheetSwitch("Playlists in Home", s.homePlaylists, { v -> p.set { it.copy(homePlaylists = v) } }, detail = "Off hides them from Home suggestions. Search still shows them")
 }
 
 /** A theme as a small picture of the app in it: a page, a card and a bar; System is Modifier.weight(1f) of each. */
