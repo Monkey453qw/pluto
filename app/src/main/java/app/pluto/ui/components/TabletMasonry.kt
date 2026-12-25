@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -50,6 +51,57 @@ fun LazyListScope.tabletMasonry(feed: Feed, keyPrefix: String, columns: Int) {
             }
         }
     }
+}
+
+
+
+/** Videos from a library/queue/history list, arranged with the same varied cards as Home. */
+fun LazyListScope.tabletMasonryVideos(videos: List<Video>, keyPrefix: String, columns: Int) {
+    if (videos.isEmpty()) return
+    item(key = "$keyPrefix-masonry", contentType = "masonry$columns") {
+        val entries = masonryVideoEntries(videos, columns)
+        MasonryFlow(
+            columns = columns,
+            spacing = FEED_GAP,
+            spans = entries.map { it.span },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FEED_GAP, vertical = FEED_GAP / 2),
+        ) {
+            entries.forEach { entry ->
+                CompositionLocalProvider(LocalShortsFeed provides entry.shortsFeed) { MasonryTile(entry) }
+            }
+        }
+    }
+}
+
+/** Compact shortest-column grid for heterogeneous library tiles (playlists/channels). */
+fun <T> LazyListScope.tabletMasonryItems(
+    values: List<T>,
+    keyPrefix: String,
+    columns: Int,
+    keyOf: (T) -> String,
+    content: @Composable (T) -> Unit,
+) {
+    if (values.isEmpty()) return
+    item(key = "$keyPrefix-masonry", contentType = "$keyPrefix-masonry$columns") {
+        MasonryFlow(
+            columns = columns,
+            spacing = FEED_GAP,
+            spans = List(values.size) { 1 },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FEED_GAP, vertical = FEED_GAP / 2),
+        ) {
+            values.forEach { value ->
+                Box(Modifier.fillMaxWidth()) { key(keyOf(value)) { content(value) } }
+            }
+        }
+    }
+}
+
+/** Pure video-list variant of Home's ordering rules; useful for regression tests. */
+internal fun masonryVideoEntries(videos: List<Video>, columns: Int): List<MasonryEntry> {
+    val unique = videos.distinctBy { it.id }
+    val shorts = unique.filter { it.isShort }.map { it.id }
+    val raw = unique.map { video -> MasonryEntry(items = listOf(video), shortsFeed = shorts) }
+    return arrangeEntries(raw, columns)
 }
 
 /** The feed's items in masonry order: Shorts mixed in, every fifth video wide, and some video pairs. */

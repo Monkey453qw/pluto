@@ -63,6 +63,14 @@ class TabletMasonryTest {
         assertEquals(100, flow.bottom)
     }
 
+    @Test fun libraryVideoMasonryKeepsEveryVideoAndShortAndVariesCardSizes() {
+        val videos = Fixtures.videos.take(9) + Fixtures.shorts.take(2)
+        val entries = masonryVideoEntries(videos, columns = 3)
+        assertEquals(videos.map { it.id }.toSet(), entries.flatMap { it.items }.map { it.id }.toSet())
+        assertTrue(entries.any { it.span == 2 })
+        assertTrue(entries.any { (it.items.singleOrNull() as? Video)?.isShort == true })
+    }
+
     @Test fun aFeedForPhonesIsNotChangedByMasonry() {
         val feed = Fixtures.homeFeed
         val entries = masonryEntries(feed, columns = 2)

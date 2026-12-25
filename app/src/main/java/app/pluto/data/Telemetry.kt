@@ -44,7 +44,7 @@ class Telemetry(private val settings: Settings, private val scope: CoroutineScop
     private var touched = 0L
 
     fun track(event: String, props: Map<String, Any?> = emptyMap()) {
-        if (!enabled) return
+        if (!enabled || IncognitoMode.enabled.value) return
         val now = System.currentTimeMillis()
         val sessionId = synchronized(lock) {
             // A new session after an hour of quiet, as Aptabase's own SDKs do.
@@ -81,6 +81,7 @@ class Telemetry(private val settings: Settings, private val scope: CoroutineScop
     }
 
     private fun send(body: String) {
+        if (IncognitoMode.enabled.value) return
         val url = endpoint(BuildConfig.APTABASE_KEY) ?: return
         runCatching {
             val c = URL(url).openConnection() as HttpURLConnection

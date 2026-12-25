@@ -44,6 +44,23 @@ class LibraryStoreTest {
     private fun video(id: String) = Video(id = id, title = "Invented $id")
 
     @Test
+    fun incognitoDoesNotRecordHistorySearchesOrResumePositions() = runBlocking {
+        val s = store()
+        s.awaitLoaded()
+        IncognitoMode.setForTest(true)
+        try {
+            s.addHistory(video("privateWatch"))
+            s.addSearch("private search")
+            s.savePosition("privateWatch", 60_000L, 300_000L)
+            assertTrue(s.state.value.history.isEmpty())
+            assertTrue(s.state.value.searchHistory.isEmpty())
+            assertTrue(s.state.value.positions.isEmpty())
+        } finally {
+            IncognitoMode.setForTest(false)
+        }
+    }
+
+    @Test
     fun aVersion0LibraryIsBackedUpAndWrittenAgainVersioned() = runBlocking {
         val file = File(dir, "library.json")
         val original = javaClass.classLoader!!.getResource("stored/library.v0.json")!!.readText()

@@ -432,11 +432,14 @@ class LibraryStore(
 
     // ---- history & resume ----------------------------------------------------------------
 
-    fun addHistory(video: Video) = update { s ->
-        val now = System.currentTimeMillis()
-        // Watching again moves the video to the top instead of listing it twice.
-        val history = listOf(WatchEntry(video, now)) + s.history.filterNot { it.video.id == video.id }
-        s.copy(history = history.take(MAX_HISTORY))
+    fun addHistory(video: Video) {
+        if (IncognitoMode.enabled.value) return
+        update { s ->
+            val now = System.currentTimeMillis()
+            // Watching again moves the video to the top instead of listing it twice.
+            val history = listOf(WatchEntry(video, now)) + s.history.filterNot { it.video.id == video.id }
+            s.copy(history = history.take(MAX_HISTORY))
+        }
     }
 
     /** Every video and short in the history, by id: the one answer to "was this watched here". */
@@ -451,16 +454,22 @@ class LibraryStore(
      * Remembers where [videoId] was left. The first seconds and the last ones
      * aren't worth resuming: those count as not started and finished.
      */
-    fun savePosition(videoId: String, positionMs: Long, durationMs: Long) = update { s ->
-        val finished = durationMs > 0 && positionMs > durationMs - END_MARGIN_MS
-        // Removed first so the video moves to the newest end: the oldest are the ones dropped at the cap.
-        val positions = if (positionMs < START_MARGIN_MS || finished) s.positions - videoId else (s.positions - videoId) + (videoId to positionMs)
-        s.copy(positions = if (positions.size > MAX_POSITIONS) positions.entries.drop(positions.size - MAX_POSITIONS).associate { it.key to it.value } else positions)
+    fun savePosition(videoId: String, positionMs: Long, durationMs: Long) {
+        if (IncognitoMode.enabled.value) return
+        update { s ->
+            val finished = durationMs > 0 && positionMs > durationMs - END_MARGIN_MS
+            // Removed first so the video moves to the newest end: the oldest are the ones dropped at the cap.
+            val positions = if (positionMs < START_MARGIN_MS || finished) s.positions - videoId else (s.positions - videoId) + (videoId to positionMs)
+            s.copy(positions = if (positions.size > MAX_POSITIONS) positions.entries.drop(positions.size - MAX_POSITIONS).associate { it.key to it.value } else positions)
+        }
     }
 
-    fun addSearch(query: String) = update { s ->
-        val q = query.trim()
-        if (q.isEmpty()) s else s.copy(searchHistory = (listOf(q) + s.searchHistory.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_SEARCHES))
+    fun addSearch(query: String) {
+        if (IncognitoMode.enabled.value) return
+        update { s ->
+            val q = query.trim()
+            if (q.isEmpty()) s else s.copy(searchHistory = (listOf(q) + s.searchHistory.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_SEARCHES))
+        }
     }
 
     fun removeSearch(query: String) = update { s -> s.copy(searchHistory = s.searchHistory - query) }

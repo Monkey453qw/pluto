@@ -1,5 +1,7 @@
 package app.pluto.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -58,6 +60,10 @@ import app.pluto.ui.components.lead
 import app.pluto.ui.components.listLength
 import app.pluto.ui.components.rememberMosaic
 import app.pluto.ui.components.videoCards
+import app.pluto.ui.components.tabletMasonryVideos
+import app.pluto.ui.components.tabletMasonryItems
+import app.pluto.ui.components.ShortCard
+import app.pluto.ui.components.LocalShortsFeed
 import app.pluto.util.Thumbnails
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +94,8 @@ private fun VideoListScreen(title: String, videos: List<Video>, empty: String, e
     val context = remember(title) { QueueContext(title = title) }
     val shown = remember(videos) { videos.distinctBy { it.id } }
     val mosaic = rememberMosaic(title)
-    val columns = LocalWindowLayout.current.columns(PageWidth.Feed)
+    val layout = LocalWindowLayout.current
+    val columns = layout.columns(PageWidth.Feed)
     ListPage(shown.firstOrNull(), { v -> app.playPlaylist(shown, shown.indexOfFirst { it.id == v.id }.coerceAtLeast(0), context) }) {
         PageScaffold(title = title, state = rememberPageState(), onBack = app::back, actions = { FeedLayoutAction() }) {
             if (shown.isEmpty()) {
@@ -101,7 +108,8 @@ private fun VideoListScreen(title: String, videos: List<Video>, empty: String, e
                     HeadAction("Play all", OrielIcons.Play, filled = true) { app.playPlaylist(shown, 0, context) },
                 ))
             }
-            videoCards("list", shown, mosaic, columns)
+            if (layout.wide) tabletMasonryVideos(shown, "list", columns)
+            else videoCards("list", shown, mosaic, columns)
         }
     }
 }
@@ -127,7 +135,8 @@ fun QueueScreen() {
     val left = remember(queue, at) { queue.filter { it.index >= at }.distinctBy { it.video.id } }
     val videos = remember(left) { left.map { it.video } }
     val mosaic = rememberMosaic("queue")
-    val columns = LocalWindowLayout.current.columns(PageWidth.Feed)
+    val layout = LocalWindowLayout.current
+    val columns = layout.columns(PageWidth.Feed)
     ListPage(videos.firstOrNull(), { v -> left.firstOrNull { it.video.id == v.id }?.let { app.connection.skipToIndex(it.index); app.sheet.expand() } }) {
         PageScaffold(title = "Queue", state = rememberPageState(), onBack = app::back, actions = { FeedLayoutAction() }) {
             if (videos.isEmpty()) {
@@ -139,7 +148,8 @@ fun QueueScreen() {
                 val play = HeadAction("Play", OrielIcons.Play, filled = true) { app.connection.play(); app.sheet.expand() }
                 ListHead(listLength(videos), if (videos.size > 1) listOf(clear, play) else listOf(play))
             }
-            videoCards("queue", videos, mosaic, columns)
+            if (layout.wide) tabletMasonryVideos(videos, "queue", columns)
+            else videoCards("queue", videos, mosaic, columns)
         }
     }
 }
@@ -156,10 +166,20 @@ class HistoryModel(graph: AppGraph, private val saved: SavedStateHandle) : ViewM
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val groups: StateFlow<List<Pair<String, List<Video>>>?> =
         combine(graph.library.state.map { it.history to it.positions }.distinctUntilChanged(), query) { h, q -> h to q.trim() }
-            .mapLatest { (kept, q) -> withContext(Dispatchers.Default) { 
-                group(kept.first, q).map { (label, entries) -> label to entries.map { it.video.resumed(kept.second[it.video.id]) }.distinctBy { it.id } }
+            .mapLatest { (kept, q) -> withContext(Dispatchers.Default) {
+                group(splitHistory(kept.first, q).videos, "").map { (label, entries) ->
+                    label to entries.map { it.video.resumed(kept.second[it.video.id]) }.distinctBy { it.id }
+                }
             } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val shorts: StateFlow<List<Video>> =
+        combine(graph.library.state.map { it.history to it.positions }.distinctUntilChanged(), query) { h, q -> h to q.trim() }
+            .mapLatest { (kept, q) -> withContext(Dispatchers.Default) {
+                splitHistory(kept.first, q).shorts.map { it.video.resumed(kept.second[it.video.id]) }.distinctBy { it.id }
+            } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     companion object {
         private const val KEY_QUERY = "query"
@@ -208,8 +228,10 @@ fun HistoryScreen() {
     val query by model.query.collectAsState()
     val grouped by model.groups.collectAsState()
     val groups = grouped.orEmpty()
+    val shorts by model.shorts.collectAsState()
     val mosaic = rememberMosaic("history")
-    val columns = LocalWindowLayout.current.columns(PageWidth.Feed)
+    val layout = LocalWindowLayout.current
+    val columns = layout.columns(PageWidth.Feed)
     val watched = remember(history) { history.map { it.video }.distinctBy { it.id } }
 
     fun clear() {
@@ -259,10 +281,28 @@ fun HistoryScreen() {
                     placeholder = "Find in history", shape = CircleShape, fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                 )
             }
-            if (grouped != null && groups.isEmpty()) item(key = "no-match", contentType = "message") { MessageState("Nothing in your history matches “${query.trim()}”.", icon = OrielIcons.Search) }
+            if (shorts.isNotEmpty()) item(key = "history-shorts", contentType = "shorts-shelf") {
+                CompositionLocalProvider(LocalShortsFeed provides shorts.map { it.id }) {
+                    androidx.compose.foundation.layout.Column {
+                        SectionHeader("Shorts")
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = FEED_GAP),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                        ) {
+                            shorts.forEach { short -> ShortCard(short, width = 132.dp) }
+                        }
+                    }
+                }
+            }
+            if (grouped != null && groups.isEmpty() && shorts.isEmpty()) {
+                item(key = "no-match", contentType = "message") {
+                    MessageState("Nothing in your history matches “${query.trim()}”.", icon = OrielIcons.Search)
+                }
+            }
             groups.forEach { (label, videos) ->
                 item(key = "h:$label", contentType = "header") { SectionHeader(label) }
-                videoCards("h:$label", videos, mosaic, columns)
+                if (layout.wide) tabletMasonryVideos(videos, "h:$label", columns)
+                else videoCards("h:$label", videos, mosaic, columns)
             }
         }
     }
@@ -281,6 +321,21 @@ private fun LazyListScope.remoteFeed(state: FeedState, mosaic: Mosaic, columns: 
     feedFooter(state, onRetry = { model?.retryMore() })
 }
 
+internal data class HistorySplit(val shorts: List<WatchEntry>, val videos: List<WatchEntry>)
+
+/** Applies one search filter, then keeps Shorts separate from the date-grouped video history. */
+internal fun splitHistory(history: List<WatchEntry>, query: String): HistorySplit {
+    val q = query.trim()
+    val matching = (if (q.isEmpty()) history else history.filter { entry ->
+        entry.video.title.contains(q, ignoreCase = true) ||
+            entry.video.channel?.name?.contains(q, ignoreCase = true) == true
+    }).distinctBy { "${it.video.id}:${it.watchedAt}" }
+    return HistorySplit(
+        shorts = matching.filter { it.video.isShort },
+        videos = matching.filterNot { it.video.isShort },
+    )
+}
+
 private fun startOfDay(c: Calendar): Long = (c.clone() as Calendar).apply {
     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }.timeInMillis
@@ -293,10 +348,13 @@ fun ChannelsScreen() {
     var kept by remember { mutableStateOf(subscriptions) }
     LaunchedEffect(subscriptions) { kept = (subscriptions + kept).distinctBy { it.id } }
     val channels = remember(kept) { kept.distinctBy { it.id }.sortedBy { it.title.lowercase() } }
+    val layout = LocalWindowLayout.current
+    val columns = layout.columns(PageWidth.Feed)
     CompositionLocalProvider(LocalAmbient provides channels.firstOrNull()?.avatar) {
-        PageScaffold(title = "Channels", state = rememberPageState(), onBack = app::back, width = PageWidth.List) {
+        PageScaffold(title = "Channels", state = rememberPageState(), onBack = app::back, width = if (layout.wide) PageWidth.Feed else PageWidth.List) {
             if (channels.isEmpty()) item(key = "empty", contentType = "message") { MessageState("Channels you follow appear here.", icon = OrielIcons.Subscriptions) }
-            items(channels, key = { it.id }, contentType = { "channel" }) { ChannelRow(it, feedItem()) }
+            else if (layout.wide) tabletMasonryItems(channels, "channels", columns, keyOf = { it.id }) { ChannelRow(it, Modifier.fillMaxWidth()) }
+            else items(channels, key = { it.id }, contentType = { "channel" }) { ChannelRow(it, feedItem()) }
         }
     }
 }
@@ -323,7 +381,8 @@ fun PlaylistsScreen() {
     var creating by remember { mutableStateOf(false) }
     val remote: FeedModel? = if (signedIn) viewModel(key = "playlists-remote:${profile.id}") { FeedModel(graph, "playlists", load = { fresh -> graph.yt.browse(YouTube.PLAYLISTS, fresh = fresh) }, maxAgeMs = 5 * 60_000L) } else null
     val remoteState = remote?.state?.collectAsState()?.value
-    val columns = LocalWindowLayout.current.columns(PageWidth.Feed).coerceAtLeast(2)
+    val layout = LocalWindowLayout.current
+    val columns = layout.columns(PageWidth.Feed).coerceAtLeast(2)
     CompositionLocalProvider(LocalAmbient provides shown.firstOrNull()?.playlist?.thumbnail) {
         PageScaffold(
             title = "Playlists", state = rememberPageState(),
@@ -337,7 +396,8 @@ fun PlaylistsScreen() {
             item(key = "head", contentType = "head") {
                 ListHead(if (shown.isEmpty()) "" else Plurals.count(shown.size, "playlist"), listOf(HeadAction("New", OrielIcons.Add) { creating = true }))
             }
-            gridItems(shown, columns, key = { it.playlist.id }, contentType = { "playlist" }) { PlaylistTile(it.playlist, Modifier.fillMaxWidth(), it.more) }
+            if (layout.wide) tabletMasonryItems(shown, "playlists-local", columns, keyOf = { it.playlist.id }) { PlaylistTile(it.playlist, Modifier.fillMaxWidth(), it.more) }
+            else gridItems(shown, columns, key = { it.playlist.id }, contentType = { "playlist" }) { PlaylistTile(it.playlist, Modifier.fillMaxWidth(), it.more) }
             if (remoteState != null) {
                 item(key = "remote-h", contentType = "header") { SectionHeader("On YouTube") }
                 val lists = remoteState.feed?.items?.filterIsInstance<Playlist>()?.distinctBy { it.id }
@@ -348,7 +408,8 @@ fun PlaylistsScreen() {
                         MessageState(remoteState.error, action = "Try again", onAction = { remote?.reload() })
                     }
                     lists != null && lists.isEmpty() -> item(key = "pl-empty", contentType = "message") { MessageState("No playlists on your YouTube account yet.") }
-                    lists != null -> gridItems(lists, columns, key = { "yt:" + it.id }, contentType = { "playlist" }) { PlaylistTile(it, Modifier.fillMaxWidth()) }
+                    lists != null -> if (layout.wide) tabletMasonryItems(lists, "playlists-remote", columns, keyOf = { it.id }) { PlaylistTile(it, Modifier.fillMaxWidth()) }
+                        else gridItems(lists, columns, key = { "yt:" + it.id }, contentType = { "playlist" }) { PlaylistTile(it, Modifier.fillMaxWidth()) }
                 }
                 feedFooter(remoteState, onRetry = { remote?.retryMore() })
             }

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -52,6 +54,7 @@ import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.Chip
 import app.pluto.core.model.Feed
 import app.pluto.data.HomeComposer
+import app.pluto.data.IncognitoMode
 import app.pluto.ui.LocalAppState
 import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.PageWidth
@@ -71,6 +74,8 @@ import app.pluto.ui.components.glassPane
 import app.pluto.ui.components.lead
 import app.pluto.ui.components.tabletMasonry
 import app.pluto.ui.navigation.Tab
+import app.pluto.ui.haptics.Haptic
+import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
 import kotlinx.coroutines.delay
@@ -89,6 +94,8 @@ import kotlinx.coroutines.flow.map
 fun HomeScreen() {
     val app = LocalAppState.current
     val graph = app.graph
+    val incognito by IncognitoMode.enabled.collectAsState()
+    val haptics = rememberHaptics()
     val signedIn by graph.account.signedIn.collectAsState()
     val account by graph.account.account.collectAsState()
     val profile by graph.account.active.collectAsState()
@@ -184,7 +191,17 @@ fun HomeScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // The sphere alone, transparent, then the wordmark in SK Pupok.
-                    Image(painterResource(R.drawable.pluto_sphere), null, Modifier.size(32.dp))
+                    Image(
+                        painterResource(R.drawable.pluto_sphere),
+                        null,
+                        Modifier.size(32.dp).pointerInput(Unit) {
+                            detectTapGestures(onLongPress = {
+                                val enabled = IncognitoMode.toggle()
+                                haptics.play(if (enabled) Haptic.ToggleOn else Haptic.ToggleOff)
+                                app.notice(if (enabled) "Incognito is on" else "Incognito is off")
+                            })
+                        },
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         "Pluto",
@@ -193,6 +210,7 @@ fun HomeScreen() {
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
+                    if (incognito) IncognitoBadge()
                     Spacer(Modifier.weight(1f))
                     TopicBar(chips, onSelect = { chip ->
                         // Another feed starts at its top.
@@ -277,3 +295,16 @@ fun SignInCard(
 
 /** Who's signed in, to tell one account's feeds from another's. */
 fun accountOwner(account: AccountInfo?): String? = account?.let { it.email ?: it.handle ?: it.name }
+
+@Composable
+private fun IncognitoBadge() {
+    Spacer(Modifier.width(8.dp))
+    Text(
+        "Incognito",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+    )
+}

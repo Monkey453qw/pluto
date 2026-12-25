@@ -75,6 +75,7 @@ import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.rememberMosaic
 import app.pluto.ui.components.veil
 import app.pluto.ui.components.videoCards
+import app.pluto.ui.components.tabletMasonryVideos
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.navigation.ChannelsRoute
@@ -116,7 +117,8 @@ fun YouScreen() {
         }
     }
     val mosaic = rememberMosaic("you")
-    val columns = LocalWindowLayout.current.columns(PageWidth.Feed)
+    val layout = LocalWindowLayout.current
+    val columns = layout.columns(PageWidth.Feed)
     val queued = remember(queue) { queue.map { Thumbnails.of(it.video, 240) } }
 
     ListPage(library.lit, null) {
@@ -157,7 +159,8 @@ fun YouScreen() {
             }
             if (library.unfinished.isNotEmpty()) {
                 item(key = "h-continue", contentType = "header") { SectionHeader("Continue watching") }
-                videoCards("continue", library.unfinished, mosaic, columns)
+                if (layout.wide) tabletMasonryVideos(library.unfinished, "continue", columns)
+                else videoCards("continue", library.unfinished, mosaic, columns)
             }
             shelf("later", "Watch later", library.later) { app.navigate(WatchLaterRoute) }
             shelf("liked", "Liked", library.liked) { app.navigate(LikedRoute) }
