@@ -1,6 +1,7 @@
 package app.pluto.playback
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -129,8 +130,11 @@ class QueueController(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setMaxVideoSize(long, long).build()
     }
 
-    private fun startPosition(video: Video): Long =
-        if (graph.settings.current.resumePlayback && !video.isLive) graph.library.position(video.id) ?: 0L else 0L
+    private fun startPosition(video: Video): Long = when {
+        video.isLive -> C.TIME_UNSET
+        graph.settings.current.resumePlayback -> graph.library.position(video.id) ?: 0L
+        else -> 0L
+    }
 
     // ---- starting playback --------------------------------------------------------------
 

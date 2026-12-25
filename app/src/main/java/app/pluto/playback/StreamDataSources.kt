@@ -12,10 +12,12 @@ import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import app.pluto.AppGraph
+import app.pluto.core.liveManifest
 import app.pluto.core.stream.ResolvedStream
 import app.pluto.core.stream.StreamRequest
 import app.pluto.core.stream.StreamUnavailableException
 import com.metrolist.innertubex.extraction.StreamResolveException
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -135,6 +137,16 @@ class StreamDataSources(private val graph: AppGraph) {
             }
             val id = uri.pathSegments.firstOrNull() ?: throw UnplayableIOException("Malformed media URI")
             val height = uri.getQueryParameter("h")?.toIntOrNull() ?: MediaItems.DEFAULT_HEIGHT
+            val live = runCatching { runBlocking { graph.yt.liveManifest(id) } }.getOrNull()
+            if (live != null) {
+                val headers = mapOf("User-Agent" to live.userAgent)
+                liveHeaders.clear()
+                liveHeaders[id] = headers
+                return dataSpec.buildUpon()
+                    .setUri(live.url.toUri())
+                    .setHttpRequestHeaders(dataSpec.httpRequestHeaders + headers)
+                    .build()
+            }
             val stream = resolve(StreamRequest(id, quality(), height))
             if (!stream.isHls) throw UnplayableIOException("This stream has ended")
             liveHeaders.clear()
