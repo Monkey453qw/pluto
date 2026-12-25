@@ -143,6 +143,7 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
                 // A playlist that no longer contains this video stops being the context.
                 if (p.playlist == null) this@WatchModel.playlistId = null
                 _state.update { it.copy(page = p, loading = false, related = p.related, relatedContinuation = p.relatedContinuation, video = mergeVideo(video, p)) }
+                connection.seedUpNext(p.related.filterIsInstance<Video>())
             }.onFailure { e ->
                 graph.notePageFailure("Loading a watch page", e)
                 _state.update { it.copy(loading = false, error = friendlyError(e)) }
@@ -187,6 +188,23 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
         durationSec = page.video.durationSec ?: video.durationSec,
         channel = page.video.channel ?: video.channel,
     )
+
+    /**
+     * Puts the long-form Next videos into [videos]' order, keeping the rows around them in place,
+     * and makes that order the player's next/autoplay queue.
+     */
+    fun setRelatedVideoOrder(videos: List<Video>) {
+        val ordered = videos.filter(::upNextVideo).distinctBy { it.id }
+        if (ordered.isEmpty()) return
+        val pool = ArrayDeque(ordered)
+        val updated = _state.value.related.map { item ->
+            if (upNextVideo(item)) pool.removeFirstOrNull() ?: item else item
+        }
+        _state.update { it.copy(related = updated) }
+        connection.setUpNext(ordered)
+    }
+
+    private fun upNextVideo(item: Item): Boolean = item is Video && !item.isShort && !item.isUpcoming && item.id.isNotBlank()
 
     fun loadMoreRelated() {
         val s = _state.value

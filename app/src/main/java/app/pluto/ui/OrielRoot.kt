@@ -353,15 +353,17 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
 
             PlayerHost(app, withTabBar = showTabBar, hidden = onShorts || onLogin, inPip = false)
 
-            HeldContextMenu(
-                item = app.menuItem,
-                held = app.menuHeld,
-                onDismiss = app::dismissMenu,
-                onPreviewClick = { item -> app.dismissMenu(); app.openItem(item) },
-            ) { item -> ItemActions(app, item, app::dismissMenu) }
-            AccountSwitcher(app)
             // The player isn't in the backdrop: over it, a sheet dims it, and it and a notice are plain cards.
             val behind = if (record && !app.sheet.expanded) backdrop else null
+            CompositionLocalProvider(LocalAppBackdrop provides behind) {
+                HeldContextMenu(
+                    item = app.menuItem,
+                    held = app.menuHeld,
+                    onDismiss = app::dismissMenu,
+                    onPreviewClick = { item -> app.dismissMenu(); app.openItem(item) },
+                ) { item -> ItemActions(app, item, app::dismissMenu) }
+            }
+            AccountSwitcher(app)
             CompositionLocalProvider(LocalAppBackdrop provides behind) {
                 SheetScrimHost()
 

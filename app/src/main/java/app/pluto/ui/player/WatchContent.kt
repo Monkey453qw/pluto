@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,6 +117,7 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     var transcriptOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var chatOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var queueFilter by rememberSaveable(video.id) { mutableStateOf(WatchQueueFilter.ALL) }
+    var reorder by rememberSaveable(video.id) { mutableStateOf(false) }
     val listState = rememberPageState()
     val relatedState = rememberPageState()
     LaunchedEffect(video.id) { listState.scrollToItem(0); relatedState.scrollToItem(0) }
@@ -133,6 +136,11 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
     // The list that ends in what to watch next: the page's own, or the second pane's.
     val endList = if (split != null) relatedState else listState
     val nearEnd by remember(endList) { derivedStateOf { endList.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= endList.layoutInfo.totalItemsCount - 4 } == true } }
+    val reorderable = remember(state.related) {
+        state.related.filterIsInstance<Video>().filter { !it.isShort && !it.isUpcoming && it.id.isNotBlank() }.distinctBy { it.id }
+    }
+    val relatedDrag = rememberRelatedReorder(app, endList, video.id, reorderable)
+    LaunchedEffect(reorder, video.id) { if (!reorder) relatedDrag.cancel() }
     LaunchedEffect(nearEnd, state.relatedContinuation) { if (nearEnd) app.watch.loadMoreRelated() }
     // Liquid, a panel grows out of the card or the button that opened it and shrinks back into it.
     val morph = remember { PanelMorph() }
@@ -164,7 +172,8 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                 AmbientLight(remember(video.id) { Thumbnails.of(video, 320) }, palette.background, meter::px)
                 WatchList(
                     app, video, state, palette, listState, related = split == null && built >= BUILD_STEPS,
-                    filter = queueFilter, onFilter = { queueFilter = it }, onOpenChapters = onOpenChapters,
+                    filter = queueFilter, onFilter = { queueFilter = it; if (reorder) reorder = false }, onOpenChapters = onOpenChapters,
+                    reorder = reorder, drag = relatedDrag,
                     onCard = { key, at -> (if (key == "about") about else morph).cards[key] = at },
                     onOpen = { key -> if (key == "about") { about.leave(key); aboutOpen = true } else openFrom(key) },
                 )
@@ -255,9 +264,20 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
             if (commentsOpen || morph.shown) {
                 CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
             } else {
-                SplitRelatedPane(app, state, palette, video, relatedState, queueFilter) { queueFilter = it }
+                SplitRelatedPane(app, state, palette, video, relatedState, queueFilter, onFilter = { queueFilter = it; if (reorder) reorder = false }, reorder = reorder, drag = relatedDrag)
             }
         }
+        if (reorderable.isNotEmpty() && !commentsOpen && !morph.shown && (split != null || nearEnd)) {
+            RelatedReorderPill(
+                done = reorder,
+                onClick = {
+                    if (!reorder) queueFilter = WatchQueueFilter.ALL
+                    reorder = !reorder
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = PAGE_GUTTER, bottom = if (split != null) 20.dp else 86.dp),
+            )
+        }
+        BackHandler(enabled = reorder && !app.sheet.fullscreen) { reorder = false }
     }
 }
 
@@ -303,10 +323,13 @@ private fun ChatPanel(
 private fun SplitRelatedPane(
     app: AppState, state: WatchState, palette: ArtworkPalette, video: Video,
     relatedState: LazyListState, queueFilter: WatchQueueFilter, onFilter: (WatchQueueFilter) -> Unit,
+    reorder: Boolean, drag: RelatedReorder,
 ) {
     val groups = remember(state.related, queueFilter) { groupRelated(filterRelated(state.related, queueFilter, video.channel?.id), true) }
     LazyColumn(state = relatedState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
-        upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = onFilter) { relatedItems(groups, palette) }
+        upNext(app, state, palette, rows = true, filter = queueFilter, onFilter = onFilter, reorder = reorder, drag = drag) {
+            relatedItems(groups, palette, reorder, drag)
+        }
     }
 }
 
@@ -344,7 +367,7 @@ private fun WatchList(
     app: AppState, video: Video, state: WatchState, palette: ArtworkPalette, list: LazyListState, related: Boolean,
     filter: WatchQueueFilter, onFilter: (WatchQueueFilter) -> Unit,
     onCard: (String, LayoutCoordinates) -> Unit, onOpen: (String) -> Unit,
-    onOpenChapters: () -> Unit,
+    onOpenChapters: () -> Unit, reorder: Boolean, drag: RelatedReorder,
 ) {
     val page = state.page
     val playlist = page?.playlist
@@ -362,7 +385,7 @@ private fun WatchList(
         if (page?.commentTeaser != null) item(key = "comments") { CommentsTeaser(page, palette, Modifier.onPlaced { onCard("comments", it) }) { onOpen("comments") } }
         if (playlist != null) playlistPanelItems(app, playlist, current?.id, playlistOpen, { playlistOpen = !playlistOpen }, palette)
         if (segments.isNotEmpty()) item(key = "sponsorblock") { SponsorBlockCard(app, segments, palette) }
-        if (related) upNext(app, state, palette, rows = true, filter, onFilter) { relatedItems(groups, palette) }
+        if (related) upNext(app, state, palette, rows = true, filter, onFilter, reorder, drag) { relatedItems(groups, palette, reorder, drag) }
     }
 }
 
@@ -376,6 +399,7 @@ class WatchSplit(val videoHeight: androidx.compose.ui.unit.Dp, val primaryWidth:
 private fun LazyListScope.upNext(
     app: AppState, state: WatchState, palette: ArtworkPalette, rows: Boolean,
     filter: WatchQueueFilter = WatchQueueFilter.ALL, onFilter: (WatchQueueFilter) -> Unit = {},
+    reorder: Boolean = false, drag: RelatedReorder? = null,
     items: LazyListScope.() -> Unit,
 ) {
     when {
@@ -449,7 +473,9 @@ private fun groupRelated(related: List<Item>, rows: Boolean): List<List<Item>> {
     return groups
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(groups: List<List<Item>>, palette: ArtworkPalette) {
+private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(
+    groups: List<List<Item>>, palette: ArtworkPalette, reorder: Boolean, drag: RelatedReorder?,
+) {
     groups.forEachIndexed { i, group ->
         val first = group.first()
         if (first is Video && first.isShort) {
@@ -461,9 +487,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.relatedItems(groups: 
             }
         } else {
             item(key = "rel:${first.id}", contentType = first::class.simpleName) {
-                Box(feedItem()) {
-                    if (first is Video) VideoRow(first, titleColor = palette.onBackground, metaColor = palette.onBackgroundVariant, thumbWidth = 150.dp)
-                    else ItemRow(first)
+                val video = first as? Video
+                val id = video?.id.orEmpty()
+                val canReorder = reorder && drag != null && video != null && id.isNotBlank() && !video.isShort && !video.isUpcoming
+                val rowModifier = if (canReorder) drag.rowModifier(id) else Modifier
+                Box(feedItem().then(rowModifier)) {
+                    if (video != null) {
+                        VideoRow(
+                            video,
+                            titleColor = palette.onBackground,
+                            metaColor = palette.onBackgroundVariant,
+                            thumbWidth = 150.dp,
+                            trailing = if (canReorder) {
+                                {
+                                    val handleDrag = drag
+                                    Icon(
+                                        OrielIcons.DragHandle,
+                                        "Move",
+                                        tint = palette.onBackgroundVariant,
+                                        modifier = Modifier.then(handleDrag.handle(id)).size(44.dp).padding(10.dp),
+                                    )
+                                }
+                            } else null,
+                        )
+                    } else ItemRow(first)
                 }
             }
         }

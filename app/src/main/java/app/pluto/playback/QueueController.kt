@@ -85,6 +85,8 @@ class QueueController(
     private var extendTried: Pair<String, Long>? = null
     /** The speed play() last set; the player's differing from it means the user chose another. */
     private var appliedSpeed: Float? = null
+    /** The watch page's Next order, consumed one video at a time as playback advances. */
+    private var upNext: List<Video> = emptyList()
     private var saveJob: Job? = null
     /** The active profile's saved queue: each profile comes back to what it was playing. */
     @Volatile
@@ -139,6 +141,7 @@ class QueueController(
         graph.telemetry.track("video_play", mapOf("short" to videos[startIndex.coerceIn(videos.indices)].isShort, "queue" to (videos.size > 1), "shuffle" to shuffle))
         extending?.cancel()
         extendTried = null
+        upNext = emptyList()
         _context.value = context
         player.shuffleModeEnabled = shuffle
         val start = if (shuffle && startIndex == 0) videos.indices.random() else startIndex.coerceIn(videos.indices)
@@ -188,6 +191,46 @@ class QueueController(
         player.addMediaItems(videos.map(::item))
     }
 
+    /** Replaces the Next order used by Autoplay and the Next button. */
+    fun setUpNext(videos: List<Video>) {
+        upNext = videos.filter(::eligible).distinctBy { it.id }
+    }
+
+    /** Takes the watch page's initial Next order only when playback has no order waiting yet. */
+    fun seedUpNext(videos: List<Video>) {
+        if (upNext.isEmpty()) setUpNext(videos)
+    }
+
+    /** Skips ahead, first lining up the watch page's next ordered video when the queue has none. */
+    fun next() {
+        if (!player.hasNextMediaItem()) appendNextUpNext()
+        if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+    }
+
+    private fun eligible(video: Video) = !video.isShort && !video.isUpcoming && video.id.isNotBlank()
+
+    /** The first ordered video not already around the current one in the player's timeline. */
+    private fun takeUpNext(): Video? {
+        if (upNext.isEmpty()) return null
+        val queued = HashSet<String>()
+        queued += player.currentMediaItem?.mediaId.orEmpty()
+        for (i in 0 until player.mediaItemCount) queued += player.getMediaItemAt(i).mediaId
+        val index = upNext.indexOfFirst { it.id !in queued }
+        if (index < 0) {
+            upNext = emptyList()
+            return null
+        }
+        val next = upNext[index]
+        upNext = upNext.filterIndexed { i, _ -> i != index }
+        return next
+    }
+
+    private fun appendNextUpNext(): Boolean {
+        val next = takeUpNext() ?: return false
+        player.addMediaItems(listOf(item(next)))
+        return true
+    }
+
     // ---- continuing ----------------------------------------------------------------------
 
     fun onTransition() = maybeExtend()
@@ -219,8 +262,10 @@ class QueueController(
                     append(after)
                     _context.value = ctx.copy(title = ctx.title ?: panel.title, isMix = panel.isMix)
                 }
-                // Autoplay only ever lines up one video, and only once the current one is the last.
+                // Autoplay follows the watch page's Next order first, then falls back to YouTube's recommendations
+                // once that order is exhausted.
                 remaining == 0 && graph.settings.current.autoplay -> {
+                    takeUpNext()?.let { next -> append(listOf(next)); return@launch }
                     val page = runCatching { withContext(Dispatchers.IO) { graph.yt.watch(last.id) } }.getOrNull() ?: return@launch
                     val recent = graph.library.watchedIds()
                     val queued = (0 until player.mediaItemCount).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
@@ -380,6 +425,7 @@ class QueueController(
         // Normally already empty; not if leaving ran out of time, and the last profile's queue mustn't become this one's.
         player.stop()
         player.clearMediaItems()
+        upNext = emptyList()
         held = false
         _context.value = QueueContext()
         _audioOnly.value = false

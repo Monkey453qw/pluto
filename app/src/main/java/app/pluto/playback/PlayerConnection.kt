@@ -332,6 +332,8 @@ class PlayerConnection(private val context: Context, private val graph: AppGraph
 
     fun playNext(videos: List<Video>) = withService { it.queue.playNext(videos) }
     fun addToQueue(videos: List<Video>) = withService { it.queue.addToQueue(videos) }
+    fun setUpNext(videos: List<Video>) = withService { it.queue.setUpNext(videos) }
+    fun seedUpNext(videos: List<Video>) = withService { it.queue.seedUpNext(videos) }
 
     fun togglePlay() = withController { c ->
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -342,7 +344,7 @@ class PlayerConnection(private val context: Context, private val graph: AppGraph
     fun pause() = controller?.pause()
     fun play() = withController { it.play() }
 
-    fun next() = withController { it.seekToNextMediaItem() }
+    fun next() = withService { it.queue.next() }
 
     /** Restarts the video past its first seconds, otherwise goes back one. */
     fun previous() = withController { c ->

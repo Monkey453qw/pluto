@@ -1,6 +1,8 @@
 package app.pluto.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -47,11 +50,17 @@ internal fun PlayerQuickMenu(app: AppState, menu: PlayerButton, onDismiss: () ->
     val chosen by connection.heightOverride.collectAsState()
     val audioOnly by connection.audioOnly.collectAsState()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 30.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize()
+                .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
+                .padding(horizontal = 30.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             val shape = RoundedCornerShape(26.dp)
             Column(
                 Modifier.widthIn(max = 300.dp).fillMaxWidth().heightIn(max = 440.dp)
                     .glassSurface(shape, panel = true).background(veil(), shape)
+                    .clickable(remember { MutableInteractionSource() }, null, onClick = {})
                     .verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             ) {
                 if (menu == PlayerButton.SPEED) {

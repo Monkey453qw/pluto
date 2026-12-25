@@ -458,22 +458,25 @@ private fun PlayerPreviewFrame(
             }
         }
         Spacer(Modifier.weight(1f))
-        // Bottom: the custom bottom row, then time and the fullscreen button, then the scrub bar.
+        // Bottom: time, the custom buttons and the fullscreen button on one line, then the scrub bar.
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(
-                Modifier.fillMaxWidth().onGloballyPositioned { drag.bottomRowRect = it.boundsInRoot() }.padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                Modifier.fillMaxWidth().onGloballyPositioned { drag.bottomRowRect = it.boundsInRoot() }.padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (bottom.isEmpty()) EmptyRowHint("Bottom row", bottomHover) else bottom.forEach { btn ->
-                    EditableSlot(btn, EditorZone.BOTTOM, selected, drag, onSelect) { onCommitDrop() }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "0:00 / 0:00", style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.70f), modifier = Modifier.weight(1f),
+                    color = Color.White.copy(alpha = 0.70f),
                 )
+                Row(
+                    Modifier.weight(1f).padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (bottom.isEmpty()) EmptyRowHint("Bottom row", bottomHover) else bottom.forEach { btn ->
+                        EditableSlot(btn, EditorZone.BOTTOM, selected, drag, onSelect) { onCommitDrop() }
+                    }
+                }
                 OverlaySlot(
                     icon = if (landscape) OrielIcons.FullscreenExit else OrielIcons.Fullscreen,
                     label = if (landscape) "Portrait preview" else "Landscape preview",

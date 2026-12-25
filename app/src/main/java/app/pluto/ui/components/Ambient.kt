@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -78,7 +79,7 @@ fun AmbientLight(url: String?, page: Color, scrolled: () -> Float, modifier: Mod
         before = null
     }
     Spacer(
-        modifier.fillMaxSize().drawWithCache {
+        modifier.fillMaxSize().clipToBounds().drawWithCache {
             val h = minOf(size.width * 1.5f, size.height)
             val out = Brush.verticalGradient(0f to page.copy(alpha = 0f), 0.28f to page.copy(alpha = 0f), 0.62f to page.copy(alpha = 0.62f), 1f to page, endY = h)
             val spread = IntSize((size.width * 1.2f).toInt(), (h * 1.05f).toInt())
