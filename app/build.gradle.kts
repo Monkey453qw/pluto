@@ -118,8 +118,7 @@ android {
         abortOnError = true
         warningsAsErrors = true
         // Dependabot handles version updates; a new upstream release must not break validation.
-        // Nuvio's playback networking intentionally accepts self-signed stream certificates.
-        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "TrustAllX509TrustManager")
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
         checkReleaseBuilds = false
     }
 
