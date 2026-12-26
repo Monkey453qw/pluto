@@ -1,5 +1,3 @@
-<p align="center"><img src="assets/hero-ui.webp" alt="Pluto UI: Home, Settings, comments and the Watch page on four phones."></p>
-
 <p align="center"><img src="assets/hero-brand.webp" alt="Pluto: the glowing sphere icon and the Pluto wordmark."></p>
 
 # Pluto
@@ -11,6 +9,8 @@ Pluto is a YouTube client for Android with a liquid glass interface. It is a for
 **[Get the latest release](https://github.com/Monkey453qw/pluto/releases/latest)** · Android 10 or newer · Free, GPL-3.0, no ads
 
 Pluto is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), with its own name, icon, app ID and features. It is not affiliated with, endorsed by or connected to YouTube or Google.
+
+<p align="center"><img src="assets/hero-ui.webp" alt="Pluto UI: Home, Settings, comments and the Watch page on four phones."></p>
 
 ## Install
 
