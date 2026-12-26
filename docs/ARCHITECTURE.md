@@ -1,0 +1,71 @@
+# Architecture and change map
+
+Oriel is an Android client, not a hosted service. Start with [SCOPE.md](SCOPE.md),
+[../PRIVACY.md](../PRIVACY.md) and [../CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Ownership
+
+| Area | Entry points | Tests |
+| --- | --- | --- |
+| YouTube pages, parsing and models | [YouTube.kt](../core/src/main/kotlin/app/pluto/core/YouTube.kt), [parsers](../core/src/main/kotlin/app/pluto/core/parse/), [models](../core/src/main/kotlin/app/pluto/core/model/) | [core tests](../core/src/test/kotlin/app/pluto/core/) |
+| Stream resolution | [StreamResolver.kt](../core/src/main/kotlin/app/pluto/core/stream/StreamResolver.kt) | core stream tests; opt-in live playback tests |
+| Dependency wiring and shared HTTP client | [AppGraph.kt](../app/src/main/java/app/pluto/AppGraph.kt) | [security tests](../app/src/test/java/app/pluto/security/), [CredentialGuardTest.kt](../core/src/test/kotlin/app/pluto/core/net/CredentialGuardTest.kt) |
+| Playback and queue | [PlaybackService.kt](../app/src/main/java/app/pluto/playback/PlaybackService.kt), [PlayerConnection.kt](../app/src/main/java/app/pluto/playback/PlayerConnection.kt), [QueueController.kt](../app/src/main/java/app/pluto/playback/QueueController.kt) | [playback tests](../app/src/test/java/app/pluto/playback/) |
+| UI and feed state | [OrielRoot.kt](../app/src/main/java/app/pluto/ui/OrielRoot.kt), [TabDeck.kt](../app/src/main/java/app/pluto/ui/TabDeck.kt) (the kept tab pages), [AppState.kt](../app/src/main/java/app/pluto/ui/AppState.kt), [FeedModel.kt](../app/src/main/java/app/pluto/ui/screens/FeedModel.kt) | [UI tests](../app/src/test/java/app/pluto/ui/) |
+| Player sheet and watch page | [PlayerHost.kt](../app/src/main/java/app/pluto/ui/player/PlayerHost.kt) (sheet, floating window, gestures), [MiniBar.kt](../app/src/main/java/app/pluto/ui/player/MiniBar.kt) (the collapsed bar), [VideoPlayer.kt](../app/src/main/java/app/pluto/ui/player/VideoPlayer.kt) (controls), [WatchContent.kt](../app/src/main/java/app/pluto/ui/player/WatchContent.kt), [WatchModel.kt](../app/src/main/java/app/pluto/ui/player/WatchModel.kt), [CommentsModel.kt](../app/src/main/java/app/pluto/ui/player/CommentsModel.kt) (shared with Shorts) | PlayerGestureTest, MiniPlayerTest, ScreenshotTest |
+| Shared UI | [components](../app/src/main/java/app/pluto/ui/components/) (top bar in Chrome.kt, tab bar in FloatingTabBar.kt, sheets in Sheets.kt and their rows in SheetRows.kt, controls, video cards in FeedCards.kt and their rows in Mosaic.kt), [screens/Scaffold.kt](../app/src/main/java/app/pluto/ui/screens/Scaffold.kt) (page chrome), [theme](../app/src/main/java/app/pluto/ui/theme/), [glass](../app/src/main/java/app/pluto/ui/glass/) (`backdrop/` is vendored), [Adaptive.kt](../app/src/main/java/app/pluto/ui/Adaptive.kt) (tablet layout), [Routes.kt](../app/src/main/java/app/pluto/ui/navigation/Routes.kt) | screenshot tests in [UI tests](../app/src/test/java/app/pluto/ui/) |
+| Media sources | [StreamDataSources.kt](../app/src/main/java/app/pluto/playback/StreamDataSources.kt), [AdaptiveSources.kt](../app/src/main/java/app/pluto/playback/AdaptiveSources.kt) (Auto's HLS ladder), [SabrDataSource.kt](../app/src/main/java/app/pluto/playback/SabrDataSource.kt), [Abr.kt](../app/src/main/java/app/pluto/playback/Abr.kt) (bandwidth, buffering), [WatchReporter.kt](../app/src/main/java/app/pluto/playback/WatchReporter.kt) (history pings) | [playback tests](../app/src/test/java/app/pluto/playback/) |
+| Persistence and account storage | [data](../app/src/main/java/app/pluto/data/) (notification choices in NotificationRules.kt), [Stored.kt](../app/src/main/java/app/pluto/util/Stored.kt), [AtomicJson.kt](../app/src/main/java/app/pluto/util/AtomicJson.kt) | [data tests](../app/src/test/java/app/pluto/data/), [invented storage fixtures](../app/src/test/resources/stored/) |
+| Diagnostics | [CrashLog.kt](../app/src/main/java/app/pluto/util/CrashLog.kt), [Scrubber.kt](../app/src/main/java/app/pluto/util/Scrubber.kt), [ProblemReport.kt](../app/src/main/java/app/pluto/util/ProblemReport.kt) | [util tests](../app/src/test/java/app/pluto/util/) |
+| Verified app updates | [update](../app/src/main/java/app/pluto/update/) | [update tests](../app/src/test/java/app/pluto/update/) |
+
+## Data flow and boundaries
+
+Compose screens consume app state and feed models. `AppGraph` wires the API client, stores,
+network monitoring and diagnostics. `core` owns API access, parsing and stream resolution;
+it is a JVM module and must not depend on Android UI, Context or app classes. `app` depends
+on `core`, owns Android storage, and supplies the playback service and Media3 data sources.
+`PlayerConnection` connects UI controls to the media session; avoid making a second player
+in a screen. Check existing state owners before adding another cache or coroutine scope.
+
+Accounts are profiles (`data/ProfileStore.kt`): the Guest and each account signed in here, each
+with its own directory under `files/profiles/`, sealed cookie and visitor ID. `AccountManager`
+owns which one is in use and switches between them; `graph.library` is an `ActiveLibrary` that
+follows the switch. Work that outlives a frame (syncs, mirrors to YouTube, watch-time reports)
+captures `AccountManager.epoch` when it starts and drops its result once the epoch has moved, so
+nothing of one account is written to, or sent as, another.
+
+Parsed page caching lives in `core`'s `PageCache`; disk pages live in `data/PageDiskCache.kt`.
+Every page request goes through `core`'s `net/Link.kt`, which asks again on a spare connection when
+one goes silent and measures how soon YouTube answers. `data/Connection.kt` is the only thing that
+retries while YouTube can't be reached; anything that failed waits on it. Fetching ahead of the
+reader (`data/Ahead.kt`, `PlayerConnection.warmAhead`) happens only while it says there's room.
+The opening of a video likely to be tapped is loaded by `playback/ReadyVideos.kt`, in the main player's own
+pipeline; the Shorts player is made ahead by `ui/screens/ShortsStandby.kt`.
+Playback byte caches live in `playback/MediaCaches.kt` and stay private. Persisted user data
+has migration rules in CONTRIBUTING; disposable cached pages use a cache version instead.
+
+Network credentials must stay behind the credential guard. Diagnostics pass through the
+existing scrubber before writing; do not add raw HTTP logging to debug a failure. Crash reports
+stay local unless the user shares them. Read PRIVACY before changing any outbound reporting.
+
+## Terms
+
+- **Ladder, rung:** the HLS variants YouTube offers for a video, and one of them. Auto quality plays the ladder.
+- **SABR:** YouTube's server-driven streaming protocol, the alternative to classic googlevideo URLs.
+- **Warm-up:** the first seconds in which a freshly issued stream URL answers 403.
+- **Liquid glass, liquid motion:** the backdrop-sampling material in `ui/glass`, and the stretch-and-settle
+  animation in `ui/theme/Liquid.kt`. Each has its own setting.
+- **The mock:** [design/liquid/index.html](../design/liquid/index.html), which the liquid motion code follows.
+
+## Choosing verification
+
+Use invented parser fixtures for response-shape changes, storage migration fixtures for persisted
+models, coroutine tests for feed/cache races, and Robolectric UI tests for navigation and gestures.
+UI work follows [DESIGN.md](DESIGN.md). Live tests require explicit opt-in and network access;
+offline tests and fake decoders cannot prove device playback, audio, rendering or thermal behavior.
+Use the [targeted commands](QA.md#targeted-feedback) during iteration.
+
+Run `scripts/verify.sh` before handoff. Test HTML reports are under each module's
+`build/reports/tests/`; lint reports are under `app/build/reports/`, and recorded screenshots
+under `app/build/screenshots/`. CI uploads reports even when verification fails.
