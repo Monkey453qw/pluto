@@ -1,4 +1,6 @@
-<p align="center"><img src="assets/hero.webp" alt="Pluto: a fluid, open-source YouTube client for Android."></p>
+<p align="center"><img src="assets/hero-ui.webp" alt="Pluto UI: Home, Settings, comments and the Watch page on four phones."></p>
+
+<p align="center"><img src="assets/hero-brand.webp" alt="Pluto: the glowing sphere icon and the Pluto wordmark."></p>
 
 # Pluto
 
