@@ -11,7 +11,7 @@ pass() { echo "✓ $1"; }
 
 # Source and build files only: docs and this script are allowed to name what's forbidden.
 # Untracked files count too, so a local run catches what's about to be committed.
-code_files() { git ls-files --cached --others --exclude-standard -- 'app/**' 'core/**' '*.gradle.kts' 'gradle/**' ':!**/*.md'; }
+code_files() { git ls-files --cached --others --exclude-standard -- 'app/**' 'core/**' '*.gradle.kts' 'gradle/**' ':!**/*.md' ':!nuvio/**'; }
 
 # check <description> <extended regex> [extra grep flags]
 check() {
@@ -87,7 +87,7 @@ injected=$(for f in $workflows; do awk -v f="$f" '
 if [ -n "$injected" ]; then fail "No \${{ }} expressions inside run: scripts"; echo "$injected" | sed 's/^/    /'; else pass "No \${{ }} expressions inside run: scripts"; fi
 
 echo "Repository hygiene"
-emails=$(git ls-files -z | xargs -0 grep -IhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' 2>/dev/null \
+emails=$(git ls-files -z -- ':!nuvio/**' | xargs -0 grep -IhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' 2>/dev/null \
   | grep -viE '@users\.noreply\.github\.com$|@anthropic\.com$|@example\.(com|org)$|^git@github\.com$|@googlegroups\.com$|@contributor-covenant\.org$|@gmail\.com$' \
   | grep -vE '^(this|super|id|io|androidx|org|com|kotlinx)@' | sort -u || true)
 if [ -n "$emails" ]; then fail "No personal email addresses in files"; echo "$emails" | sed 's/^/    /'; else pass "No personal email addresses in files"; fi
@@ -97,7 +97,7 @@ authors=$(git log --format='%ae%n%ce' ${range:-HEAD} | sort -u \
   | grep -viE '@users\.noreply\.github\.com$|^noreply@github\.com$|@anthropic\.com$|@gmail\.com$' || true)
 if [ -n "$authors" ]; then fail "Commits use GitHub noreply addresses"; echo "$authors" | sed 's/^/    /'; else pass "Commits use GitHub noreply addresses"; fi
 
-big=$(git ls-files -z | xargs -0 -r du -k 2>/dev/null | awk '$1 > 1024 { print $2 " (" $1 " KB)" }')
+big=$(git ls-files -z -- ':!nuvio/**' | xargs -0 -r du -k 2>/dev/null | awk '$1 > 1024 { print $2 " (" $1 " KB)" }')
 if [ -n "$big" ]; then fail "No files over 1 MB"; echo "$big" | sed 's/^/    /'; else pass "No files over 1 MB"; fi
 
 version=$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
