@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Pluto" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Pluto.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_night</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_pluto_splash_blank</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/splash_night</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
+        <item name="postSplashScreenTheme">@style/Theme.Pluto</item>
+    </style>
+</resources>

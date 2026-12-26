@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind the first frame: the page colour, so light mode doesn't open on black. -->
+    <color name="background">#FFFFFFFF</color>
+    <!-- The night sky the Flow splash is drawn on, so the system splash hands over without a flash. -->
+    <color name="splash_night">#FF08061A</color>
+</resources>

@@ -1,0 +1,119 @@
+name: Pluto release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.1.0 (must match versionName)"
+        required: true
+        default: "v1.1.0"
+      notes:
+        description: "What's new text for this release (shown in the app)"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: pluto-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: "platforms;android-37.1 build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "KEYSTORE_BASE64 is not set"; exit 1; }
+          umask 077
+          dir="$RUNNER_TEMP/signing"
+          mkdir -p "$dir"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$dir/release.p12"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\nstoreType=PKCS12\n' \
+            "$dir/release.p12" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$dir/keystore.properties"
+          echo "ORIEL_SIGNING_PROPERTIES=$dir/keystore.properties" >> "$GITHUB_ENV"
+      - name: Test
+        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest
+      - name: Build
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Collect the APK
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p dist
+          apk="app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          [ -f "$apk" ] || { echo "no arm64-v8a release APK"; exit 1; }
+          version="${TAG#v}"
+          built=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          [ "$built" = "$version" ] || { echo "tag $TAG does not match versionName $built"; exit 1; }
+          name="Pluto-$version-arm64-v8a.apk"
+          cp "$apk" "dist/$name"
+          (cd dist && sha256sum *.apk | tee SHA256SUMS.txt)
+          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs "dist/$name"
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/signing"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pluto-apk
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pluto-apk
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          version="${TAG#v}"
+          notes="$NOTES"
+          [ -n "$notes" ] || notes="$version is here. This build installs over your current Pluto and keeps your data."
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" --clobber "dist/Pluto-$version-arm64-v8a.apk" dist/SHA256SUMS.txt
+            if [ -n "$NOTES" ]; then gh release edit "$TAG" --repo "$REPO" --title "Pluto $version" --notes "$notes"; fi
+          else
+            gh release create "$TAG" --repo "$REPO" --title "Pluto $version" --notes "$notes" "dist/Pluto-$version-arm64-v8a.apk" dist/SHA256SUMS.txt
+          fi

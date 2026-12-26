@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # Runs as bash -eo pipefail.
+    shell: bash
+
+jobs:
+  # Builds and signs. Holds the signing key, so it gets a read-only token and publishes nothing.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Its protection rules (only v* tags, the maintainer's approval) gate the signing secrets.
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "Tag $GITHUB_REF_NAME points at a commit that isn't on main"; exit 1; }
+      - name: Tag matches versionName
+        id: version
+        run: |
+          version=$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME doesn't match versionName $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: versionCode is higher than the last release's
+        run: |
+          code=$(sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
+          last=$(git tag --list 'v*' --sort=-creatordate | { grep -vx "$GITHUB_REF_NAME" || true; } | head -1)
+          if [ -n "$last" ]; then
+            prev=$(git show "$last:app/build.gradle.kts" | sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p')
+            [ "$code" -gt "$prev" ] || { echo "versionCode $code isn't higher than $last's $prev"; exit 1; }
+          fi
+      - run: scripts/check-guardrails.sh
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: "platforms;android-37.1 build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # No cache: a release is built only from what this commit says.
+          cache-disabled: true
+      - name: Test
+        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "KEYSTORE_BASE64 is not set; refusing to publish an unsigned release"; exit 1; }
+          # Outside the checkout, readable only by this user, so nothing can pick it up as a build input or artifact.
+          umask 077
+          dir="$RUNNER_TEMP/signing"
+          mkdir -p "$dir"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$dir/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$dir/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$dir/keystore.properties"
+          echo "ORIEL_SIGNING_PROPERTIES=$dir/keystore.properties" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          APTABASE_KEY: ${{ secrets.APTABASE_KEY }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/signing"
+      - name: Signed with the release key
+        env:
+          # SHA-256 of the release signing certificate (public; every published APK carries it).
+          RELEASE_CERT_SHA256: 6e462a636f6f0abfc24f7811ed20fb80af9b1771a131da6a3cb9cc785e01586f
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          apksigner="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
+          mkdir dist
+          for abi in universal arm64-v8a armeabi-v7a x86_64 x86; do
+            apk="dist/Oriel-$VERSION-$abi.apk"
+            cp "app/build/outputs/apk/release/app-$abi-release.apk" "$apk"
+            certs=$("$apksigner" verify --print-certs "$apk")
+            signers=$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' <<< "$certs" || true)
+            grep -qx "Signer #1 certificate SHA-256 digest: $RELEASE_CERT_SHA256" <<< "$certs" && [ "$signers" -eq 1 ] \
+              || { echo "$apk isn't signed with the release key alone"; exit 1; }
+          done
+          (cd dist && sha256sum *.apk) > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Attests and drafts the release. Runs no build code, so its write token and OIDC token never
+  # meet a Gradle plugin.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Checksums match what was built
+        run: cd dist && sha256sum -c SHA256SUMS.txt
+      - name: Build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.apk
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+          # The app shows a release's notes up to this heading.
+          notes="## Download
+
+          Most phones: **arm64-v8a**. Older 32-bit phones: armeabi-v7a. Not sure: **universal** runs on any device.
+
+          SHA-256 of each file:
+
+          \`\`\`
+          $(cat dist/SHA256SUMS.txt)
+          \`\`\`
+
+          To check a file was built from this tag by this repository's release workflow:
+          \`gh attestation verify Oriel-$VERSION-arm64-v8a.apk -R $GH_REPO\`
+
+          Every Oriel APK is signed with the same certificate, SHA-256
+          \`6e:46:2a:63:6f:6f:0a:bf:c2:4f:78:11:ed:20:fb:80:af:9b:17:71:a1:31:da:6a:3c:b9:cc:78:5e:01:58:6f\`
+          (\`apksigner verify --print-certs\`). Don't install one signed with anything else."
+          gh release create "$GITHUB_REF_NAME" dist/*.apk dist/SHA256SUMS.txt --draft "${prerelease[@]}" \
+            --title "Oriel $VERSION" --notes "$notes"
