@@ -75,11 +75,7 @@ class FramedVideoTest {
         playUntilPosition(player, 1, 500)
         assertNotEquals("b", framed.id)
         picture(true)
-        var positionMs = 1_500L
-        while (framed.id != "b" && positionMs <= 6_000L) {
-            playUntilPosition(player, 1, positionMs)
-            positionMs += 500
-        }
+        runUntilPlaybackState(player, Player.STATE_ENDED)
         assertEquals("b", framed.id)
     }
 
