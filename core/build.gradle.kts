@@ -8,7 +8,10 @@ kotlin {
 }
 
 dependencies {
-    api("com.github.MetrolistGroup.innertubex:innertubex:v0.10.0")
+    api("com.github.MetrolistGroup.innertubex:innertubex:v0.10.0") {
+        // The embedded Nuvio layer bundles its own patched QuickJS Android library.
+        exclude(group = "io.github.dokar3", module = "quickjs-kt-android")
+    }
     api("io.ktor:ktor-client-okhttp:3.6.2")
     api("io.ktor:ktor-client-content-negotiation:3.6.2")
     api("io.ktor:ktor-serialization-kotlinx-json:3.6.2")
