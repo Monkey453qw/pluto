@@ -205,7 +205,7 @@ internal object NuvioExoPlayerPerformanceHelper {
         }
         Log.i(TAG, "native load control targetMb=$targetBufferMb backBufferMs=$backBufferMs")
         return DefaultLoadControl.Builder()
-            .setAllocator(DefaultAllocator(true, ALLOCATOR_SEGMENT_SIZE, 64, true))
+            .setAllocator(DefaultAllocator(true, ALLOCATOR_SEGMENT_SIZE, 64))
             .setTargetBufferBytes(targetBufferBytes)
             .setBufferDurationsMs(
                 minBufferMs,
