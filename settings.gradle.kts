@@ -28,3 +28,9 @@ dependencyResolutionManagement {
 rootProject.name = "Pluto"
 include(":core")
 include(":app")
+
+includeBuild("nuvio") {
+    dependencySubstitution {
+        substitute(module("com.nuvio:composeApp")).using(project(":composeApp"))
+    }
+}

@@ -99,6 +99,17 @@ android {
             excludes += setOf("META-INF/INDEX.LIST", "META-INF/DEPENDENCIES", "META-INF/*.kotlin_module", "META-INF/versions/9/previous-compilation-data.bin")
             pickFirsts += setOf("META-INF/LICENSE.md", "META-INF/LICENSE.txt", "META-INF/NOTICE.md")
         }
+        jniLibs {
+            useLegacyPackaging = true
+            pickFirsts += listOf(
+                "lib/*/libc++_shared.so",
+                "lib/*/libavcodec.so",
+                "lib/*/libavutil.so",
+                "lib/*/libswscale.so",
+                "lib/*/libswresample.so"
+            )
+            excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
+        }
     }
 
     lint {
@@ -153,6 +164,7 @@ composeCompiler {
 
 dependencies {
     implementation(project(":core"))
+    implementation("com.nuvio:composeApp")
 
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
