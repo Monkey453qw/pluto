@@ -287,13 +287,11 @@ val isAmbiguousAndroidPackageTask = requestedGradleTasks.any { taskName ->
         taskName.startsWith("assemble") ||
         taskName.startsWith("bundle")
 } && requestedAndroidDistributions.isEmpty()
-require(configuredAndroidDistribution != null || !isAmbiguousAndroidPackageTask) {
-    "Set -Pnuvio.android.distribution=full|playstore for aggregate Android assemble/bundle tasks."
-}
+
 val androidDistribution = (
     configuredAndroidDistribution
         ?: requestedAndroidDistributions.singleOrNull()
-        ?: "playstore"
+        ?: "full"
     ).trim().lowercase()
 require(androidDistribution == "playstore" || androidDistribution == "full") {
     "nuvio.android.distribution must be 'playstore' or 'full'."
