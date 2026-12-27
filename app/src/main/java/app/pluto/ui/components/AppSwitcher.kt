@@ -53,9 +53,6 @@ import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.Sp
 
-/** The two apps that live in Pluto: YouTube (Pluto itself) and Movies (the bundled player). */
-enum class PlutoApp { YouTube, Movies }
-
 /**
  * The app wordmark in the Home header. Its arrow opens a small glass menu that switches
  * between YouTube (Pluto) and Movies, the same way the topic box drops its list down.
