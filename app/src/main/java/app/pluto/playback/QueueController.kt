@@ -305,33 +305,35 @@ class QueueController(
     /** Picks a height and remembers it; null goes back to the network setting (Auto). */
     fun setHeight(height: Int?) {
         val previous = _heightOverride.value
-        if (previous == height) {
-            graph.settings.update { if (it.lastQualityHeight == height) it else it.copy(lastQualityHeight = height) }
-            return
-        }
+        rememberLastQuality(height)
+        if (previous == height) return
         _heightOverride.value = height
-        graph.settings.update { if (it.lastQualityHeight == height) it else it.copy(lastQualityHeight = height) }
-        if (_audioOnly.value) {
-            qualitySwitch.cancel()
-            rebuild()
-            return
-        }
+        if (_audioOnly.value) return cancelAndRebuild()
         val current = player.currentMediaItem
         val video = MediaItems.video(current)
         val target = video?.let(::item)
-        if (current != null && target != null && target.localConfiguration?.uri == current.localConfiguration?.uri) {
-            qualitySwitch.cancel()
-            return
-        }
-        if (current != null && target != null && video != null && !video.isLive &&
-            MediaItems.kind(current) != MediaItems.KIND_HLS &&
-            player.playbackState == Player.STATE_READY && player.playWhenReady
-        ) {
-            qualitySwitch.start(current, previous, height, target)
-        } else {
-            qualitySwitch.cancel()
-            rebuild()
-        }
+        if (isSameTrack(current, target)) return qualitySwitch.cancel()
+        if (canSwitchInPlace(current, video)) qualitySwitch.start(current!!, previous, height, target!!) else cancelAndRebuild()
+    }
+
+    /** Keeps the last picked quality as a global preference, shared by every video and network. */
+    private fun rememberLastQuality(height: Int?) {
+        graph.settings.update { if (it.lastQualityHeight == height) it else it.copy(lastQualityHeight = height) }
+    }
+
+    private fun cancelAndRebuild() {
+        qualitySwitch.cancel()
+        rebuild()
+    }
+
+    private fun isSameTrack(current: MediaItem?, target: MediaItem?): Boolean =
+        current != null && target != null && target.localConfiguration?.uri == current.localConfiguration?.uri
+
+    /** True when the playing on-demand video can move to the new quality in place. */
+    private fun canSwitchInPlace(current: MediaItem?, video: Video?): Boolean {
+        if (current == null || video == null || video.isLive) return false
+        if (MediaItems.kind(current) == MediaItems.KIND_HLS) return false
+        return player.playbackState == Player.STATE_READY && player.playWhenReady
     }
 
     /** Rebuilds every queued item for the new mode, keeping the position of the current one. */
