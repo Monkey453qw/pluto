@@ -11,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.network.ServerConfigurationStorage
 import com.nuvio.app.core.diagnostics.SentryInitializer
@@ -95,7 +94,6 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
         applyEdgeToEdge()
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
@@ -173,11 +171,6 @@ open class MainActivity : AppCompatActivity() {
 
         var loadingAnimation = false
         val launchIcon = AppIconOption.fromPlatformName(intent?.component?.className?.substringAfterLast('.'))
-        splashScreen.setKeepOnScreenCondition { loadingAnimation }
-        splashScreen.setOnExitAnimationListener {
-            it.remove()
-            applyEdgeToEdge()
-        }
         setContent {
             CompositionLocalProvider(
                 LocalLaunchAnimationLoading provides { loadingAnimation = it },

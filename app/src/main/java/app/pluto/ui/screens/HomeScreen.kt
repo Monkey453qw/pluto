@@ -44,10 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pluto.R
 import app.pluto.core.YouTube
@@ -60,6 +57,7 @@ import app.pluto.ui.LocalAppState
 import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.PageWidth
 import app.pluto.ui.components.ActionPill
+import app.pluto.ui.components.AppSwitcher
 import app.pluto.ui.components.CARD_CORNER
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.LocalAmbient
@@ -68,6 +66,7 @@ import app.pluto.ui.components.Mosaic
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.PillSize
+import app.pluto.ui.components.PlutoApp
 import app.pluto.ui.components.TopicBar
 import app.pluto.ui.components.cardSkeletons
 import app.pluto.ui.components.feedShelves
@@ -264,13 +263,7 @@ private fun HomeHeader(chips: List<Chip>, incognito: Boolean, onSelect: (Chip) -
             },
         )
         Spacer(Modifier.width(8.dp))
-        Text(
-            "Pluto",
-            fontFamily = FontFamily(Font(R.font.sk_pupok)),
-            fontSize = 25.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
+        AppSwitcher(PlutoApp.YouTube, onPick = {})
         if (incognito) IncognitoBadge()
         Spacer(Modifier.weight(1f))
         TopicBar(chips, onSelect = onSelect)
