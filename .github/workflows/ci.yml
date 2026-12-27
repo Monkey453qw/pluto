@@ -107,5 +107,5 @@ jobs:
         with:
           name: pluto-arm64-release
           path: app/build/outputs/apk/release/app-arm64-v8a-release.apk
-          if-no-files-found: warning
+          if-no-files-found: warn
           retention-days: 14
