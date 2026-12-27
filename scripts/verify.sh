@@ -8,4 +8,4 @@ python3 -B -m unittest discover -s scripts -p 'test_*.py'
 python3 scripts/check-no-new-debt.py
 ./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :core:test :app:testDebugUnitTest
 ./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' detekt :app:lintDebug
-./gradlew '-Dorg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8' :app:assembleDebug
+./gradlew '-Dorg.gradle.jvmargs=-Xmx8g -Dfile.encoding=UTF-8' :app:assembleDebug
