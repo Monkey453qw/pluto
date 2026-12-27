@@ -186,6 +186,10 @@ fun ReportSheet(app: AppState, request: ReportRequest, onDismiss: () -> Unit) {
                     .putExtra(Intent.EXTRA_TEXT, ProblemReport.compose(input()))
                 close { runCatching { context.startActivity(Intent.createChooser(send, "Share problem report")) } }
             })
+            ActionPill("Copy report", OrielIcons.Copy, enabled = ready, modifier = Modifier.fillMaxWidth(), onClick = {
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Pluto problem report", ProblemReport.compose(input())))
+                close { app.notice("Report copied to the clipboard.") }
+            })
         }
     }
 }

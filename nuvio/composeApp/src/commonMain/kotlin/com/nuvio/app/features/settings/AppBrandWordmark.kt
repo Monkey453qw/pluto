@@ -5,7 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,11 +36,12 @@ internal fun AppBrandWordmark(
 ) {
     Text(
         text = "muv.io",
-        modifier = modifier,
+        // SK Pupok has deep descenders; a fixed parent height would crop the bottom of the wordmark.
+        modifier = modifier.wrapContentHeight(unbounded = true, align = Alignment.CenterVertically),
         color = MaterialTheme.colorScheme.onBackground,
         fontFamily = FontFamily(Font(Res.font.sk_pupok)),
         fontSize = 34.sp,
-        lineHeight = 42.sp,
+        lineHeight = 46.sp,
         maxLines = 1,
     )
 }

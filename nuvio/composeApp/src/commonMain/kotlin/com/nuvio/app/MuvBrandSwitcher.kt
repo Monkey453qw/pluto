@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.Menu
+import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.returnToYouTubeApp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.sk_pupok
@@ -56,20 +56,21 @@ internal fun MuvBrandSwitcher(modifier: Modifier = Modifier) {
                 lineHeight = 16.sp,
             )
         }
-        DropdownMenu(
+        Menu(
             expanded = open,
             onDismissRequest = { open = false },
         ) {
-            DropdownMenuItem(
-                text = { Text("YouTube") },
+            MenuItem(
+                text = "YouTube",
                 onClick = {
                     open = false
                     returnToYouTubeApp()
                 },
             )
-            DropdownMenuItem(
-                text = { Text("Movies") },
+            MenuItem(
+                text = "Movies",
                 onClick = { open = false },
+                selected = true,
             )
         }
     }

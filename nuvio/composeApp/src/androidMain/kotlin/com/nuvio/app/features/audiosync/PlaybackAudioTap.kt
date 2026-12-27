@@ -6,7 +6,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -26,16 +25,28 @@ internal interface PlaybackPcmListener {
  * modified; passthrough/offloaded (still encoded) audio is ignored.
  */
 internal class PlaybackAudioTap(
-    sink: AudioSink,
+    private val sink: AudioSink,
     private val listener: PlaybackPcmListener,
-) : ForwardingAudioSink(sink) {
+) : AudioSink by sink {
     private var pcmFormat: Format? = null
     private var outputStreamOffsetUs = 0L
     private var pendingBuffer: ByteBuffer? = null
     private val pcmClock = PcmTimestampTracker()
     private var mono = FloatArray(0)
 
+    // Delegation instead of ForwardingAudioSink: in media3 1.11 the legacy configure() there is
+    // final, so overriding it crashes with LinkageError. The AudioSinkConfig overload is the hook.
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        prepare(audioSinkConfig.format)
+        sink.configure(audioSinkConfig)
+    }
+
     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
+        prepare(inputFormat)
+        sink.configure(inputFormat, specifiedBufferSize, outputChannels)
+    }
+
+    private fun prepare(inputFormat: Format) {
         pcmFormat = inputFormat.takeIf {
             it.sampleMimeType == MimeTypes.AUDIO_RAW &&
                 (it.pcmEncoding == C.ENCODING_PCM_16BIT || it.pcmEncoding == C.ENCODING_PCM_FLOAT) &&
@@ -43,13 +54,12 @@ internal class PlaybackAudioTap(
         }
         pendingBuffer = null
         pcmClock.reset()
-        super.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
 
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
         this.outputStreamOffsetUs = outputStreamOffsetUs
         pcmClock.reset()
-        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+        sink.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
@@ -64,7 +74,7 @@ internal class PlaybackAudioTap(
                 // Never let sync analysis disturb playback.
             }
         }
-        val consumed = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        val consumed = sink.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         if (consumed) pendingBuffer = null
         return consumed
     }
@@ -72,13 +82,13 @@ internal class PlaybackAudioTap(
     override fun flush() {
         pendingBuffer = null
         pcmClock.reset()
-        super.flush()
+        sink.flush()
     }
 
     override fun handleDiscontinuity() {
         pendingBuffer = null
         pcmClock.reset()
-        super.handleDiscontinuity()
+        sink.handleDiscontinuity()
     }
 
     private fun tap(buffer: ByteBuffer, format: Format, reportedMediaTimeUs: Long) {

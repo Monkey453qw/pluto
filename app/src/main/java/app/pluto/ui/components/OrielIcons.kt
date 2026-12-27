@@ -140,6 +140,7 @@ object OrielIcons {
     val Delete = Icons.Rounded.Delete
     val Link = Icons.Rounded.Link
     val OpenExternal = Icons.AutoMirrored.Rounded.OpenInNew
+    val Copy = Icons.Rounded.ContentCopy
     val SignIn = Icons.AutoMirrored.Rounded.Login
     val Language = Icons.Rounded.Language
     val Heart = Icons.Rounded.Favorite
