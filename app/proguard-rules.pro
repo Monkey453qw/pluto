@@ -24,3 +24,8 @@
 -dontwarn org.openjsse.**
 -dontwarn java.lang.management.**
 -dontwarn javax.script.**
+
+# The bundled Movies code reaches many classes by name (plugins, JNI, serializers).
+-keep class com.nuvio.** { *; }
+-keep interface com.nuvio.** { *; }
+-dontwarn com.nuvio.**

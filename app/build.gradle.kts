@@ -69,7 +69,7 @@ android {
             // R8 is on for speed, not size: Compose runs measurably slower un-optimized.
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "../nuvio/composeApp/proguard-rules.pro")
             // Never the debug key: a debug-signed "release" installs, but can't be updated by the real one.
             signingConfig = signingConfigs.findByName("release")
         }
