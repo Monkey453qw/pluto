@@ -9,6 +9,7 @@ internal actual object AppIconPlatform {
     actual val requiresCloseConfirmation: Boolean = true
 
     private const val launcherPackage = "com.nuvio.app.launcher"
+    private const val defaultLauncherClass = "$launcherPackage.AppIconDefault"
     private val launcherComponents = AppIconOption.entries.map { option ->
         option.platformName to "$launcherPackage.${option.platformName ?: "AppIconDefault"}"
     }
@@ -29,87 +30,27 @@ internal actual object AppIconPlatform {
     fun initialize(context: Context) {
         val appContext = context.applicationContext
         this.context = appContext
-        restoreDefaultIfNeeded(appContext)
+        runCatching { applyIcon(appContext, defaultLauncherClass) }
     }
 
-    actual fun currentIconName(): String? {
-        val appContext = context ?: return null
-        return currentIconName(appContext)
-    }
+    actual fun currentIconName(): String? = null
 
-    fun currentLauncherIconResource(context: Context): Int {
-        val option = AppIconOption.fromPlatformName(currentIconName(context))
-        val resourceName = if (option == AppIconOption.ORIGINAL) {
-            "ic_launcher"
-        } else {
-            "ic_launcher_${option.key}"
-        }
-        return context.resources
-            .getIdentifier(resourceName, "mipmap", context.packageName)
-            .takeIf { it != 0 }
-            ?: com.nuvio.app.R.mipmap.ic_launcher
-    }
+    fun currentLauncherIconResource(context: Context): Int = com.nuvio.app.R.mipmap.ic_launcher
 
-    fun currentLauncherComponent(context: Context): ComponentName {
-        val currentName = currentIconName(context)
-        val className = launcherComponents.first { it.first == currentName }.second
-        return component(context, className)
-    }
+    fun currentLauncherComponent(context: Context): ComponentName = component(context, defaultLauncherClass)
 
-    private fun currentIconName(context: Context): String? {
-        val packageManager = context.packageManager
-        val explicitlyEnabled = launcherComponents.firstOrNull { (_, className) ->
-            packageManager.getComponentEnabledSetting(component(context, className)) ==
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        }
-        return explicitlyEnabled?.first
-    }
-
-    private fun restoreDefaultIfNeeded(context: Context) {
-        val packageManager = context.packageManager
-        val hasEnabledComponent = launcherComponents.any { (_, className) ->
-            packageManager.getComponentEnabledSetting(component(context, className)) ==
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        }
-        if (hasEnabledComponent) return
-
-        val defaultClass = launcherComponents.first { it.first == null }.second
-        if (
-            packageManager.getComponentEnabledSetting(component(context, defaultClass)) !=
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        ) {
-            return
-        }
-        packageManager.setComponentEnabledSetting(
-            component(context, defaultClass),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-    }
-
+    /** The original icon is always the active one; the setting was removed in 1.4.1. */
     actual suspend fun activateIcon(name: String?): Boolean {
         val appContext = context ?: return false
-        val selectedClass = launcherComponents.firstOrNull { it.first == name }?.second ?: return false
-        val packageManager = appContext.packageManager
+        return runCatching { applyIcon(appContext, defaultLauncherClass) }.isSuccess
+    }
 
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                packageManager.setComponentEnabledSettings(
-                    launcherComponents.map { (_, className) ->
-                        PackageManager.ComponentEnabledSetting(
-                            component(appContext, className),
-                            if (className == selectedClass) {
-                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                            } else {
-                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                            },
-                            PackageManager.DONT_KILL_APP,
-                        )
-                    },
-                )
-            } else {
-                launcherComponents.forEach { (_, className) ->
-                    packageManager.setComponentEnabledSetting(
+    private fun applyIcon(appContext: Context, selectedClass: String) {
+        val packageManager = appContext.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.setComponentEnabledSettings(
+                launcherComponents.map { (_, className) ->
+                    PackageManager.ComponentEnabledSetting(
                         component(appContext, className),
                         if (className == selectedClass) {
                             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -118,9 +59,21 @@ internal actual object AppIconPlatform {
                         },
                         PackageManager.DONT_KILL_APP,
                     )
-                }
+                },
+            )
+        } else {
+            launcherComponents.forEach { (_, className) ->
+                packageManager.setComponentEnabledSetting(
+                    component(appContext, className),
+                    if (className == selectedClass) {
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    } else {
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    },
+                    PackageManager.DONT_KILL_APP,
+                )
             }
-        }.isSuccess
+        }
     }
 
     private fun component(context: Context, className: String): ComponentName =
