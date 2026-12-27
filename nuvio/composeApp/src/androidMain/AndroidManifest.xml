@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application>
+        <!-- Pluto keeps its own crash log; Sentry must not start without a DSN. -->
+        <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="false" />
         <service
             android:name="com.nuvio.app.features.downloads.DownloadsTransferJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"

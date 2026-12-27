@@ -104,11 +104,6 @@
             android:name=".update.UpdateReceiver"
             android:exported="false" />
 
-        <!-- Nuvio's libraries bring Sentry; Pluto keeps its own crash log, so Sentry must not start. -->
-        <meta-data
-            android:name="io.sentry.auto-init"
-            android:value="false" />
-
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
