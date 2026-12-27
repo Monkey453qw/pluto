@@ -59,10 +59,17 @@ class StreamDataSources(private val graph: AppGraph) {
      * Network bytes: SABR names to the SABR reader, googlevideo URLs as chunked
      * range requests, each of which waits out a fresh URL's warm-up.
      */
+    private val gate = NetworkGate()
+
     private val chunked = DataSource.Factory {
         val requests = WarmUpDataSource(http.createDataSource(), graph.resolver::streamForUrl)
-        RoutingDataSource(SabrDataSource(graph.resolver), ChunkedDataSource(requests, ::chunkSizeFor))
+        GatedDataSource(RoutingDataSource(SabrDataSource(graph.resolver), ChunkedDataSource(requests, ::chunkSizeFor)), gate)
     }
+
+    /** Stops network fetches whose cache key matches, so a pending quality switch stops the old quality. */
+    fun pauseNetwork(match: (String?) -> Boolean) = gate.pause(match)
+
+    fun resumeNetwork() = gate.resume()
 
     private val streamCached = CacheDataSource.Factory()
         .setCache(graph.caches.stream)

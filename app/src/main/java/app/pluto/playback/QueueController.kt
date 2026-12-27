@@ -77,6 +77,7 @@ class QueueController(
     /** A height picked from the quality menu; remembered across videos and app restarts. */
     private val _heightOverride = MutableStateFlow<Int?>(graph.settings.current.lastQualityHeight)
     val heightOverride: StateFlow<Int?> = _heightOverride.asStateFlow()
+    private val qualitySwitch = QualitySwitcher(graph, player, scope, ready) { old -> _heightOverride.value = old }
 
     private var extending: Job? = null
     /**
@@ -141,6 +142,9 @@ class QueueController(
     /** Plays [videos] from [startIndex]; the context says how to continue past the end. */
     fun play(videos: List<Video>, startIndex: Int = 0, context: QueueContext = QueueContext(), positionMs: Long? = null, shuffle: Boolean = false) {
         if (videos.isEmpty()) return
+        qualitySwitch.cancel()
+        val rememberedHeight = graph.settings.current.lastQualityHeight
+        if (_heightOverride.value != rememberedHeight) _heightOverride.value = rememberedHeight
         // Counts only: never which video.
         graph.telemetry.track("video_play", mapOf("short" to videos[startIndex.coerceIn(videos.indices)].isShort, "queue" to (videos.size > 1), "shuffle" to shuffle))
         extending?.cancel()
@@ -293,19 +297,46 @@ class QueueController(
 
     fun setAudioOnly(enabled: Boolean) {
         if (_audioOnly.value == enabled) return
+        qualitySwitch.cancel()
         _audioOnly.value = enabled
         rebuild()
     }
 
     /** Picks a height and remembers it; null goes back to the network setting (Auto). */
     fun setHeight(height: Int?) {
+        val previous = _heightOverride.value
+        if (previous == height) {
+            graph.settings.update { if (it.lastQualityHeight == height) it else it.copy(lastQualityHeight = height) }
+            return
+        }
         _heightOverride.value = height
         graph.settings.update { if (it.lastQualityHeight == height) it else it.copy(lastQualityHeight = height) }
-        if (!_audioOnly.value) rebuild()
+        if (_audioOnly.value) {
+            qualitySwitch.cancel()
+            rebuild()
+            return
+        }
+        val current = player.currentMediaItem
+        val video = MediaItems.video(current)
+        val target = video?.let(::item)
+        if (current != null && target != null && target.localConfiguration?.uri == current.localConfiguration?.uri) {
+            qualitySwitch.cancel()
+            return
+        }
+        if (current != null && target != null && video != null && !video.isLive &&
+            MediaItems.kind(current) != MediaItems.KIND_HLS &&
+            player.playbackState == Player.STATE_READY && player.playWhenReady
+        ) {
+            qualitySwitch.start(current, previous, height, target)
+        } else {
+            qualitySwitch.cancel()
+            rebuild()
+        }
     }
 
     /** Rebuilds every queued item for the new mode, keeping the position of the current one. */
     private fun rebuild() {
+        qualitySwitch.cancel()
         if (player.mediaItemCount == 0) return
         val index = player.currentMediaItemIndex
         val position = player.currentPosition
@@ -419,6 +450,7 @@ class QueueController(
 
     /** The profile in use is being left: its queue is written, and nothing is saved again until [enterProfile]. */
     fun leaveProfile() {
+        qualitySwitch.cancel()
         saveNow()
         saveJob?.cancel()
         held = true
@@ -426,6 +458,7 @@ class QueueController(
 
     /** The next profile is in place: its queue comes back, paused, as on a cold start. */
     fun enterProfile() {
+        qualitySwitch.cancel()
         file = queueFile()
         // Normally already empty; not if leaving ran out of time, and the last profile's queue mustn't become this one's.
         player.stop()

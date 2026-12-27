@@ -31,6 +31,7 @@ class ReadyVideos(context: Context, graph: AppGraph) {
 
     private val held = ArrayList<Held>()
     private var ranks = 0
+    private val loadPaused = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val builder = DefaultPreloadManager.Builder(context) { rank -> wanted(rank) }
         .setMediaSourceFactory(
@@ -39,7 +40,7 @@ class ReadyVideos(context: Context, graph: AppGraph) {
             },
         )
         .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
-        .setLoadControl(Abr.loadControl { graph.connection.roomy })
+        .setLoadControl(PausableLoadControl(Abr.loadControl { graph.connection.roomy }) { loadPaused.get() })
         .setBandwidthMeter(graph.abr.meter)
         .setTrackSelectorFactory { graph.abr.trackSelector(it).also { s -> selector = s } }
 
@@ -48,6 +49,11 @@ class ReadyVideos(context: Context, graph: AppGraph) {
 
     val player: ExoPlayer = builder.buildExoPlayer(ExoPlayer.Builder(context))
     private val manager: DefaultPreloadManager = builder.build()
+
+    /** Stops scheduling new loads, so the old quality keeps playing from its buffer during a switch. */
+    fun setLoadingPaused(paused: Boolean) {
+        loadPaused.set(paused)
+    }
 
     init {
         // Loaded at another size than the player would pick, it would only be loaded again.
