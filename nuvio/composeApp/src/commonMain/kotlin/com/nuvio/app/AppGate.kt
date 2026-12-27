@@ -164,11 +164,8 @@ internal fun AppGate(
     var mainContentStarted by rememberSaveable { mutableStateOf(false) }
     var renderedContentReady by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var introPending by rememberSaveable {
-        mutableStateOf(
-            ownsAppRuntime && scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f,
-        )
-    }
+    // Pluto embeds Movies without a launch intro; the app opens straight to its content.
+    var introPending by rememberSaveable { mutableStateOf(false) }
     val externalMainContentReady = if (!renderMainContent && appGateController != null) {
         val ready by appGateController.mainContentReady.collectAsStateWithLifecycle()
         ready

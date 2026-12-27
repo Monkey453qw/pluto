@@ -37,14 +37,15 @@ internal fun MuvBrandSwitcher(modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(50))
                 .background(Color(0x73000000))
                 .clickable { open = true }
-                .padding(horizontal = 14.dp, vertical = 7.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "muv.io",
                 color = Color.White,
                 fontFamily = FontFamily(Font(Res.font.sk_pupok)),
-                fontSize = 22.sp,
+                fontSize = 21.sp,
+                lineHeight = 26.sp,
                 maxLines = 1,
             )
             Spacer(Modifier.width(5.dp))
@@ -52,6 +53,7 @@ internal fun MuvBrandSwitcher(modifier: Modifier = Modifier) {
                 text = "▾",
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 13.sp,
+                lineHeight = 16.sp,
             )
         }
         DropdownMenu(

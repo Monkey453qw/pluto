@@ -38,6 +38,7 @@ internal fun AppBrandWordmark(
         color = MaterialTheme.colorScheme.onBackground,
         fontFamily = FontFamily(Font(Res.font.sk_pupok)),
         fontSize = 34.sp,
+        lineHeight = 42.sp,
         maxLines = 1,
     )
 }
