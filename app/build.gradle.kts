@@ -24,8 +24,8 @@ android {
         applicationId = "app.pluto"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
-        versionName = "1.4.0"
+        versionCode = 37
+        versionName = "1.4.1"
         // Opt-in usage counts (see Telemetry.kt). Empty, the default, builds an app that reports
         // nowhere and never asks: set -PaptabaseKey=A-EU-… or APTABASE_KEY for official releases.
         val aptabaseKey = (project.findProperty("aptabaseKey") as String?) ?: System.getenv("APTABASE_KEY") ?: ""
