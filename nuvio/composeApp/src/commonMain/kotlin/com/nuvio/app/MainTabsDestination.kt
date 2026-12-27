@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -193,6 +195,15 @@ internal fun MainTabsDestination(
                             )
                         }
                     }
+                }
+
+                if (initialHomeReady && rootRouteActive && selectedTab == AppScreenTab.Home) {
+                    MuvBrandSwitcher(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .padding(start = 12.dp, top = 6.dp),
+                    )
                 }
 
                 if (isTabletLayout && !useNativeBottomTabs && !useSidebarNavigation) {

@@ -81,6 +81,9 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesStorage
 import com.nuvio.app.features.watchprogress.ResumePromptStorage
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
 
+@Volatile
+internal var currentNuvioActivity: AppCompatActivity? = null
+
 open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
 
@@ -94,6 +97,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        currentNuvioActivity = this
         applyEdgeToEdge()
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
@@ -201,6 +205,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (currentNuvioActivity === this) currentNuvioActivity = null
         EpisodeReleaseNotificationPlatform.unbindActivity(this)
         val receiver = pipRemoteActionReceiver
         if (receiver != null) {
