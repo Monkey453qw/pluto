@@ -532,6 +532,7 @@ kotlin {
                 implementation(libs.androidx.media3.common)
                 implementation(libs.androidx.media3.container)
                 implementation(libs.androidx.media3.extractor)
+                implementation("androidx.media3:media3-inspector:${libs.versions.androidx.media3.get()}")
                 implementation("com.google.guava:guava:33.3.1-android")
                 implementation("androidx.media3:media3-database:${libs.versions.androidx.media3.get()}")
                 implementation("androidx.media3:media3-effect:${libs.versions.androidx.media3.get()}")
