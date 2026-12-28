@@ -80,7 +80,7 @@ class Abr(context: Context) {
     }
 }
 
-/** Over a fast line ([quick]) half a second is enough to start on: the rest arrives faster than it plays. */
+/** Over a fast line ([quick]) a third of a second is enough to start on: the rest arrives faster than it plays. */
 @UnstableApi
 private class QuickStart(private val quick: () -> Boolean) : DefaultLoadControl(
     DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
@@ -88,6 +88,6 @@ private class QuickStart(private val quick: () -> Boolean) : DefaultLoadControl(
 ) {
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
         val first = !parameters.rebuffering && parameters.targetLiveOffsetUs == C.TIME_UNSET
-        return (first && parameters.bufferedDurationUs >= 500_000 * parameters.playbackSpeed && quick()) || super.shouldStartPlayback(parameters)
+        return (first && parameters.bufferedDurationUs >= 350_000 * parameters.playbackSpeed && quick()) || super.shouldStartPlayback(parameters)
     }
 }
