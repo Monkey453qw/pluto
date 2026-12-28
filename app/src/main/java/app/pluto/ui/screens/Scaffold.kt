@@ -64,7 +64,9 @@ import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import app.pluto.ui.glass.backdropWanted
 import app.pluto.ui.glass.iosPullY
 import app.pluto.ui.navigation.Tab
+import app.pluto.data.VisualStyle
 import app.pluto.ui.theme.LocalIsDark
+import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.LocalWash
 import app.pluto.ui.theme.accent
@@ -242,7 +244,7 @@ fun PageScaffold(
     Box(Modifier.fillMaxSize().animatedBackground(background)) {
         val washColor = accent()
         // Material You and Simple are flat: the accent wash is part of the glass look.
-        val washStrength = if (wash && app.pluto.ui.theme.LocalVisualStyle.current == app.pluto.data.VisualStyle.LIQUID_GLASS) LocalWash.current else 0f
+        val washStrength = if (wash && LocalVisualStyle.current == VisualStyle.LIQUID_GLASS) LocalWash.current else 0f
         val washDark = LocalIsDark.current
         val ambient = LocalAmbient.current
         val meter = remember(state) { ScrollMeter(state) }
