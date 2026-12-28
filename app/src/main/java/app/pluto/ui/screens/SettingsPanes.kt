@@ -330,8 +330,12 @@ internal fun AppearanceSettings(p: SettingsPage) {
     Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM).forEach { mode -> ThemeCard(mode, selected = s.theme == mode, modifier = Modifier.weight(1f)) { p.set { it.copy(theme = mode) } } }
     }
-    if (s.visualStyle == VisualStyle.MATERIAL_YOU) MaterialAccentRow(p) else Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER - 6.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Accent.entries.forEach { a -> AccentSwatch(a, selected = s.accent == a) { p.set { it.copy(accent = a) } } }
+    if (s.visualStyle == VisualStyle.MATERIAL_YOU) {
+        MaterialAccentRow(p)
+    } else {
+        Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER - 6.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Accent.entries.forEach { a -> AccentSwatch(a, selected = s.accent == a) { p.set { it.copy(accent = a) } } }
+        }
     }
     SheetSwitch("True black", s.trueBlack, { v -> p.set { it.copy(trueBlack = v) } })
     SheetChoice("Light behind pages", Wash.entries, s.wash, { it.label }) { v -> p.set { it.copy(wash = v) } }
