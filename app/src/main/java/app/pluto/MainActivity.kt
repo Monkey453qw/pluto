@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by graph.settings.state.collectAsState()
+            // The style the app started in: a new choice waits for a restart to apply.
+            val activeStyle = remember { settings.visualStyle }
             val dark = when (settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
             OrielTheme(
                 settings.theme, settings.reduceAnimation, settings.reduceBlur, settings.liquidGlass, settings.liquidMotion,
                 accent = settings.accent, wash = settings.wash.strength, trueBlack = settings.trueBlack,
-                visualStyle = settings.visualStyle, materialAccent = settings.materialAccent,
+                visualStyle = activeStyle, materialAccent = settings.materialAccent,
                 materialCustomArgb = settings.materialCustomArgb,
             ) {
                 val nav = rememberNavController()

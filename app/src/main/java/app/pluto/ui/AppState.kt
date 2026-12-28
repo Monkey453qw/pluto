@@ -105,6 +105,12 @@ class AppState(
     /** The first-launch quick tour sheet. */
     var quickTour by mutableStateOf(false)
 
+    /** The one-time effect style picker. */
+    var stylePick by mutableStateOf(false)
+
+    /** The style the person chose to keep until a later restart; the restart question is not asked again for it. */
+    var restartDismissed by mutableStateOf<app.pluto.data.VisualStyle?>(null)
+
     /** The avatar the account card grows out of, in window coordinates; null opens it from the top. */
     var accountsAnchor: androidx.compose.ui.geometry.Rect? = null
         private set

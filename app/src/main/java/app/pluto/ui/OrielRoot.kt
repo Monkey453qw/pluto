@@ -58,6 +58,8 @@ import app.pluto.ui.components.SheetScrimHost
 import app.pluto.ui.components.TAB_BAR_HEIGHT
 import app.pluto.ui.components.TextPromptDialog
 import app.pluto.ui.components.floatingBarInsets
+import app.pluto.ui.screens.VisualStylePrompt
+import app.pluto.ui.screens.VisualStyleSheet
 import app.pluto.ui.components.toPx
 import app.pluto.ui.glass.LocalAppBackdrop
 import app.pluto.ui.glass.backdrop.backdrops.layerBackdrop
@@ -116,6 +118,7 @@ import app.pluto.ui.screens.searchGlow
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.LocalReduceAnimation
+import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.util.CrashLog
 import app.pluto.util.ReportKind
 import java.util.concurrent.Executors
@@ -179,6 +182,34 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
     }
     ConnectionNotices(app)
     LaunchedEffect(app) { app.graph.actions.notices.collectLatest { app.notice(it) } }
+    // The effect style picker: after the first-launch tour, and once for a version that brings it.
+    LaunchedEffect(app) {
+        app.graph.settings.state.collect { s ->
+            val due = s.quickTourSeen && s.stylePromptVersionCode < VisualStylePrompt.INTRODUCED_VERSION_CODE
+            if (due && !app.quickTour && !app.stylePick) {
+                delay(800)
+                if (!app.quickTour && !app.stylePick) app.stylePick = true
+            }
+        }
+    }
+    // A style change applies on the next start, so ask before restarting. Later keeps today's look.
+    val activeStyle = LocalVisualStyle.current
+    LaunchedEffect(app, activeStyle, app.stylePick) {
+        if (app.stylePick) return@LaunchedEffect
+        app.graph.settings.state.collect { s ->
+            val chosen = s.visualStyle
+            if (chosen != activeStyle && chosen != app.restartDismissed && app.alert == null && !app.stylePick && !app.quickTour) {
+                app.alert = AlertSpec(
+                    "Restart Pluto?",
+                    "The new look applies when Pluto starts again.",
+                    listOf(
+                        AlertAction("Later") { app.restartDismissed = chosen },
+                        AlertAction("Restart now", emphasized = true) { app.activity.recreate() },
+                    ),
+                )
+            }
+        }
+    }
     // Usage counts are opt-in: asked once, a little after the first launch settles, and only in
     // builds that can report. Either answer is kept; Settings › Privacy changes it later.
     // Then, never at the same time, a crash since last time is offered for reporting, once.
@@ -368,6 +399,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                 SheetScrimHost()
 
                 if (app.quickTour) QuickTourSheet(app)
+                if (app.stylePick) VisualStyleSheet(app)
                 if (app.inbox) InboxSheet(app)
                 if (app.addAccount) AddAccountSheet(app)
                 app.sheetItem?.let { item -> ItemActionsSheet(app, item) { app.sheetItem = null } }
