@@ -63,6 +63,8 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
     private var moreJob: Job? = null
     private var repliesJob: Job? = null
     private var firstToken: String? = null
+    /** Bumped whenever the open reply thread changes, so a late reply page is not shown in a newer thread. */
+    private var repliesGeneration = 0
 
     /** What's being written. Kept while the panel is closed, gone with the video. */
     var draft by mutableStateOf(TextFieldValue())
@@ -74,6 +76,7 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
         job?.cancel()
         moreJob?.cancel()
         repliesJob?.cancel()
+        repliesGeneration++
         firstToken = null
         draft = TextFieldValue()
         aside = null
@@ -141,8 +144,9 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
     fun openReplies(comment: Comment) {
         val token = comment.repliesToken ?: return
         repliesJob?.cancel()
+        val generation = ++repliesGeneration
         _state.update { it.copy(thread = comment, replies = emptyList(), repliesContinuation = null, loadingReplies = true, repliesFailed = false) }
-        repliesJob = scope.launch { addReplies(comment.id, token) }
+        repliesJob = scope.launch { addReplies(comment.id, token, generation) }
     }
 
     fun loadMoreReplies() {
@@ -150,16 +154,17 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
         val token = c.repliesContinuation ?: return
         val thread = c.thread ?: return
         if (c.loadingReplies) return
+        val generation = repliesGeneration
         _state.update { it.copy(loadingReplies = true, repliesFailed = false) }
-        repliesJob = scope.launch { addReplies(thread.id, token) }
+        repliesJob = scope.launch { addReplies(thread.id, token, generation) }
     }
 
-    private suspend fun addReplies(threadId: String, token: String) {
+    private suspend fun addReplies(threadId: String, token: String, generation: Int) {
         val page = ask(token)
         // Another thread may have been opened meanwhile; these aren't its replies.
         _state.update {
             when {
-                it.thread?.id != threadId -> it
+                generation != repliesGeneration || it.thread?.id != threadId -> it
                 page == null -> it.copy(loadingReplies = false, repliesFailed = true)
                 else -> it.copy(replies = (it.replies + page.comments).distinctBy { c -> c.id }, repliesContinuation = page.continuation, loadingReplies = false)
             }
@@ -168,6 +173,7 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
 
     fun closeReplies() {
         repliesJob?.cancel()
+        repliesGeneration++
         _state.update { it.copy(thread = null, replies = emptyList(), repliesContinuation = null, loadingReplies = false, repliesFailed = false) }
     }
 
