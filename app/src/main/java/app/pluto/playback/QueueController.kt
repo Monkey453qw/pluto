@@ -391,6 +391,11 @@ class QueueController(
         player.play()
     }
 
+    /** A progressive request found HLS: live plays as live, an on-demand video plays as HLS in place. */
+    fun fallbackToHls(index: Int) {
+        if (MediaItems.video(player.currentMediaItem)?.isLive == true) switchToLive(index) else switchToOnDemandHls(index)
+    }
+
     /** Moves a fixed-quality item that came back as HLS onto the HLS source, keeping its place. */
     fun switchToOnDemandHls(index: Int) {
         if (index !in 0 until player.mediaItemCount) return

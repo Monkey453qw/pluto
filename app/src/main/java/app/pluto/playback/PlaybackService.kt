@@ -413,8 +413,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         when {
-            live != null -> if (MediaItems.video(player.currentMediaItem)?.isLive == true) queue.switchToLive(player.currentMediaItemIndex)
-            else queue.switchToOnDemandHls(player.currentMediaItemIndex)
+            live != null -> queue.fallbackToHls(player.currentMediaItemIndex)
             // googlevideo refused this URL (expired, or the minting client fell out of favour):
             // bench that client for the video and resume from the same position on a fresh URL.
             refusedUrl != null && mediaId != null -> {
