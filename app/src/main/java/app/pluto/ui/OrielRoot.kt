@@ -198,7 +198,8 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
         if (app.stylePick) return@LaunchedEffect
         app.graph.settings.state.collect { s ->
             val chosen = s.visualStyle
-            if (chosen != activeStyle && chosen != app.restartDismissed && app.alert == null && !app.stylePick && !app.quickTour) {
+            val waiting = chosen != activeStyle && chosen != app.restartDismissed
+            if (waiting && app.alert == null && !app.quickTour) {
                 app.alert = AlertSpec(
                     "Restart Pluto?",
                     "The new look applies when Pluto starts again.",

@@ -17,11 +17,6 @@ import app.pluto.ui.components.SheetNote
 import app.pluto.ui.components.SheetRow
 import app.pluto.ui.components.SheetTitle
 
-/** The version that introduced effect styles: the picker shows once for anyone on an older install. */
-object VisualStylePrompt {
-    const val INTRODUCED_VERSION_CODE = 38
-}
-
 /** The one-time picker shown after the quick tour, and once for people updating to this version. */
 @Composable
 internal fun VisualStyleSheet(app: AppState) {
