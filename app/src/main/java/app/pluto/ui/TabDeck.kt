@@ -144,7 +144,8 @@ internal fun MakeTabsAhead(app: AppState, deck: TabDeck) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             delay(SETTLED_MS)
             while (true) {
-                val next = Tab.entries.firstOrNull { !deck[it].made } ?: break
+                // Shorts is never built ahead: its hidden screen would start its own player.
+                val next = Tab.entries.firstOrNull { it != Tab.SHORTS && !deck[it].made } ?: break
                 val quiet = !app.sheet.expanded && System.currentTimeMillis() - app.touchedAt > QUIET_MS
                 if (quiet && app.graph.ahead.allowed) deck[next].made = true
                 delay(BETWEEN_MS)
