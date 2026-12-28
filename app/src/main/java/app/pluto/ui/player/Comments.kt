@@ -379,6 +379,10 @@ private fun Reception(comment: Comment, creator: String?, open: Boolean, taps: C
 @Composable
 private fun ReceptionRow(comment: Comment, creator: String?, open: Boolean, taps: CommentTaps, tappable: Boolean) {
     val quiet = quietInk()
+    val replies = comment.replyCount > 0 && comment.repliesToken != null
+    val answerable = comment.replyToken != null
+    val own = comment.editToken != null
+    val likeable = comment.likeToken != null || comment.unlikeToken != null
     Row(
         Modifier.heightIn(min = if (tappable) 44.dp else 34.dp),
         verticalAlignment = Alignment.CenterVertically,
