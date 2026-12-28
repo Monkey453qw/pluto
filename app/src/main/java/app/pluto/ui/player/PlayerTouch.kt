@@ -3,9 +3,13 @@ package app.pluto.ui.player
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
@@ -16,6 +20,7 @@ import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.theme.GlyphPress
 import app.pluto.ui.theme.LocalReduceAnimation
+import kotlinx.coroutines.launch
 
 /**
  * A tap on a control drawn over video or in the player's pages: no ripple, the control gives and
@@ -30,9 +35,14 @@ internal fun Modifier.pressClickable(
     onClick: () -> Unit,
 ): Modifier = composed {
     val haptics = rememberHaptics()
-    clickable(null, GlyphPress, enabled = enabled, onClickLabel = onClickLabel, role = role) {
+    val source = remember { MutableInteractionSource() }
+    val scope = rememberCoroutineScope()
+    clickable(source, GlyphPress, enabled = enabled, onClickLabel = onClickLabel, role = role) {
         haptic?.let(haptics::play)
         onClick()
+        // A dialog opened by the tap can take the window and swallow the pointer-up, which leaves
+        // the button dimmed. Settle the press as soon as the tap is handled.
+        scope.launch { source.emit(PressInteraction.Release(PressInteraction.Press(Offset.Zero))) }
     }
 }
 
