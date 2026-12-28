@@ -89,7 +89,7 @@ import androidx.media3.common.Player
 import app.pluto.core.extras.SponsorBlock
 import app.pluto.data.PlayerButton
 import app.pluto.ui.AppState
-import app.pluto.ui.components.ActivityIndicator
+import app.pluto.ui.components.PlutoSpinner
 import app.pluto.ui.components.Glyphs
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.glass.videoGlass
@@ -540,7 +540,7 @@ fun VideoControls(
                                         }
                                         .pressClickable(haptic = if (playing) Haptic.Pause else Haptic.Resume) { connection.togglePlay(); scheduleHide() },
                                     contentAlignment = Alignment.Center,
-                                ) { ActivityIndicator(size = 40.dp, color = Color.White) }
+                                ) { PlutoSpinner(size = 40.dp, color = Color.White) }
                                 else OverlayButton(
                                     when (c) { 3 -> OrielIcons.Replay; 2 -> OrielIcons.Pause; else -> OrielIcons.Play },
                                     when (c) { 3 -> "Replay"; 2 -> "Pause"; else -> "Play" }, size = 64.dp, iconSize = 38.dp, glass = true,
