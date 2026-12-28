@@ -37,6 +37,7 @@ import app.pluto.ui.glass.backdrop.shadow.Shadow
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalLiquidGlassEnabled
 import app.pluto.ui.theme.LocalReduceBlur
+import app.pluto.ui.theme.styleReducesBlur
 
 /** The page content (recorded once per frame) that every glass surface samples. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -89,7 +90,7 @@ private const val FROST_DARK_ALPHA = 0.8f
  * transparency", nor where RenderEffect isn't available.
  */
 @Composable
-fun backdropWanted(): Boolean = LocalLiquidGlassEnabled.current || (!LocalReduceBlur.current && isGlassSupported())
+fun backdropWanted(): Boolean = !styleReducesBlur() && (LocalLiquidGlassEnabled.current || isGlassSupported())
 
 /**
  * A floating surface: liquid glass sampling [LocalAppBackdrop]; with glass off, frosted glass (no

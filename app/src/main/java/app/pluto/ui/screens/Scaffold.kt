@@ -241,7 +241,8 @@ fun PageScaffold(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(Modifier.fillMaxSize().animatedBackground(background)) {
         val washColor = accent()
-        val washStrength = if (wash) LocalWash.current else 0f
+        // Material You and Simple are flat: the accent wash is part of the glass look.
+        val washStrength = if (wash && app.pluto.ui.theme.LocalVisualStyle.current == app.pluto.data.VisualStyle.LIQUID_GLASS) LocalWash.current else 0f
         val washDark = LocalIsDark.current
         val ambient = LocalAmbient.current
         val meter = remember(state) { ScrollMeter(state) }

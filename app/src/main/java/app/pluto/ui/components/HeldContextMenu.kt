@@ -107,7 +107,7 @@ import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.LocalReduceAnimation
-import app.pluto.ui.theme.LocalReduceBlur
+import app.pluto.ui.theme.styleReducesBlur
 import app.pluto.ui.theme.MenuSpring
 import app.pluto.ui.theme.PressHighlight
 import app.pluto.ui.theme.Sp
@@ -264,7 +264,7 @@ fun <T : Any> HeldContextMenu(
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
     val reduceMotion = LocalReduceAnimation.current || systemAnimationsOff
-    val reduceBlur = LocalReduceBlur.current || !isGlassSupported()
+    val reduceBlur = styleReducesBlur() || !isGlassSupported()
     // Off: the plate pops, the menu grows from its corner.
     val liquid = LocalLiquidMotion.current && !reduceMotion
 

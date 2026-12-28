@@ -100,7 +100,7 @@ import app.pluto.ui.navigation.LoginRoute
 import app.pluto.ui.navigation.SettingsRoute
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalReduceAnimation
-import app.pluto.ui.theme.LocalReduceBlur
+import app.pluto.ui.theme.styleReducesBlur
 import app.pluto.ui.theme.MenuSpring
 import kotlinx.coroutines.launch
 
@@ -125,7 +125,7 @@ fun AccountSwitcher(app: AppState) {
     val scope = rememberCoroutineScope()
 
     val reduceMotion = LocalReduceAnimation.current
-    val reduceBlur = LocalReduceBlur.current || !isGlassSupported()
+    val reduceBlur = styleReducesBlur() || !isGlassSupported()
     val progress = remember { Animatable(0f) }
     val drag = remember { Animatable(0f) }
     LaunchedEffect(open) {

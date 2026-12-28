@@ -111,6 +111,10 @@ fun accentColor(accent: Accent, dark: Boolean): Color = when (accent) {
     Accent.GRAPHITE -> if (dark) Color.White else Color.Black
 }
 
+/** Material You and Simple draw flat surfaces, so the glass and its blur are off in them. */
+@Composable
+fun styleReducesBlur(): Boolean = LocalVisualStyle.current != VisualStyle.LIQUID_GLASS || LocalReduceBlur.current
+
 /** The "Reduce motion" switch: springs snap, crossfades drop. */
 val LocalReduceAnimation = staticCompositionLocalOf { false }
 
@@ -208,9 +212,9 @@ fun OrielTheme(
             androidx.compose.foundation.LocalIndication provides remember(dark) { PressHighlight(pressGlow(dark), strength = ROW_PRESS_STRENGTH, wash = rowWash(dark)) },
             LocalReduceAnimation provides reduceAnimation,
             // Never under Reduce motion, the app's or the system's (animations off in Developer options or Accessibility).
-            LocalLiquidMotion provides (liquidMotion && !reduceAnimation && !systemAnimationsOff()),
+            LocalLiquidMotion provides (visualStyle == VisualStyle.LIQUID_GLASS && liquidMotion && !reduceAnimation && !systemAnimationsOff()),
             LocalReduceBlur provides reduceBlur,
-            LocalLiquidGlassEnabled provides (liquidGlass && !reduceBlur && app.pluto.ui.glass.isGlassSupported()),
+            LocalLiquidGlassEnabled provides (visualStyle == VisualStyle.LIQUID_GLASS && liquidGlass && !reduceBlur && app.pluto.ui.glass.isGlassSupported()),
             LocalOverscrollFactory provides app.pluto.ui.glass.rememberIosOverscrollFactory(),
             // Text outside a Surface takes the page's colour, not Material's black default.
             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground,
