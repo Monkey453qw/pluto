@@ -32,6 +32,7 @@ import androidx.core.view.WindowCompat
 import app.pluto.R
 import app.pluto.data.Accent
 import app.pluto.data.ThemeMode
+import app.pluto.data.VisualStyle
 
 /*
  * Monochrome by design: primary is pure white in dark and pure black in light.
@@ -85,8 +86,14 @@ val LocalAccent = staticCompositionLocalOf { Accent.ORIEL }
  * The accent's colour on this theme: brighter on dark, deeper on light, so a tick or a switch
  * drawn in it reads on either. Buttons and chips stay primary; this is for state.
  */
+private fun Color.toArgbSeed(): Int = android.graphics.Color.rgb((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
 @Composable
-fun accent(): Color = accentColor(LocalAccent.current, LocalIsDark.current)
+fun accent(): Color = if (LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) {
+    MaterialTheme.colorScheme.primary
+} else {
+    accentColor(LocalAccent.current, LocalIsDark.current)
+}
 
 /** The accent over a video frame or artwork, which is dark whatever the theme. */
 @Composable
@@ -177,6 +184,7 @@ fun OrielTheme(
     accent: Accent = Accent.ORIEL,
     wash: Float = 1f,
     trueBlack: Boolean = true,
+    visualStyle: VisualStyle = VisualStyle.LIQUID_GLASS,
     content: @Composable () -> Unit,
 ) {
     val dark = forceDark || when (mode) {
@@ -185,8 +193,11 @@ fun OrielTheme(
         ThemeMode.LIGHT -> false
     }
     SystemBarIcons(dark)
-    MaterialTheme(colorScheme = if (!dark) LightColors else if (trueBlack) DarkColors else DimDarkColors, typography = OrielTypography) {
+    val base = if (!dark) LightColors else if (trueBlack) DarkColors else DimDarkColors
+    val colors = if (visualStyle == VisualStyle.MATERIAL_YOU) materialYouColors(accentColor(accent, dark).toArgbSeed(), dark) else base
+    MaterialTheme(colorScheme = colors, typography = OrielTypography) {
         CompositionLocalProvider(
+            LocalVisualStyle provides visualStyle,
             LocalIsDark provides dark,
             LocalAccent provides accent,
             LocalWash provides wash,
