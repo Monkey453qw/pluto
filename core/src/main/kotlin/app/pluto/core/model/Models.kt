@@ -319,12 +319,6 @@ data class Comment(
     val text: String,
     val published: String? = null,
     val likes: String? = null,
-    /** True when the signed-in account likes this comment. */
-    val liked: Boolean = false,
-    /** The action sent to like this comment; null when signed out or unavailable. */
-    val likeToken: String? = null,
-    /** The action sent to remove the account's like; null when not liked or unavailable. */
-    val unlikeToken: String? = null,
     val replyCount: Int = 0,
     val repliesToken: String? = null,
     val pinned: Boolean = false,
@@ -341,6 +335,12 @@ data class Comment(
     val editText: String? = null,
     /** The confirmed deletion action; only supplied for an editable comment. */
     val deleteToken: String? = null,
+    /** True when the signed-in account likes this comment. */
+    val liked: Boolean = false,
+    /** The action sent to like this comment; null when signed out or unavailable. */
+    val likeToken: String? = null,
+    /** The action sent to remove the account's like; null when not liked or unavailable. */
+    val unlikeToken: String? = null,
 )
 
 @Serializable
