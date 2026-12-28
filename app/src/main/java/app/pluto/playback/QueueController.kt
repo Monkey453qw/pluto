@@ -391,6 +391,16 @@ class QueueController(
         player.play()
     }
 
+    /** Moves a fixed-quality item that came back as HLS onto the HLS source, keeping its place. */
+    fun switchToOnDemandHls(index: Int) {
+        if (index !in 0 until player.mediaItemCount) return
+        val at = player.currentPosition
+        player.replaceMediaItem(index, MediaItems.asOnDemandHls(player.getMediaItemAt(index)))
+        player.seekTo(index, at)
+        player.prepare()
+        player.play()
+    }
+
     // ---- persistence ---------------------------------------------------------------------
 
     fun scheduleSave() {
