@@ -333,7 +333,7 @@ class QueueController(
     private fun canSwitchInPlace(current: MediaItem?, video: Video?): Boolean {
         if (current == null || video == null || video.isLive) return false
         if (MediaItems.kind(current) == MediaItems.KIND_HLS) return false
-        return player.playbackState == Player.STATE_READY && player.playWhenReady
+        return player.playbackState != Player.STATE_IDLE
     }
 
     /** Rebuilds every queued item for the new mode, keeping the position of the current one. */

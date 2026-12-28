@@ -123,13 +123,18 @@ class StreamDataSources(private val graph: AppGraph) {
                     val video = stream.video ?: throw UnplayableIOException("No picture for this video")
                     dataSpec.to(video.url, "v:$id:${video.itag}", stream)
                 }
-                else -> {
+                MediaItems.KIND_AUDIO -> {
                     val height = uri.getQueryParameter("vh")?.toIntOrNull()
                     if (height == null) completeCachedKey("a:$id:")?.let { return dataSpec.buildUpon().setKey(it).build() }
                     val stream = resolve(StreamRequest(id, quality(), height))
                     if (stream.isHls) throw LiveStreamIOException(id)
                     dataSpec.to(stream.url, "a:$id:${stream.itag}", stream)
                 }
+                MediaItems.KIND_AV, MediaItems.KIND_ABR, MediaItems.KIND_HLS -> {
+                    // These are media sources of their own; a raw media request through them is malformed.
+                    throw UnplayableIOException("Malformed media URI")
+                }
+                else -> throw UnplayableIOException("Unknown media URI")
             }
         }
     }

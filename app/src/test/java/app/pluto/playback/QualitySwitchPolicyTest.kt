@@ -4,28 +4,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class QualitySwitchPolicyTest {
-    @Test fun waitsWhileTheNewQualityIsNotReady() {
+    @Test fun waitsBeforeTimeout() {
         assertEquals(
             QualitySwitchPolicy.Action.WAIT,
-            QualitySwitchPolicy.decide(elapsedMs = 4_999, ready = false, failed = false),
+            QualitySwitchPolicy.decide(elapsedMs = 1_000, ready = false, failed = false),
         )
     }
 
-    @Test fun fiveSecondFallbackForcesTheSwitch() {
+    @Test fun cancelsAtTimeoutWithoutReadyTarget() {
         assertEquals(
-            QualitySwitchPolicy.Action.FORCE_SWITCH,
-            QualitySwitchPolicy.decide(elapsedMs = QualitySwitchPolicy.FALLBACK_TIMEOUT_MS, ready = false, failed = false),
+            QualitySwitchPolicy.Action.CANCEL,
+            QualitySwitchPolicy.decide(elapsedMs = QualitySwitchPolicy.SWITCH_TIMEOUT_MS, ready = false, failed = false),
         )
     }
 
-    @Test fun switchesAsSoonAsEnoughBufferIsReady() {
+    @Test fun switchesWhenReady() {
         assertEquals(
             QualitySwitchPolicy.Action.SWITCH,
             QualitySwitchPolicy.decide(elapsedMs = 600, ready = true, failed = false),
         )
     }
 
-    @Test fun failureReturnsToTheOldQualityEvenAfterTheTimeout() {
+    @Test fun cancelsOnFailure() {
         assertEquals(
             QualitySwitchPolicy.Action.CANCEL,
             QualitySwitchPolicy.decide(elapsedMs = 6_000, ready = false, failed = true),

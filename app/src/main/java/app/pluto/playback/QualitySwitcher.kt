@@ -39,8 +39,6 @@ internal class QualitySwitcher(
 
     fun start(oldItem: MediaItem, oldOverride: Int?, targetHeight: Int?, targetItem: MediaItem) {
         cancel()
-        ready.setLoadingPaused(true)
-        pauseOldNetwork(oldItem)
         QualitySwitchStatus.set(qualityLabelFor(targetHeight))
         val startPosition = player.currentPosition.coerceAtLeast(0L)
         val staged = buildStagingPlayer()
@@ -58,7 +56,8 @@ internal class QualitySwitcher(
                     if (player.currentMediaItem != oldItem) { cancel(); return@launch }
                     val stagedEnd = staged.currentPosition + staged.totalBufferedDuration
                     val ahead = stagedEnd - player.currentPosition
-                    val readyNow = ahead >= QualitySwitchPolicy.READY_BUFFER_MS || staged.playbackState == Player.STATE_ENDED
+                    val readyNow = (staged.playbackState == Player.STATE_READY || staged.playbackState == Player.STATE_ENDED) &&
+                        ahead >= QualitySwitchPolicy.READY_BUFFER_MS
                     action = QualitySwitchPolicy.decide(
                         elapsedMs = SystemClock.elapsedRealtime() - begun,
                         ready = readyNow,
@@ -72,7 +71,7 @@ internal class QualitySwitcher(
                         onFailed(oldOverride)
                         cleanup(mine)
                     }
-                    QualitySwitchPolicy.Action.SWITCH, QualitySwitchPolicy.Action.FORCE_SWITCH -> switchTo(oldItem, targetItem, mine)
+                    QualitySwitchPolicy.Action.SWITCH -> switchTo(oldItem, targetItem, mine)
                 }
             } finally {
                 if (token === mine) cleanup(mine)
@@ -85,8 +84,6 @@ internal class QualitySwitcher(
         job?.cancel()
         job = null
         releaseStaging()
-        ready.setLoadingPaused(false)
-        graph.dataSources.resumeNetwork()
         QualitySwitchStatus.set(null)
     }
 
@@ -113,8 +110,6 @@ internal class QualitySwitcher(
         token = null
         job = null
         releaseStaging()
-        ready.setLoadingPaused(false)
-        graph.dataSources.resumeNetwork()
         QualitySwitchStatus.set(null)
     }
 
@@ -141,20 +136,6 @@ internal class QualitySwitcher(
                     .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
                     .build()
             }
-    }
-
-    private fun pauseOldNetwork(oldItem: MediaItem) {
-        val id = oldItem.mediaId
-        when (MediaItems.kind(oldItem)) {
-            MediaItems.KIND_AV -> {
-                val height = MediaItems.height(oldItem) ?: MediaItems.DEFAULT_HEIGHT
-                val quality = graph.settings.streamQuality(graph.network.metered.value)
-                val oldVideoKey = graph.resolver.cached(StreamRequest(id, quality, height))?.video?.itag?.let { "v:$id:$it" }
-                if (oldVideoKey != null) graph.dataSources.pauseNetwork { key -> key == oldVideoKey }
-            }
-            MediaItems.KIND_ABR -> graph.dataSources.pauseNetwork { key -> key?.startsWith("h:$id:") == true }
-            else -> Unit
-        }
     }
 
     private companion object {
