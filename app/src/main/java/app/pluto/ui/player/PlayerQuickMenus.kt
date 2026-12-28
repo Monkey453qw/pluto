@@ -41,11 +41,14 @@ import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
 import kotlin.math.abs
 
-/** The label shown on the quality button and in its quick list. */
-internal fun qualityButtonLabel(chosen: Int?, audioOnly: Boolean, isLive: Boolean): String = when {
+private fun heightLabel(height: Int): String = if (height >= 2160) "4K" else "${height}p"
+
+/** The label shown on the quality button and in its quick list. On Auto it names the height now playing. */
+internal fun qualityButtonLabel(chosen: Int?, audioOnly: Boolean, isLive: Boolean, playing: Int? = null): String = when {
     audioOnly -> "Audio"
     isLive -> "Auto"
-    chosen != null -> if (chosen >= 2160) "4K" else "${chosen}p"
+    chosen != null -> heightLabel(chosen)
+    playing != null && playing > 0 -> "Auto · ${heightLabel(playing)}"
     else -> "Auto"
 }
 
