@@ -134,14 +134,15 @@ object CommentPages {
         )
     }
 
-    private fun likeCount(toolbar: JsonElement, liked: Boolean): String? {
+    private fun likeCount(toolbar: JsonElement?, liked: Boolean): String? {
         fun shown(name: String) = toolbar[name].string?.takeIf { it.isNotBlank() && it != "0" }
         return (if (liked) shown("likeCountLiked") else null) ?: shown("likeCountNotliked")
     }
 
     /** The opaque actions that like and unlike a comment. */
     private class LikeActions(surface: JsonElement?) {
-        private fun action(name: String) = surface?.get(name)?.findFirst("performCommentActionEndpoint")?.get("action").string
+        private val menu = surface
+        private fun action(name: String) = menu?.get(name)?.findFirst("performCommentActionEndpoint")?.get("action").string
         val like = action("likeCommand")
         val unlike = action("unlikeCommand")
     }
