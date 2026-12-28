@@ -55,6 +55,7 @@ import androidx.compose.runtime.remember
 import app.pluto.data.PLAYBACK_SPEEDS
 import app.pluto.data.MiniPlayer
 import app.pluto.data.ThemeMode
+import app.pluto.data.VisualStyle
 import app.pluto.data.Transport
 import app.pluto.data.VideoQuality
 import app.pluto.data.Wash
@@ -324,6 +325,7 @@ internal fun CommunitySettings(p: SettingsPage) {
 @Composable
 internal fun AppearanceSettings(p: SettingsPage) {
     val s = p.s
+    SheetChoice("Style", VisualStyle.entries, s.visualStyle, { it.label }) { v -> p.set { it.copy(visualStyle = v) } }
     Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM).forEach { mode -> ThemeCard(mode, selected = s.theme == mode, modifier = Modifier.weight(1f)) { p.set { it.copy(theme = mode) } } }
     }
