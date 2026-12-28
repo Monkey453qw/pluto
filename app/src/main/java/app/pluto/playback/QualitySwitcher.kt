@@ -39,7 +39,9 @@ internal class QualitySwitcher(
     fun start(oldItem: MediaItem, oldOverride: Int?, targetHeight: Int?, targetItem: MediaItem) {
         cancel()
         QualitySwitchStatus.set(qualityLabelFor(targetHeight))
-        val startPosition = player.currentPosition.coerceAtLeast(0L)
+        // Read from a little before the play position: the new quality's keyframe and sound lead in
+        // are cached too, so the main player's seek lands on bytes already on disk.
+        val startPosition = QualitySwitchPolicy.stageStartMs(player.currentPosition.coerceAtLeast(0L))
         val staged = buildStagingPlayer()
         staging = staged
         staged.setMediaItem(targetItem, startPosition)
@@ -138,7 +140,7 @@ internal class QualitySwitcher(
     }
 
     private companion object {
-        const val POLL_MS = 100L
+        const val POLL_MS = 50L
     }
 }
 

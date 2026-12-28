@@ -25,6 +25,11 @@ class QualitySwitchPolicyTest {
         )
     }
 
+    @Test fun stagesBeforePlayPosition() {
+        assertEquals(0L, QualitySwitchPolicy.stageStartMs(1_000))
+        assertEquals(7_000L, QualitySwitchPolicy.stageStartMs(10_000))
+    }
+
     @Test fun cancelsOnFailure() {
         assertEquals(
             QualitySwitchPolicy.Action.CANCEL,
