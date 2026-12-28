@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -81,7 +82,10 @@ internal class FramedVideo(val player: Player) : Player.Listener {
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (nextFramed && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) id = mediaItem?.mediaId
+        // Only a picture that can be drawn may stand in for the next one: with the video track
+        // off there is no new frame, and the last video's picture must stay until it comes back.
+        val videoSelected = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+        if (nextFramed && videoSelected && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) id = mediaItem?.mediaId
         nextFramed = false
     }
 }
