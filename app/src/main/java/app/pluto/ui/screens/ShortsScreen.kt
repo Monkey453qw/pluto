@@ -40,9 +40,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -139,36 +136,8 @@ fun ShortsScreen(startId: String?, queue: List<String> = emptyList()) {
         }
     }
 
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    DisposableEffect(lifecycle, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE -> {
-                    resumed = false
-                    if (!graph.settings.current.backgroundPlay || !graph.settings.current.shortsBackgroundPlay) player.pause()
-                }
-                Lifecycle.Event.ON_RESUME -> {
-                    resumed = true
-                    playback.resume()
-                }
-                else -> {}
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-
-    // Everything here waits until the page is really open: a hidden Shorts page must not play or record anything.
-    var reportedOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(resumed) {
-        if (!resumed) return@LaunchedEffect
-        app.connection.pause()
-        if (!reportedOpen) {
-            graph.telemetry.track("shorts_open")
-            reportedOpen = true
-        }
-    }
+    // Everything below waits until the page is really open: a hidden Shorts page must not play or record anything.
+    val resumed = rememberShortsResumed(app, player, playback::resume)
 
     LaunchedEffect(shown, ids.size, resumed) {
         if (!resumed) return@LaunchedEffect
