@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             LaunchedEffect(settings.highRefreshRate) { applyRefreshRate(settings.highRefreshRate) }
-            OrielTheme(settings.theme, settings.reduceAnimation, settings.reduceBlur, settings.liquidGlass, settings.liquidMotion, accent = settings.accent, wash = settings.wash.strength, trueBlack = settings.trueBlack) {
+            OrielTheme(settings.theme, settings.reduceAnimation, settings.reduceBlur, settings.liquidGlass, settings.liquidMotion, accent = settings.accent, wash = settings.wash.strength, trueBlack = settings.trueBlack, visualStyle = settings.visualStyle) {
                 val nav = rememberNavController()
                 val scope = rememberCoroutineScope()
                 val state = remember { AppState(graph, nav, connection, scope, this) }
