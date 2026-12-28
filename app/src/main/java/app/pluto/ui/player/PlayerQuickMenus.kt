@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.pluto.data.PLAYBACK_SPEEDS
 import app.pluto.data.PlayerButton
+import app.pluto.playback.PlayerConnection
 import app.pluto.ui.AppState
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.veil
@@ -40,6 +41,14 @@ import app.pluto.ui.glass.glassSurface
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
 import kotlin.math.abs
+
+/** The height now playing on Auto, read off the picture; null when a fixed height is chosen. */
+@Composable
+internal fun rememberPlayingHeight(connection: PlayerConnection, chosen: Int?): Int? {
+    val size by connection.videoSize.collectAsState()
+    if (chosen != null || !connection.currentAdaptive()) return null
+    return if (size.width > 0 && size.height > 0) minOf(size.width, size.height) else null
+}
 
 private fun heightLabel(height: Int): String = if (height >= 2160) "4K" else "${height}p"
 

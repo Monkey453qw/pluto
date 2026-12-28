@@ -425,8 +425,6 @@ fun VideoControls(
             val audioOnly by connection.audioOnly.collectAsState()
             val speedNow by connection.speed.collectAsState()
             val chosenHeight by connection.heightOverride.collectAsState()
-            val pictureSize by connection.videoSize.collectAsState()
-            val playingHeight = pictureSize.takeIf { connection.currentAdaptive() && it.width > 0 && it.height > 0 }?.let { minOf(it.width, it.height) }
             when (b) {
                 PlayerButton.SPEED -> Box(
                     Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).pressClickable(role = Role.Button) { quickMenu = PlayerButton.SPEED },
@@ -449,7 +447,7 @@ fun VideoControls(
                     ) {
                         Icon(OrielIcons.Quality, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Text(
-                            qualityButtonLabel(chosenHeight, audioOnly, isLive, playingHeight), color = Color.White, maxLines = 1,
+                            qualityButtonLabel(chosenHeight, audioOnly, isLive, rememberPlayingHeight(connection, chosenHeight)), color = Color.White, maxLines = 1,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
