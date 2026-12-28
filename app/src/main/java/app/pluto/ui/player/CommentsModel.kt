@@ -13,6 +13,7 @@ import app.pluto.core.model.CommentsPage
 import app.pluto.core.model.SortOption
 import app.pluto.core.deleteComment
 import app.pluto.core.editComment
+import app.pluto.core.likeComment
 import app.pluto.core.parse.CommentRefused
 import app.pluto.core.writeComment
 import app.pluto.core.writeReply
@@ -65,6 +66,7 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
     private var firstToken: String? = null
     /** Bumped whenever the open reply thread changes, so a late reply page is not shown in a newer thread. */
     private var repliesGeneration = 0
+    private val likePending = HashSet<String>()
 
     /** What's being written. Kept while the panel is closed, gone with the video. */
     var draft by mutableStateOf(TextFieldValue())
@@ -139,6 +141,29 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
     fun retry() {
         val s = _state.value.sort
         load(s.firstOrNull { it.selected }?.token ?: firstToken, s)
+    }
+
+    /** Likes or unlikes [comment] at once; puts it back if YouTube refuses. */
+    fun toggleLike(comment: Comment) {
+        val target = !comment.liked
+        if ((if (target) comment.likeToken else comment.unlikeToken) == null) return
+        if (!likePending.add(comment.id)) return
+        updateComment(comment.id) { it.copy(liked = target, likes = stepLikes(it.likes, target)) }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { yt.likeComment(comment, target) }.isSuccess }
+            likePending.remove(comment.id)
+            if (!ok) updateComment(comment.id) { it.copy(liked = comment.liked, likes = comment.likes) }
+        }
+    }
+
+    private fun updateComment(id: String, change: (Comment) -> Comment) {
+        _state.update { s ->
+            val comments = s.comments.map { if (it.id == id) change(it) else it }
+            val replies = s.replies.map { if (it.id == id) change(it) else it }
+            val thread = s.thread?.let { if (it.id == id) change(it) else it }
+            if (comments == s.comments && replies == s.replies && thread == s.thread) s
+            else s.copy(comments = comments, replies = replies, thread = thread)
+        }
     }
 
     fun openReplies(comment: Comment) {
@@ -365,4 +390,33 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
 
     private fun written(text: String, me: AccountInfo?, reply: Boolean) =
         Comment("mine${System.nanoTime()}", me?.handle ?: me?.name.orEmpty(), me?.avatar, text = text, published = "Just now", isReply = reply)
+}
+
+/** Adds or removes one like from YouTube's short count text ("1.2K", "3M"). */
+internal fun stepLikes(text: String?, liked: Boolean): String? {
+    val trimmed = text?.trim().orEmpty()
+    if (trimmed.isEmpty()) return if (liked) "1" else null
+    val unit = trimmed.lastOrNull()?.uppercaseChar()
+    val scale = when (unit) {
+        'K' -> 1_000L
+        'M' -> 1_000_000L
+        'B' -> 1_000_000_000L
+        else -> 1L
+    }
+    val number = if (scale == 1L) trimmed.filter(Char::isDigit).toLongOrNull() else trimmed.dropLast(1).replace(",", ".").toDoubleOrNull()?.times(scale)?.toLong()
+    val count = ((number ?: 0L) + if (liked) 1 else -1).coerceAtLeast(0L)
+    return when {
+        count == 0L -> null
+        count < 1_000L -> count.toString()
+        count < 1_000_000L -> formatShort(count, 1_000L, "K")
+        count < 1_000_000_000L -> formatShort(count, 1_000_000L, "M")
+        else -> formatShort(count, 1_000_000_000L, "B")
+    }
+}
+
+private fun formatShort(count: Long, scale: Long, suffix: String): String {
+    val tenths = (count * 10 + scale / 2) / scale
+    val whole = tenths / 10
+    val part = tenths % 10
+    return if (part == 0L) "$whole$suffix" else "$whole.$part$suffix"
 }

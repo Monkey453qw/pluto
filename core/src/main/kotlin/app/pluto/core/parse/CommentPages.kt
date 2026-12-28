@@ -106,6 +106,8 @@ object CommentPages {
         val toolbarState = vm["toolbarStateKey"].string?.let { entities[it]?.get("engagementToolbarStateEntityPayload") }
         val surface = vm["toolbarSurfaceKey"].string?.let { entities[it]?.get("engagementToolbarSurfaceEntityPayload") }
         val own = Own(surface)
+        val liked = toolbarState["likeState"].string == "TOOLBAR_LIKE_STATE_LIKED"
+        fun action(name: String) = surface?.get(name)?.findFirst("performCommentActionEndpoint")?.get("action").string
         return Comment(
             id = props["commentId"].string ?: key,
             author = author["displayName"].string ?: "",
@@ -113,7 +115,12 @@ object CommentPages {
             authorChannelId = author["channelId"].string,
             text = props.at("content", "content").string ?: "",
             published = props["publishedTime"].string,
-            likes = toolbar["likeCountNotliked"].string?.takeIf { it.isNotBlank() && it != "0" },
+            likes = (if (liked) toolbar["likeCountLiked"].string else toolbar["likeCountNotliked"].string)
+                ?.takeIf { it.isNotBlank() && it != "0" }
+                ?: toolbar["likeCountNotliked"].string?.takeIf { it.isNotBlank() && it != "0" },
+            liked = liked,
+            likeToken = action("likeCommand"),
+            unlikeToken = action("unlikeCommand"),
             replyCount = toolbar["replyCount"].string?.filter(Char::isDigit)?.toIntOrNull() ?: 0,
             repliesToken = repliesToken,
             pinned = vm["pinnedText"] != null,

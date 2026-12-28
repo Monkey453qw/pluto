@@ -59,3 +59,16 @@ suspend fun YouTube.deleteComment(comment: Comment) {
         },
     )
 }
+
+/** Likes or unlikes [comment] as the signed-in account. */
+suspend fun YouTube.likeComment(comment: Comment, liked: Boolean) {
+    val token = (if (liked) comment.likeToken else comment.unlikeToken) ?: throw CommentRefused(null)
+
+    CommentPages.checkTaken(
+        raw("comment/perform_comment_action") {
+            putJsonArray("actions") {
+                add(token)
+            }
+        },
+    )
+}
