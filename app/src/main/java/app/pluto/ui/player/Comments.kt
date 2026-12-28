@@ -373,7 +373,12 @@ private fun Reception(comment: Comment, creator: String?, open: Boolean, taps: C
     val tappable = replies || answerable || own || likeable
 
     if (!received && !tappable) return Spacer(Modifier.height(10.dp))
+    ReceptionRow(comment, creator, open, taps, tappable)
+}
 
+@Composable
+private fun ReceptionRow(comment: Comment, creator: String?, open: Boolean, taps: CommentTaps, tappable: Boolean) {
+    val quiet = quietInk()
     Row(
         Modifier.heightIn(min = if (tappable) 44.dp else 34.dp),
         verticalAlignment = Alignment.CenterVertically,
