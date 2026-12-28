@@ -88,6 +88,17 @@ enum class VisualStyle(val label: String) {
     @SerialName("SIMPLE") SIMPLE("Simple"),
 }
 
+/** The colour source for Material You: four fixed seeds, a custom wheel colour, or the wallpaper. */
+@Serializable
+enum class MaterialAccent(val label: String) {
+    @SerialName("ORIEL") ORIEL("Coral"),
+    @SerialName("AMBER") AMBER("Amber"),
+    @SerialName("GREEN") GREEN("Green"),
+    @SerialName("BLUE") BLUE("Blue"),
+    @SerialName("CUSTOM") CUSTOM("Custom"),
+    @SerialName("ADAPTIVE") ADAPTIVE("Adaptive"),
+}
+
 @Serializable
 enum class ThemeMode(val label: String) { @SerialName("SYSTEM") SYSTEM("Follow phone"), @SerialName("DARK") DARK("Dark"), @SerialName("LIGHT") LIGHT("Light") }
 
@@ -169,6 +180,10 @@ data class SettingsState(
     val visualStyle: VisualStyle = VisualStyle.LIQUID_GLASS,
     /** The style picker has been shown for this installed version. */
     val stylePromptVersionCode: Int = 0,
+    /** The Material You colour source; the Liquid glass and Simple styles use [accent]. */
+    val materialAccent: MaterialAccent = MaterialAccent.ORIEL,
+    /** The colour picked on the wheel for [MaterialAccent.CUSTOM], as opaque ARGB. */
+    val materialCustomArgb: Int = 0xFFF0653F.toInt(),
     val accent: Accent = Accent.ORIEL,
     val wash: Wash = Wash.SOFT,
     // Dark pages in pure black; off, a near-black that glass and panes lift off more gently.

@@ -56,14 +56,14 @@ private fun sector(hue: Float, c: Float, x: Float): Triple<Float, Float, Float> 
 }
 
 /** A full tonal scheme from one seed, for Material You in light or dark. */
-fun materialYouColors(seedArgb: Int, dark: Boolean): ColorScheme {
+fun materialYouColors(seedArgb: Int, dark: Boolean, trueBlack: Boolean = false): ColorScheme {
     fun t(l: Float, chroma: Float = 1f) = tone(seedArgb, l, chroma)
     fun n(l: Float) = tone(seedArgb, l, 0.12f)
     return if (dark) {
         darkColorScheme(
             primary = t(0.80f), onPrimary = t(0.18f), primaryContainer = t(0.32f), onPrimaryContainer = t(0.92f),
             secondary = t(0.72f, 0.55f), onSecondary = t(0.20f), secondaryContainer = n(0.26f), onSecondaryContainer = n(0.92f),
-            background = n(0.06f), onBackground = n(0.92f),
+            background = if (trueBlack) Color.Black else n(0.06f), onBackground = n(0.92f),
             surface = n(0.10f), onSurface = n(0.92f),
             surfaceVariant = n(0.22f), onSurfaceVariant = n(0.72f),
             outline = n(0.40f), outlineVariant = n(0.30f),

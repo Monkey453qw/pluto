@@ -5,6 +5,7 @@
 package app.pluto.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import app.pluto.R
 import app.pluto.data.Accent
+import app.pluto.data.MaterialAccent
 import app.pluto.data.ThemeMode
 import app.pluto.data.VisualStyle
 
@@ -185,6 +187,8 @@ fun OrielTheme(
     wash: Float = 1f,
     trueBlack: Boolean = true,
     visualStyle: VisualStyle = VisualStyle.LIQUID_GLASS,
+    materialAccent: MaterialAccent = MaterialAccent.ORIEL,
+    materialCustomArgb: Int = 0xFFF0653F.toInt(),
     content: @Composable () -> Unit,
 ) {
     val dark = forceDark || when (mode) {
@@ -194,7 +198,7 @@ fun OrielTheme(
     }
     SystemBarIcons(dark)
     val base = if (!dark) LightColors else if (trueBlack) DarkColors else DimDarkColors
-    val colors = if (visualStyle == VisualStyle.MATERIAL_YOU) materialYouColors(accentColor(accent, dark).toArgbSeed(), dark) else base
+    val colors = if (visualStyle == VisualStyle.MATERIAL_YOU) materialYouScheme(materialAccent, materialCustomArgb, dark, trueBlack) else base
     MaterialTheme(colorScheme = colors, typography = OrielTypography) {
         CompositionLocalProvider(
             LocalVisualStyle provides visualStyle,
@@ -213,6 +217,26 @@ fun OrielTheme(
             content = content,
         )
     }
+}
+
+private fun materialSeed(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean): Int = when (materialAccent) {
+    MaterialAccent.ORIEL -> accentColor(Accent.ORIEL, dark).toArgbSeed()
+    MaterialAccent.AMBER -> accentColor(Accent.AMBER, dark).toArgbSeed()
+    MaterialAccent.GREEN -> accentColor(Accent.GREEN, dark).toArgbSeed()
+    MaterialAccent.BLUE -> accentColor(Accent.BLUE, dark).toArgbSeed()
+    MaterialAccent.CUSTOM -> customArgb
+    MaterialAccent.ADAPTIVE -> accentColor(Accent.ORIEL, dark).toArgbSeed()
+}
+
+/** The scheme for Material You: a seed preset or wheel colour, or the wallpaper's colours on Android 12+. */
+@Composable
+private fun materialYouScheme(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean, trueBlack: Boolean): androidx.compose.material3.ColorScheme {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (materialAccent == MaterialAccent.ADAPTIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dynamic = if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
+        return if (dark && trueBlack) dynamic.copy(background = Color.Black) else dynamic
+    }
+    return materialYouColors(materialSeed(materialAccent, customArgb, dark), dark, trueBlack)
 }
 
 /** A dark island inside a light app (the video player, Shorts): same type, dark colours. */
