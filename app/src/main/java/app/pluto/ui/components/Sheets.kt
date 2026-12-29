@@ -98,7 +98,7 @@ import app.pluto.ui.haptics.rememberHaptics
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.LocalReduceAnimation
-import app.pluto.ui.theme.LocalReduceBlur
+import app.pluto.ui.theme.styleReducesBlur
 import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.blobRectPath
 import app.pluto.ui.theme.clipRim
@@ -241,7 +241,7 @@ fun SheetScrimHost() {
     if (SheetScrims.isEmpty()) return
     val dark = LocalIsDark.current
     val backdrop = LocalAppBackdrop.current
-    val reduceBlur = LocalReduceBlur.current || !isGlassSupported()
+    val reduceBlur = styleReducesBlur() || !isGlassSupported()
     val scrim = when {
         reduceBlur && dark -> Color.Black.copy(alpha = 0.62f)
         reduceBlur -> Color.Black.copy(alpha = 0.36f)

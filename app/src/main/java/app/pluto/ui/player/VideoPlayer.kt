@@ -89,7 +89,7 @@ import androidx.media3.common.Player
 import app.pluto.core.extras.SponsorBlock
 import app.pluto.data.PlayerButton
 import app.pluto.ui.AppState
-import app.pluto.ui.components.ActivityIndicator
+import app.pluto.ui.components.PlutoSpinner
 import app.pluto.ui.components.Glyphs
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.glass.videoGlass
@@ -144,6 +144,7 @@ fun VideoControls(
     val sideSwipesNow = rememberUpdatedState(settings.sideSwipes)
     val modeNow = rememberUpdatedState(mode)
     val densityNow = rememberUpdatedState(LocalDensity.current.density)
+    val swipeHostNow = rememberUpdatedState(LocalFullscreenSwipe.current)
     val topButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreen else settings.playerButtonsPortrait
     val bottomButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreenBottom else settings.playerButtonsPortraitBottom
     val canPip = remember { supportsPip(app.activity) }
@@ -239,10 +240,8 @@ fun VideoControls(
                     visible = !visible
                     if (visible) scheduleHide()
                 }
-                // Hand-rolled rather than detectTapGestures, which holds every single tap back by
-                // the double-tap timeout: here a tap in the middle toggles the controls at once,
-                // and while a seek streak is running each further tap on a side seeks again at once,
-                // as YouTube's player does. Only a first tap on a side waits to see if a second follows.
+                // Hand-rolled rather than detectTapGestures, which holds every tap back by the double-tap timeout:
+                // a middle tap toggles at once, a seek streak seeks again at once, and only a first side tap waits.
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var movedTo: Offset? = null
@@ -262,8 +261,7 @@ fun VideoControls(
                     }
                     if (other) return@awaitEachGesture
                     if (up == null && movedTo == null) {
-                        // Held: plays at the hold speed while the finger stays down. The speed goes
-                        // back however the hold ends, even if the gesture itself is cancelled.
+                        // Held: plays at the hold speed while down; the speed goes back however the hold ends.
                         try {
                             if (playing && !isLive && !ended) {
                                 speedBefore = connection.speed.value
@@ -273,8 +271,7 @@ fun VideoControls(
                                 haptics.play(Haptic.Tick)
                                 connection.setSpeed(holdNow.value)
                             }
-                            // The hold owns the finger until it lifts: moving it must not start the
-                            // swipes into or out of fullscreen, or the sheet's drag, underneath.
+                            // The hold owns the finger to the lift: no swipes or sheet drag underneath.
                             do {
                                 val event = awaitPointerEvent()
                                 event.changes.forEach { it.consume() }
@@ -289,8 +286,7 @@ fun VideoControls(
                         return@awaitEachGesture
                     }
                     if (movedTo != null) {
-                        // Slide on the picture: sideways seeks; in fullscreen a vertical swipe in
-                        // the side areas sets brightness or volume. System edge zones stay free.
+                        // Slide on the picture: sideways seeks; fullscreen side areas set brightness or volume.
                         val start = down.position
                         val fullscreen = modeNow.value == ControlsMode.Fullscreen
                         val density = densityNow.value
@@ -311,6 +307,7 @@ fun VideoControls(
                         var lastAppliedVolume = volumeAt
                         var lastAppliedBrightness: Float? = null
                         var released = false
+                        val fsSwipe = FullscreenSwipe(start, density)
                         try {
                             while (true) {
                                 if (swipe == null) {
@@ -324,7 +321,7 @@ fun VideoControls(
                                         swipe = kind
                                         activation = pointer
                                         if (kind == PlayerSwipe.SEEK) { visible = true; hideJob?.cancel(); scrubbing = true }
-                                    }
+                                    } else if (fullscreen) fsSwipe.detect(pointer.x - start.x, pointer.y - start.y)
                                 }
                                 val active = swipe
                                 if (active != null) {
@@ -359,11 +356,15 @@ fun VideoControls(
                                 }
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (swipe != null) change.consume()
+                                // A second finger makes it a pinch: let go without deciding, fullscreen stays.
+                                if (fsSwipe.active && event.changes.any { it.id != down.id && it.pressed }) break
+                                if (swipe != null || fsSwipe.active) change.consume()
+                                if (fsSwipe.active) { fsSwipe.add(change.uptimeMillis, change.position); swipeHostNow.value?.onDrag?.invoke(fsSwipe.dy) }
                                 if (!change.pressed) { released = true; break }
                                 pointer = change.position
                             }
                         } finally {
+                            if (fsSwipe.active) swipeHostNow.value?.finish(fsSwipe, released)
                             if (swipe == PlayerSwipe.SEEK) {
                                 scrubbing = false
                                 if (released && durationAt > 0) connection.seekTo(target)
@@ -389,8 +390,7 @@ fun VideoControls(
                             val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() }
                             if (second == null) toggleControls()
                             else {
-                                // A second touch that turns into a drag (down to the window, out
-                                // of fullscreen) is that drag's, not a seek.
+                                // A second touch that turns into a drag is that drag's, not a seek.
                                 val secondUp = awaitTapUp(second)
                                 if (secondUp != null) {
                                     secondUp.consume()
@@ -441,13 +441,13 @@ fun VideoControls(
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(
-                        Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 5.dp),
+                        Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(OrielIcons.Quality, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Text(
-                            qualityButtonLabel(chosenHeight, audioOnly, isLive), color = Color.White, maxLines = 1,
+                            qualityButtonText(qualityButtonLabel(chosenHeight, audioOnly, isLive, rememberPlayingHeight(connection, chosenHeight))), color = Color.White, maxLines = 1,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
@@ -496,8 +496,7 @@ fun VideoControls(
                         }
                     }
                     // Centre transport, out of the way of the preview while scrubbing. Its fade is read in
-                    // the layer, not here, so it doesn't recompose the overlay each frame; only whether
-                    // it's there to touch is composition's. Gone under an error, which takes the centre.
+                    // the layer, not here, so it doesn't recompose the overlay each frame; gone under an error.
                     val transport = animateFloatAsState(if (scrubbing) 0f else 1f, motion(spring(stiffness = 600f)), label = "transport")
                     val transportShown by remember { derivedStateOf { transport.value > 0.01f } }
                     val canGoBack by remember { derivedStateOf { position.longValue > 4000 } }
@@ -540,7 +539,7 @@ fun VideoControls(
                                         }
                                         .pressClickable(haptic = if (playing) Haptic.Pause else Haptic.Resume) { connection.togglePlay(); scheduleHide() },
                                     contentAlignment = Alignment.Center,
-                                ) { ActivityIndicator(size = 40.dp, color = Color.White) }
+                                ) { PlutoSpinner(size = 40.dp, color = Color.White) }
                                 else OverlayButton(
                                     when (c) { 3 -> OrielIcons.Replay; 2 -> OrielIcons.Pause; else -> OrielIcons.Play },
                                     when (c) { 3 -> "Replay"; 2 -> "Pause"; else -> "Play" }, size = 64.dp, iconSize = 38.dp, glass = true,
@@ -559,8 +558,8 @@ fun VideoControls(
                     }
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = if (mode == ControlsMode.Fullscreen) 10.dp else 0.dp)) {
                         if (scrubbing && !isLive) {
-                            // The preview rides above the thumb, kept inside the frame at the ends. The
-                            // scrub is read inside it and in layout, so a drag recomposes the preview alone.
+                            // The preview rides above the thumb, kept inside the frame at the ends. The scrub
+                            // is read inside it and in layout, so a drag recomposes the preview alone.
                             val scrubMs = { (scrubValue * duration.coerceAtLeast(0)).toLong() }
                             val previewWidth = if (mode == ControlsMode.Fullscreen) 208.dp else 148.dp
                             ScrubPreview(

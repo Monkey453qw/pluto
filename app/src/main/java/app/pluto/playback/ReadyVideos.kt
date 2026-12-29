@@ -40,7 +40,7 @@ class ReadyVideos(context: Context, graph: AppGraph) {
             },
         )
         .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
-        .setLoadControl(PausableLoadControl(Abr.loadControl { graph.connection.roomy }) { loadPaused.get() })
+        .setLoadControl(PausableLoadControl(Abr.loadControl({ graph.connection.roomy }, { graph.connection.brisk })) { loadPaused.get() })
         .setBandwidthMeter(graph.abr.meter)
         .setTrackSelectorFactory { graph.abr.trackSelector(it).also { s -> selector = s } }
 

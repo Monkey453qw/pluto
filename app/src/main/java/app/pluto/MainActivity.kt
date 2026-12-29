@@ -5,6 +5,8 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Display
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -54,6 +56,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by graph.settings.state.collectAsState()
+            // The style the app started in: a new choice waits for a restart to apply.
+            val activeStyle = remember { settings.visualStyle }
             val dark = when (settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
@@ -64,7 +68,12 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             LaunchedEffect(settings.highRefreshRate) { applyRefreshRate(settings.highRefreshRate) }
-            OrielTheme(settings.theme, settings.reduceAnimation, settings.reduceBlur, settings.liquidGlass, settings.liquidMotion, accent = settings.accent, wash = settings.wash.strength, trueBlack = settings.trueBlack) {
+            OrielTheme(
+                settings.theme, settings.reduceAnimation, settings.reduceBlur, settings.liquidGlass, settings.liquidMotion,
+                accent = settings.accent, wash = settings.wash.strength, trueBlack = settings.trueBlack,
+                visualStyle = activeStyle, materialAccent = settings.materialAccent,
+                materialCustomArgb = settings.materialCustomArgb,
+            ) {
                 val nav = rememberNavController()
                 val scope = rememberCoroutineScope()
                 val state = remember { AppState(graph, nav, connection, scope, this) }
@@ -100,6 +109,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Restart from scratch: go to the system home screen, then start again on Pluto's home. */
+    internal fun restartFresh() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(home)
+        Handler(Looper.getMainLooper()).postDelayed({
+            val fresh = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            startActivity(fresh)
+            finish()
+        }, 350L)
     }
 
     override fun onStart() {

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -97,6 +98,7 @@ internal class CommentTaps(
     val onReplies: (Comment) -> Unit,
     val onAnswer: (Comment) -> Unit,
     val onOwn: (Comment) -> Unit,
+    val onLike: (Comment) -> Unit,
 )
 
 /**
@@ -132,6 +134,7 @@ internal fun CommentList(app: AppState, model: CommentsModel, list: LazyListStat
             },
             onAnswer = model::answer,
             onOwn = { comment -> changeOwn(app, model, comment) },
+            onLike = model::toggleLike,
         )
     }
     Column(Modifier.fillMaxSize()) {
@@ -365,23 +368,51 @@ private fun Reception(comment: Comment, creator: String?, open: Boolean, taps: C
     val replies = comment.replyCount > 0 && comment.repliesToken != null
     val answerable = comment.replyToken != null
     val own = comment.editToken != null
-    val received = comment.likes != null || comment.hearted
-    val tappable = replies || answerable || own
+    val likeable = comment.likeToken != null || comment.unlikeToken != null
+    val received = comment.likes != null || comment.hearted || likeable
+    val tappable = replies || answerable || own || likeable
 
     if (!received && !tappable) return Spacer(Modifier.height(10.dp))
+    ReceptionRow(comment, creator, open, taps, tappable)
+}
 
+@Composable
+private fun ReceptionRow(comment: Comment, creator: String?, open: Boolean, taps: CommentTaps, tappable: Boolean) {
+    val quiet = quietInk()
+    val replies = comment.replyCount > 0 && comment.repliesToken != null
+    val answerable = comment.replyToken != null
+    val own = comment.editToken != null
+    val likeable = comment.likeToken != null || comment.unlikeToken != null
     Row(
         Modifier.heightIn(min = if (tappable) 44.dp else 34.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        comment.likes?.let {
-            Icon(OrielIcons.Like, "Likes", tint = quiet, modifier = Modifier.size(16.dp))
-            Text(it, style = MaterialTheme.typography.labelLarge, color = quiet, modifier = Modifier.padding(start = 6.dp, end = 18.dp))
-        }
+        if (comment.likes != null || likeable) LikeButton(comment, likeable, quiet, taps)
         if (comment.hearted) Icon(OrielIcons.Heart, "${creator ?: "The creator"} liked this", tint = HeartRed, modifier = Modifier.padding(end = 18.dp).size(15.dp))
         if (answerable) AnswerButton(comment) { taps.onAnswer(comment) }
         if (replies) RepliesButton(comment, open) { taps.onReplies(comment) }
         if (own) OwnButton { taps.onOwn(comment) }
+    }
+}
+
+@Composable
+private fun LikeButton(comment: Comment, likeable: Boolean, quiet: Color, taps: CommentTaps) {
+    val haptics = rememberHaptics()
+    val label = if (comment.liked) "Unlike comment" else "Like comment"
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(enabled = likeable, role = Role.Button, onClickLabel = label) {
+                haptics.play(Haptic.Tap)
+                taps.onLike(comment)
+            }
+            .padding(end = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (comment.liked) OrielIcons.Liked else OrielIcons.Like, label, tint = quiet, modifier = Modifier.size(16.dp))
+        comment.likes?.let {
+            Text(it, style = MaterialTheme.typography.labelLarge, color = quiet, modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }
 

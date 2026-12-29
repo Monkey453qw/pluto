@@ -97,6 +97,8 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
     private var extrasWanted: CompletableDeferred<Unit>? = null
     private var playlistId: String? = null
     private var index: Int? = null
+    /** Comments were opened before the page (and its token) loaded; load them once it does. */
+    private var commentsRequested = false
 
     init {
         scope.launch {
@@ -127,6 +129,7 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
         cuesJobTranslation = null
         transcriptWanted = false
         _captions.value = CaptionsState()
+        commentsRequested = false
         talk.clear()
         chat.clear()
         _state.value = WatchState(video = video, loading = true)
@@ -145,6 +148,7 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
                 if (p.playlist == null) this@WatchModel.playlistId = null
                 _state.update { it.copy(page = p, loading = false, related = p.related, relatedContinuation = p.relatedContinuation, video = mergeVideo(video, p)) }
                 connection.seedUpNext(p.related.filterIsInstance<Video>())
+                if (commentsRequested) talk.load(p.commentsToken, p.commentSort.orEmpty())
             }.onFailure { e ->
                 graph.notePageFailure("Loading a watch page", e)
                 _state.update { it.copy(loading = false, error = friendlyError(e)) }
@@ -227,10 +231,11 @@ class WatchModel(private val graph: AppGraph, private val connection: PlayerConn
 
     /** Loads the comments the first time they're opened. */
     fun openComments() {
+        commentsRequested = true
         val c = talk.state.value
         if (c.page != null || c.loading || c.failed) return
-        val page = _state.value.page
-        talk.load(page?.commentsToken, page?.commentSort.orEmpty())
+        val page = _state.value.page ?: return
+        talk.load(page.commentsToken, page.commentSort.orEmpty())
     }
 
     // ---- captions --------------------------------------------------------------------------

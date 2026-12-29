@@ -298,7 +298,6 @@ class PlaybackService : MediaLibraryService() {
                 reporter.finish()
                 player.currentMediaItem?.mediaId?.let {
                     applicationContext.graph.library.savePosition(it, 0, 0)
-                    applicationContext.graph.caches.markLongFinished(it)
                 }
             }
         }
@@ -316,9 +315,6 @@ class PlaybackService : MediaLibraryService() {
                 if (++ticks % 4 == 0) reportPlaying()
                 if (ticks % 20 == 0) savePosition()
                 val duration = player.duration
-                if (duration != C.TIME_UNSET && duration > 0 && player.currentPosition * 100 >= duration * 95) {
-                    player.currentMediaItem?.mediaId?.let { applicationContext.graph.caches.markLongFinished(it) }
-                }
                 if (duration != C.TIME_UNSET && duration - player.currentPosition < 30_000 && !player.hasNextMediaItem()) queue.onNearEnd()
                 delay(250)
             }
@@ -413,7 +409,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         when {
-            live != null -> queue.switchToLive(player.currentMediaItemIndex)
+            live != null -> queue.fallbackToHls(player.currentMediaItemIndex)
             // googlevideo refused this URL (expired, or the minting client fell out of favour):
             // bench that client for the video and resume from the same position on a fresh URL.
             refusedUrl != null && mediaId != null -> {

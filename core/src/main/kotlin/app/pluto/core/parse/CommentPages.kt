@@ -106,6 +106,8 @@ object CommentPages {
         val toolbarState = vm["toolbarStateKey"].string?.let { entities[it]?.get("engagementToolbarStateEntityPayload") }
         val surface = vm["toolbarSurfaceKey"].string?.let { entities[it]?.get("engagementToolbarSurfaceEntityPayload") }
         val own = Own(surface)
+        val liked = toolbarState["likeState"].string == "TOOLBAR_LIKE_STATE_LIKED"
+        val actions = LikeActions(surface)
         return Comment(
             id = props["commentId"].string ?: key,
             author = author["displayName"].string ?: "",
@@ -113,7 +115,10 @@ object CommentPages {
             authorChannelId = author["channelId"].string,
             text = props.at("content", "content").string ?: "",
             published = props["publishedTime"].string,
-            likes = toolbar["likeCountNotliked"].string?.takeIf { it.isNotBlank() && it != "0" },
+            likes = likeCount(toolbar, liked),
+            liked = liked,
+            likeToken = actions.like,
+            unlikeToken = actions.unlike,
             replyCount = toolbar["replyCount"].string?.filter(Char::isDigit)?.toIntOrNull() ?: 0,
             repliesToken = repliesToken,
             pinned = vm["pinnedText"] != null,
@@ -127,6 +132,19 @@ object CommentPages {
             editText = own.typed,
             deleteToken = own.delete.takeIf { own.edit != null },
         )
+    }
+
+    private fun likeCount(toolbar: JsonElement?, liked: Boolean): String? {
+        fun shown(name: String) = toolbar[name].string?.takeIf { it.isNotBlank() && it != "0" }
+        return (if (liked) shown("likeCountLiked") else null) ?: shown("likeCountNotliked")
+    }
+
+    /** The opaque actions that like and unlike a comment. */
+    private class LikeActions(surface: JsonElement?) {
+        private val menu = surface
+        private fun action(name: String) = menu?.get(name)?.findFirst("performCommentActionEndpoint")?.get("action").string
+        val like = action("likeCommand")
+        val unlike = action("unlikeCommand")
     }
 
     /** What the menu on [surface] offers whoever wrote the comment. */

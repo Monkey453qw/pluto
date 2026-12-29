@@ -5,6 +5,7 @@
 package app.pluto.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import app.pluto.R
 import app.pluto.data.Accent
+import app.pluto.data.MaterialAccent
 import app.pluto.data.ThemeMode
+import app.pluto.data.VisualStyle
 
 /*
  * Monochrome by design: primary is pure white in dark and pure black in light.
@@ -85,8 +88,14 @@ val LocalAccent = staticCompositionLocalOf { Accent.ORIEL }
  * The accent's colour on this theme: brighter on dark, deeper on light, so a tick or a switch
  * drawn in it reads on either. Buttons and chips stay primary; this is for state.
  */
+private fun Color.toArgbSeed(): Int = android.graphics.Color.rgb((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
 @Composable
-fun accent(): Color = accentColor(LocalAccent.current, LocalIsDark.current)
+fun accent(): Color = if (LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) {
+    MaterialTheme.colorScheme.primary
+} else {
+    accentColor(LocalAccent.current, LocalIsDark.current)
+}
 
 /** The accent over a video frame or artwork, which is dark whatever the theme. */
 @Composable
@@ -101,6 +110,10 @@ fun accentColor(accent: Accent, dark: Boolean): Color = when (accent) {
     Accent.PINK -> if (dark) Color(0xFFFF6482) else Color(0xFFD9336B)
     Accent.GRAPHITE -> if (dark) Color.White else Color.Black
 }
+
+/** Material You and Simple draw flat surfaces, so the glass and its blur are off in them. */
+@Composable
+fun styleReducesBlur(): Boolean = LocalVisualStyle.current != VisualStyle.LIQUID_GLASS || LocalReduceBlur.current
 
 /** The "Reduce motion" switch: springs snap, crossfades drop. */
 val LocalReduceAnimation = staticCompositionLocalOf { false }
@@ -177,6 +190,9 @@ fun OrielTheme(
     accent: Accent = Accent.ORIEL,
     wash: Float = 1f,
     trueBlack: Boolean = true,
+    visualStyle: VisualStyle = VisualStyle.LIQUID_GLASS,
+    materialAccent: MaterialAccent = MaterialAccent.ORIEL,
+    materialCustomArgb: Int = 0xFFF0653F.toInt(),
     content: @Composable () -> Unit,
 ) {
     val dark = forceDark || when (mode) {
@@ -185,23 +201,46 @@ fun OrielTheme(
         ThemeMode.LIGHT -> false
     }
     SystemBarIcons(dark)
-    MaterialTheme(colorScheme = if (!dark) LightColors else if (trueBlack) DarkColors else DimDarkColors, typography = OrielTypography) {
+    val base = if (!dark) LightColors else if (trueBlack) DarkColors else DimDarkColors
+    val colors = if (visualStyle == VisualStyle.MATERIAL_YOU) materialYouScheme(materialAccent, materialCustomArgb, dark, trueBlack) else base
+    MaterialTheme(colorScheme = colors, typography = OrielTypography) {
         CompositionLocalProvider(
+            LocalVisualStyle provides visualStyle,
             LocalIsDark provides dark,
             LocalAccent provides accent,
             LocalWash provides wash,
             androidx.compose.foundation.LocalIndication provides remember(dark) { PressHighlight(pressGlow(dark), strength = ROW_PRESS_STRENGTH, wash = rowWash(dark)) },
             LocalReduceAnimation provides reduceAnimation,
             // Never under Reduce motion, the app's or the system's (animations off in Developer options or Accessibility).
-            LocalLiquidMotion provides (liquidMotion && !reduceAnimation && !systemAnimationsOff()),
+            LocalLiquidMotion provides (visualStyle == VisualStyle.LIQUID_GLASS && liquidMotion && !reduceAnimation && !systemAnimationsOff()),
             LocalReduceBlur provides reduceBlur,
-            LocalLiquidGlassEnabled provides (liquidGlass && !reduceBlur && app.pluto.ui.glass.isGlassSupported()),
+            LocalLiquidGlassEnabled provides (visualStyle == VisualStyle.LIQUID_GLASS && liquidGlass && !reduceBlur && app.pluto.ui.glass.isGlassSupported()),
             LocalOverscrollFactory provides app.pluto.ui.glass.rememberIosOverscrollFactory(),
             // Text outside a Surface takes the page's colour, not Material's black default.
             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground,
             content = content,
         )
     }
+}
+
+private fun materialSeed(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean): Int = when (materialAccent) {
+    MaterialAccent.ORIEL -> accentColor(Accent.ORIEL, dark).toArgbSeed()
+    MaterialAccent.AMBER -> accentColor(Accent.AMBER, dark).toArgbSeed()
+    MaterialAccent.GREEN -> accentColor(Accent.GREEN, dark).toArgbSeed()
+    MaterialAccent.BLUE -> accentColor(Accent.BLUE, dark).toArgbSeed()
+    MaterialAccent.CUSTOM -> customArgb
+    MaterialAccent.ADAPTIVE -> accentColor(Accent.ORIEL, dark).toArgbSeed()
+}
+
+/** The scheme for Material You: a seed preset or wheel colour, or the wallpaper's colours on Android 12+. */
+@Composable
+private fun materialYouScheme(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean, trueBlack: Boolean): androidx.compose.material3.ColorScheme {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (materialAccent == MaterialAccent.ADAPTIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dynamic = if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
+        return if (dark && trueBlack) dynamic.copy(background = Color.Black) else dynamic
+    }
+    return materialYouColors(materialSeed(materialAccent, customArgb, dark), dark, trueBlack)
 }
 
 /** A dark island inside a light app (the video player, Shorts): same type, dark colours. */

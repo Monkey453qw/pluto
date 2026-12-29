@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.pluto.playback.QualitySwitchStatus
-import app.pluto.ui.components.ActivityIndicator
+import app.pluto.ui.components.PlutoSpinner
 
 /** Buffering stays visible over the picture even when the controls are hidden. */
 @Composable
@@ -18,7 +18,7 @@ internal fun HiddenBufferingSpinner(visible: Boolean, modifier: Modifier = Modif
     val switching by QualitySwitchStatus.switchingTo.collectAsState()
     if (!visible && switching == null) return
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (visible) ActivityIndicator(size = 40.dp, color = Color.White)
+        if (visible) PlutoSpinner(size = 40.dp, color = Color.White)
         QualitySwitchNotice(switching)
     }
 }

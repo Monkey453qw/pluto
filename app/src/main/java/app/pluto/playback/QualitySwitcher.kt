@@ -9,7 +9,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import app.pluto.AppGraph
-import app.pluto.core.stream.StreamRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,10 +38,10 @@ internal class QualitySwitcher(
 
     fun start(oldItem: MediaItem, oldOverride: Int?, targetHeight: Int?, targetItem: MediaItem) {
         cancel()
-        ready.setLoadingPaused(true)
-        pauseOldNetwork(oldItem)
         QualitySwitchStatus.set(qualityLabelFor(targetHeight))
-        val startPosition = player.currentPosition.coerceAtLeast(0L)
+        // Read from a little before the play position: the new quality's keyframe and sound lead in
+        // are cached too, so the main player's seek lands on bytes already on disk.
+        val startPosition = QualitySwitchPolicy.stageStartMs(player.currentPosition.coerceAtLeast(0L))
         val staged = buildStagingPlayer()
         staging = staged
         staged.setMediaItem(targetItem, startPosition)
@@ -58,7 +57,8 @@ internal class QualitySwitcher(
                     if (player.currentMediaItem != oldItem) { cancel(); return@launch }
                     val stagedEnd = staged.currentPosition + staged.totalBufferedDuration
                     val ahead = stagedEnd - player.currentPosition
-                    val readyNow = ahead >= QualitySwitchPolicy.READY_BUFFER_MS || staged.playbackState == Player.STATE_ENDED
+                    val readyNow = (staged.playbackState == Player.STATE_READY || staged.playbackState == Player.STATE_ENDED) &&
+                        ahead >= QualitySwitchPolicy.READY_BUFFER_MS
                     action = QualitySwitchPolicy.decide(
                         elapsedMs = SystemClock.elapsedRealtime() - begun,
                         ready = readyNow,
@@ -72,7 +72,7 @@ internal class QualitySwitcher(
                         onFailed(oldOverride)
                         cleanup(mine)
                     }
-                    QualitySwitchPolicy.Action.SWITCH, QualitySwitchPolicy.Action.FORCE_SWITCH -> switchTo(oldItem, targetItem, mine)
+                    QualitySwitchPolicy.Action.SWITCH -> switchTo(oldItem, targetItem, mine)
                 }
             } finally {
                 if (token === mine) cleanup(mine)
@@ -85,8 +85,6 @@ internal class QualitySwitcher(
         job?.cancel()
         job = null
         releaseStaging()
-        ready.setLoadingPaused(false)
-        graph.dataSources.resumeNetwork()
         QualitySwitchStatus.set(null)
     }
 
@@ -113,8 +111,6 @@ internal class QualitySwitcher(
         token = null
         job = null
         releaseStaging()
-        ready.setLoadingPaused(false)
-        graph.dataSources.resumeNetwork()
         QualitySwitchStatus.set(null)
     }
 
@@ -132,7 +128,7 @@ internal class QualitySwitcher(
                     graph.settings.lowAudio(graph.network.metered.value)
                 },
             )
-            .setLoadControl(Abr.loadControl { graph.connection.roomy })
+            .setLoadControl(Abr.loadControl({ graph.connection.roomy }, { graph.connection.brisk }))
             .setTrackSelector(graph.abr.trackSelector(context))
             .build()
             .apply {
@@ -143,22 +139,8 @@ internal class QualitySwitcher(
             }
     }
 
-    private fun pauseOldNetwork(oldItem: MediaItem) {
-        val id = oldItem.mediaId
-        when (MediaItems.kind(oldItem)) {
-            MediaItems.KIND_AV -> {
-                val height = MediaItems.height(oldItem) ?: MediaItems.DEFAULT_HEIGHT
-                val quality = graph.settings.streamQuality(graph.network.metered.value)
-                val oldVideoKey = graph.resolver.cached(StreamRequest(id, quality, height))?.video?.itag?.let { "v:$id:$it" }
-                if (oldVideoKey != null) graph.dataSources.pauseNetwork { key -> key == oldVideoKey }
-            }
-            MediaItems.KIND_ABR -> graph.dataSources.pauseNetwork { key -> key?.startsWith("h:$id:") == true }
-            else -> Unit
-        }
-    }
-
     private companion object {
-        const val POLL_MS = 100L
+        const val POLL_MS = 50L
     }
 }
 

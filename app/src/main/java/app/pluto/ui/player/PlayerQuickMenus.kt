@@ -28,11 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.pluto.data.PLAYBACK_SPEEDS
 import app.pluto.data.PlayerButton
+import app.pluto.playback.PlayerConnection
 import app.pluto.ui.AppState
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.veil
@@ -41,12 +47,33 @@ import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
 import kotlin.math.abs
 
-/** The label shown on the quality button and in its quick list. */
-internal fun qualityButtonLabel(chosen: Int?, audioOnly: Boolean, isLive: Boolean): String = when {
+/** The height now playing on Auto, read off the picture; null when a fixed height is chosen. */
+@Composable
+internal fun rememberPlayingHeight(connection: PlayerConnection, chosen: Int?): Int? {
+    val size by connection.videoSize.collectAsState()
+    if (chosen != null || !connection.currentAdaptive()) return null
+    return if (size.width > 0 && size.height > 0) minOf(size.width, size.height) else null
+}
+
+private fun heightLabel(height: Int): String = if (height >= 2160) "4K" else "${height}p"
+
+/** The label shown on the quality button and in its quick list. On Auto it names the height now playing. */
+internal fun qualityButtonLabel(chosen: Int?, audioOnly: Boolean, isLive: Boolean, playing: Int? = null): String = when {
     audioOnly -> "Audio"
     isLive -> "Auto"
-    chosen != null -> if (chosen >= 2160) "4K" else "${chosen}p"
+    chosen != null -> heightLabel(chosen)
+    playing != null && playing > 0 -> "Auto · ${heightLabel(playing)}"
     else -> "Auto"
+}
+
+/** The pill's text: on Auto the height is a smaller note after it, so the pill keeps its size. */
+internal fun qualityButtonText(label: String): AnnotatedString {
+    val head = "Auto · "
+    if (!label.startsWith(head)) return AnnotatedString(label)
+    return buildAnnotatedString {
+        append("Auto")
+        withStyle(SpanStyle(fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f))) { append(" " + label.removePrefix(head)) }
+    }
 }
 
 /** A compact list for the player's speed and quality buttons. In fullscreen it sits at the right, beside its button. */

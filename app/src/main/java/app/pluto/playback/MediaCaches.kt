@@ -14,9 +14,9 @@ import java.io.File
  * [stream] is an LRU of everything played: replays and backward seeks never
  * touch the network, and an evicted track simply streams again.
  *
- * It also remembers which videos and Shorts should leave the cache when the
- * app is closed or removed from recents, and finishes a missed cleanup on the
- * next launch after Android kills the process in the background.
+ * It also remembers which Shorts are kept: only the last five, and they leave
+ * the cache when the app is closed or removed from recents. A cleanup missed
+ * because Android killed the process in the background finishes on the next launch.
  */
 @OptIn(UnstableApi::class)
 class MediaCaches(context: Context, settings: Settings) {
@@ -32,14 +32,6 @@ class MediaCaches(context: Context, settings: Settings) {
 
     fun clearStreamCache() {
         stream.keys.toList().forEach { runCatching { stream.removeResource(it) } }
-    }
-
-    /** A long video reached 95% or ended: clear its cached pieces on the next full close. */
-    @Synchronized
-    fun markLongFinished(videoId: String) {
-        val pending = pendingLong()
-        if (videoId in pending) return
-        prefs.edit { putStringSet(KEY_LONG, pending + videoId) }
     }
 
     /**
@@ -59,19 +51,16 @@ class MediaCaches(context: Context, settings: Settings) {
         prefs.edit { putString(KEY_SHORTS, kept.joinToString(",")) }
     }
 
-    /** App removed from recents or closed: clear finished long videos and the remaining Shorts. */
+    /** App removed from recents or closed: clear the Shorts in the cache. */
     @Synchronized
     fun onAppClosed() {
-        pendingLong().forEach(::removeVideoCache)
         shortOrder().forEach(::removeVideoCache)
-        prefs.edit { remove(KEY_LONG); remove(KEY_SHORTS) }
+        prefs.edit { remove(KEY_SHORTS) }
     }
 
     /** If a process was killed in the background, finish its pending cleanup now. */
     @Synchronized
     fun cleanupAfterKill() = onAppClosed()
-
-    private fun pendingLong(): Set<String> = prefs.getStringSet(KEY_LONG, emptySet()).orEmpty().toSet()
 
     private fun shortOrder(): List<String> = prefs.getString(KEY_SHORTS, null).orEmpty().split(',').filter { it.isNotEmpty() }
 
@@ -83,7 +72,6 @@ class MediaCaches(context: Context, settings: Settings) {
     }
 
     private companion object {
-        const val KEY_LONG = "pending_long"
         const val KEY_SHORTS = "shorts_order"
         const val SHORTS_KEPT = 5
     }

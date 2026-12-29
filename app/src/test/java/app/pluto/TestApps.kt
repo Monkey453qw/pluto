@@ -41,7 +41,7 @@ class TestApp : OrielApp() {
 
     override fun startGraph(graph: AppGraph) {
         // The first-run liquid motion question would otherwise pop up over any frame left running a few seconds.
-        graph.settings.update { it.copy(miniPlayer = MiniPlayer.WINDOW, quickTourSeen = true) }
+        graph.settings.update { it.copy(miniPlayer = MiniPlayer.WINDOW, quickTourSeen = true, stylePromptVersionCode = app.pluto.ui.screens.VisualStylePrompt.INTRODUCED_VERSION_CODE) }
     }
 
     companion object {
@@ -80,7 +80,7 @@ class LiveTestApp : OrielApp() {
 
     override fun startGraph(graph: AppGraph) {
         // Crossfades run on wall time, which the paused test clock never lets finish drawing.
-        graph.settings.update { it.copy(reduceAnimation = true, quickTourSeen = true) }
+        graph.settings.update { it.copy(reduceAnimation = true, quickTourSeen = true, stylePromptVersionCode = app.pluto.ui.screens.VisualStylePrompt.INTRODUCED_VERSION_CODE) }
         graph.applyLocale()
     }
 

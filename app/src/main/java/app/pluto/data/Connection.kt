@@ -43,6 +43,9 @@ class Connection(private val network: NetworkMonitor, private val yt: () -> YouT
     /** Time enough for more than what's asked for: a fast answer lately, on a network that isn't counted by the byte. */
     val roomy: Boolean get() = started?.link?.pace == Pace.FAST && !network.metered.value
 
+    /** A fast answer lately, on a counted line as well: a start of less than a second won't outrun it. */
+    val brisk: Boolean get() = started?.link?.pace == Pace.FAST
+
     /** Something has been answered here, and not slowly. */
     val steady: Boolean get() = started?.link?.let { it.latencyMs != null && it.pace != Pace.SLOW } == true
 

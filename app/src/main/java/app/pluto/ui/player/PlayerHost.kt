@@ -110,15 +110,13 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val sheet = app.sheet
     val current by connection.current.collectAsState()
     val watchState by app.watch.state.collectAsState()
-    // Optimistic: a tapped video opens its page at once, before a cold-starting service
-    // has reported it as current; the player catches up underneath.
+    // Optimistic: a tapped video opens its page at once, before a cold-starting service has reported it.
     val opening by remember { derivedStateOf { sheet.progress.targetValue > 0.5f } }
     val video = current ?: watchState.video?.takeIf { opening }
     val audioOnly by connection.audioOnly.collectAsState()
 
     if (video == null) {
-        // The queue ended or was closed while the page was open. (Checked again here: on the
-        // first frame the player may simply not have reported its video yet.)
+        // The queue ended or was closed while the page was open (checked again: the first frame may lag).
         LaunchedEffect(Unit) {
             if (connection.current.value != null) return@LaunchedEffect
             // Fullscreen's own effect left with the player; don't strand the bars hidden and the screen sideways.
@@ -154,9 +152,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     LaunchedEffect(video.id) { if (app.watch.state.value.video?.id != video.id) app.watch.load(video) }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val barsBottom = floatingBarInsets.asPaddingValues().calculateBottomPadding() + 2.dp + (if (withTabBar) TAB_BAR_HEIGHT else 0.dp)
-    // Collapsed, the picture floats over the app as a picture-in-picture window: it can be
-    // thrown to any corner, or away to stop. These hold its drag, relative to
-    // the corner it rests in, and the fade of a throw away.
+    // Collapsed, the picture floats over the app as a picture-in-picture window: it can be thrown to
+    // any corner, or away to stop. These hold its drag, relative to its corner, and the fade of a throw.
     val pipDrag = remember { androidx.compose.animation.core.Animatable(Offset.Zero, Offset.VectorConverter) }
     // Read when a release runs: the drag handler outlives the composition that set it up.
     val reduceMotion by rememberUpdatedState(LocalReduceAnimation.current)
@@ -166,9 +163,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val pipZone = remember { androidx.compose.animation.core.Animatable(0f) }
     var pipZoneSide by remember { mutableIntStateOf(0) }
     var pipZoneEdge by remember { mutableIntStateOf(1) }
-    // The liquid part of the flight: stretch with speed, squash on landing, a thumbnail that grows
-    // into the picture. All drawn, and only with Liquid motion on; off (or under Reduce motion)
-    // it's the plain flight.
+    // The liquid part of the flight: stretch with speed, squash on landing, a thumbnail growing into
+    // the picture. Drawn with Liquid motion on; off (or under Reduce motion) it's the plain flight.
     val liquid = LocalLiquidMotion.current && !LocalReduceAnimation.current
     SideEffect { sheet.liquid = liquid }
     val liquidNow by rememberUpdatedState(liquid)
@@ -181,8 +177,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val dragSpeed = remember { SmoothedVelocity() }
     // The sheet's speed under the finger, in progress per second: read only while drawing.
     var dragVelocity by remember { mutableFloatStateOf(0f) }
-    // The same for fullscreen's push and pull under the finger (per second, in the push's units
-    // and in screen heights): read only while drawing.
+    // The same for fullscreen's push and pull under the finger: read only while drawing.
     val fsSpeed = remember { SmoothedVelocity() }
     var fsDragVelocity by remember { mutableFloatStateOf(0f) }
     var drop by remember { mutableStateOf<Drop?>(null) }
@@ -193,8 +188,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val panSpeedX = remember { SmoothedVelocity() }
     val panSpeedY = remember { SmoothedVelocity() }
     val hostInWindow = remember { floatArrayOf(0f, 0f) }
-    // A tap's thumbnail is taken up here, as the tap is composed: an effect, a frame later,
-    // would show the picture leaving the dock before the thumbnail appeared.
+    // A tap's thumbnail is taken up as the tap is composed: a later effect would show the picture leaving first.
     val seenHandoff = remember { arrayOfNulls<VideoHandoff>(1) }
     sheet.handoff.let { h ->
         if (h !== seenHandoff[0]) {
@@ -309,6 +303,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         val fsAnim = remember { androidx.compose.animation.core.Animatable(0f) }
         // A swipe up that finishes fullscreen hands its speed on, so the flight doesn't pause at release.
         val fsThrow = remember { floatArrayOf(0f) }
+        val fsExit = rememberFullscreenExit(fullscreen, scope, haptics, { reduceMotion }, { liquidNow })
         LaunchedEffect(fullscreen) {
             val target = if (fullscreen) 1f else 0f
             val v = fsThrow[0].also { fsThrow[0] = 0f }
@@ -718,7 +713,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     val pull = fsPull.value
                     val p = progress.value.coerceIn(0f, 1f)
                     val drag = pipShift() * (1f - p)
-                    val corner = lerp(pipCorner, lerp(expandedCorner, 0f, fsAnim.value.coerceIn(0f, 1f)), p) + fullscreenPullCorner(pull, px(20.dp))
+                    val corner = lerp(pipCorner, lerp(expandedCorner, 0f, fsAnim.value.coerceIn(0f, 1f)), p) + fullscreenPullCorner(pull, px(20.dp)) + fsExit.corner(px(24.dp))
                     val d = drop
                     val fs = fsAnim.value
                     if (liquid && (pull != 0f || fs != 0f || fullscreen) && d?.docked != true) {
@@ -768,10 +763,10 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                         shape = RoundedCornerShape(corner)
                     }
                     clip = true
-                    alpha = if (hidden) progress.value else 1f
+                    alpha = (if (hidden) progress.value else 1f) * fsExit.alpha()
                     translationX = drag.x
-                    translationY = pull * 0.6f + drag.y
-                    val shrink = 1f - (pull / H).coerceIn(0f, 1f) * 0.2f
+                    translationY = pull * 0.6f + drag.y + fsExit.translationY(H)
+                    val shrink = (1f - (pull / H).coerceIn(0f, 1f) * 0.2f) * fsExit.scale()
                     scaleX *= shrink
                     scaleY *= shrink
                     if (d != null) {
@@ -834,8 +829,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                 motion(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 380f)),
                 label = "fillZoom",
             )
-            val ambient = fullscreen && W > H && ambientOn && !audioOnly
-            if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize())
+            val ambient = (fullscreen || fsExit.exiting) && W > H && ambientOn && !audioOnly
+            if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize().graphicsLayer { alpha = fsExit.ambientAlpha() })
             VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient)
             val badgeShown by remember { derivedStateOf { progress.value >= 0.5f } }
             if (audioOnly && badgeShown) AudioOnlyBadge(Modifier.align(Alignment.Center))
@@ -843,6 +838,9 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             // Read through derived state: reading the progress here would rebuild the picture every frame of a flight.
             val atDock by remember { derivedStateOf { progress.value < 0.02f } }
             if (controlsShown) {
+                CompositionLocalProvider(LocalFullscreenSwipe provides fsExit.host(nextShelfOpen, H, px(72.dp), { nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, it) }) { v ->
+                    fsThrow[0] = v; sheet.fullscreen = false
+                }) {
                 VideoControls(
                     app,
                     mode = if (fullscreen) ControlsMode.Fullscreen else ControlsMode.Expanded,
@@ -852,6 +850,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     onChapters = { chaptersOpen = true },
                     sheetOpen = chaptersOpen || settingsOpen,
                 )
+                }
             } else if (atDock && !hidden) {
                 if (inBar) Box(Modifier.fillMaxSize().clearAndSetSemantics {}.clickable(remember { MutableInteractionSource() }, indication = null) { haptics.play(Haptic.Expand); sheet.expand() })
                 else PipControls(app, onExpand = { haptics.play(Haptic.Expand); sheet.expand() })

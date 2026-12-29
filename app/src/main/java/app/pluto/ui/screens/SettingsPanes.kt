@@ -53,8 +53,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.remember
 import app.pluto.data.PLAYBACK_SPEEDS
+import app.pluto.data.MaterialAccent
 import app.pluto.data.MiniPlayer
 import app.pluto.data.ThemeMode
+import app.pluto.data.VisualStyle
 import app.pluto.data.Transport
 import app.pluto.data.VideoQuality
 import app.pluto.data.Wash
@@ -324,11 +326,16 @@ internal fun CommunitySettings(p: SettingsPage) {
 @Composable
 internal fun AppearanceSettings(p: SettingsPage) {
     val s = p.s
+    SheetChoice("Style", VisualStyle.entries, s.visualStyle, { it.label }) { v -> p.set { it.copy(visualStyle = v) } }
     Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM).forEach { mode -> ThemeCard(mode, selected = s.theme == mode, modifier = Modifier.weight(1f)) { p.set { it.copy(theme = mode) } } }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER - 6.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Accent.entries.forEach { a -> AccentSwatch(a, selected = s.accent == a) { p.set { it.copy(accent = a) } } }
+    if (s.visualStyle == VisualStyle.MATERIAL_YOU) {
+        MaterialAccentRow(p)
+    } else {
+        Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER - 6.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Accent.entries.forEach { a -> AccentSwatch(a, selected = s.accent == a) { p.set { it.copy(accent = a) } } }
+        }
     }
     SheetSwitch("True black", s.trueBlack, { v -> p.set { it.copy(trueBlack = v) } })
     SheetChoice("Light behind pages", Wash.entries, s.wash, { it.label }) { v -> p.set { it.copy(wash = v) } }
@@ -398,13 +405,42 @@ private fun MiniApp(dark: Boolean) {
 }
 
 @Composable
-private fun AccentSwatch(option: Accent, selected: Boolean, onClick: () -> Unit) {
+private fun MaterialAccentRow(p: SettingsPage) {
+    val s = p.s
+    Row(Modifier.fillMaxWidth().padding(horizontal = SHEET_GUTTER - 6.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        MaterialAccent.entries.forEach { a ->
+            val colour = when (a) {
+                MaterialAccent.CUSTOM -> Color(s.materialCustomArgb)
+                MaterialAccent.ADAPTIVE -> MaterialTheme.colorScheme.primary
+                else -> accentColor(Accent.valueOf(a.name), LocalIsDark.current)
+            }
+            AccentSwatch(a.label, colour, selected = s.materialAccent == a) { p.set { it.copy(materialAccent = a) } }
+        }
+    }
+    if (s.materialAccent == MaterialAccent.CUSTOM) {
+        app.pluto.ui.theme.ColorWheelPicker(
+            color = Color(s.materialCustomArgb),
+            onColorChange = { c -> p.set { it.copy(materialAccent = MaterialAccent.CUSTOM, materialCustomArgb = c.toArgbInt()) } },
+            modifier = Modifier.padding(horizontal = SHEET_GUTTER).padding(bottom = 8.dp),
+        )
+    }
+    if (s.materialAccent == MaterialAccent.ADAPTIVE) {
+        SheetNote("Uses your wallpaper colours on Android 12 and later. Older versions use the Coral colour.")
+    }
+}
+
+private fun Color.toArgbInt(): Int = android.graphics.Color.rgb((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
+@Composable
+private fun AccentSwatch(option: Accent, selected: Boolean, onClick: () -> Unit) = AccentSwatch(option.label, accentColor(option, LocalIsDark.current), selected, onClick)
+
+@Composable
+private fun AccentSwatch(label: String, colour: Color, selected: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    val colour = accentColor(option, LocalIsDark.current)
     Box(
         Modifier.size(44.dp).clip(CircleShape)
             .selectable(selected, role = Role.RadioButton) { haptics.play(Haptic.Select); onClick() }
-            .semantics { contentDescription = option.label },
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         if (selected) Box(Modifier.size(40.dp).border(2.5.dp, colour, CircleShape))

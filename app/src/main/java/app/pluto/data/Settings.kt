@@ -80,6 +80,25 @@ enum class MiniPlayer { @SerialName("BAR") BAR, @SerialName("WINDOW") WINDOW }
 @Serializable
 enum class Wash(val label: String, val strength: Float) { @SerialName("NONE") NONE("None", 0f), @SerialName("SOFT") SOFT("Soft", 1f), @SerialName("VIVID") VIVID("Vivid", 1.7f) }
 
+/** The visual effect the app is drawn in. Layout, shapes and type stay the same in every style. */
+@Serializable
+enum class VisualStyle(val label: String) {
+    @SerialName("LIQUID_GLASS") LIQUID_GLASS("Liquid glass"),
+    @SerialName("MATERIAL_YOU") MATERIAL_YOU("Material You"),
+    @SerialName("SIMPLE") SIMPLE("Simple"),
+}
+
+/** The colour source for Material You: four fixed seeds, a custom wheel colour, or the wallpaper. */
+@Serializable
+enum class MaterialAccent(val label: String) {
+    @SerialName("ORIEL") ORIEL("Coral"),
+    @SerialName("AMBER") AMBER("Amber"),
+    @SerialName("GREEN") GREEN("Green"),
+    @SerialName("BLUE") BLUE("Blue"),
+    @SerialName("CUSTOM") CUSTOM("Custom"),
+    @SerialName("ADAPTIVE") ADAPTIVE("Adaptive"),
+}
+
 @Serializable
 enum class ThemeMode(val label: String) { @SerialName("SYSTEM") SYSTEM("Follow phone"), @SerialName("DARK") DARK("Dark"), @SerialName("LIGHT") LIGHT("Light") }
 
@@ -158,6 +177,13 @@ data class SettingsState(
     val streamCacheMb: Int = 1024,
     // Appearance
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val visualStyle: VisualStyle = VisualStyle.LIQUID_GLASS,
+    /** The style picker has been shown for this installed version. */
+    val stylePromptVersionCode: Int = 0,
+    /** The Material You colour source; the Liquid glass and Simple styles use [accent]. */
+    val materialAccent: MaterialAccent = MaterialAccent.ORIEL,
+    /** The colour picked on the wheel for [MaterialAccent.CUSTOM], as opaque ARGB. */
+    val materialCustomArgb: Int = 0xFFF0653F.toInt(),
     val accent: Accent = Accent.ORIEL,
     val wash: Wash = Wash.SOFT,
     // Dark pages in pure black; off, a near-black that glass and panes lift off more gently.
@@ -177,6 +203,8 @@ data class SettingsState(
     val prefetchNext: Boolean = true,
     // Hints
     val signInBannerDismissed: Boolean = false,
+    /** The update pill was dismissed for this version. */
+    val dismissedUpdateVersionCode: Int = 0,
     // Privacy: anonymous usage counts; null until asked, off unless the person says yes.
     val telemetry: Boolean? = null,
 ) {

@@ -106,9 +106,13 @@ class QueueController(
     /** Videos whose HLS ladder was refused or missing this session: Auto plays them at a fixed height. */
     private val noLadder = HashSet<String>()
 
-    /** Auto (no height picked, here or in Settings) plays YouTube's HLS ladder, adapting as it goes. */
+    /**
+     * YouTube's HLS ladder, capped at the chosen height: Auto and every fixed height up to 1080p
+     * play on it, so a quality change is only a cap change and never reloads the stream. Heights
+     * above the ladder (1440p, 4K) use the fixed progressive streams.
+     */
     fun adaptive(video: Video): Boolean =
-        !_audioOnly.value && _heightOverride.value == null && graph.settings.isAuto(graph.network.metered.value) && video.id !in noLadder
+        !_audioOnly.value && video.id !in noLadder && (_heightOverride.value ?: 0) <= LADDER_MAX_HEIGHT
 
     fun item(video: Video): MediaItem = MediaItems.build(video, height(), adaptive(video))
 
@@ -116,16 +120,16 @@ class QueueController(
         // Auto's ceiling follows the network as it changes, without rebuilding anything:
         // the data saver holds the ladder at 480p, and lifting it lets it climb again.
         scope.launch {
-            combine(graph.network.metered, graph.settings.state) { metered, _ -> graph.settings.videoHeight(metered) }
+            combine(graph.network.metered, graph.settings.state, _heightOverride) { metered, _, override -> override ?: graph.settings.videoHeight(metered) }
                 .distinctUntilChanged()
                 .collect { capAdaptive(it) }
         }
     }
 
-    /** Puts back the setting's ceiling, after a step-down that was meant for one video. */
-    fun restoreCeiling() = capAdaptive(graph.settings.videoHeight(graph.network.metered.value))
+    /** Puts back the ceiling the settings and the picked quality give. */
+    fun restoreCeiling() = capAdaptive()
 
-    private fun capAdaptive(height: Int) {
+    private fun capAdaptive(height: Int = _heightOverride.value ?: graph.settings.videoHeight(graph.network.metered.value)) {
         // Both sides at the long edge of [height]p, so a portrait video's ladder is capped the same.
         val long = (height * 16 + 8) / 9
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setMaxVideoSize(long, long).build()
@@ -313,6 +317,12 @@ class QueueController(
         val video = MediaItems.video(current)
         val target = video?.let(::item)
         if (isSameTrack(current, target)) return qualitySwitch.cancel()
+        if (MediaItems.kind(current) == MediaItems.KIND_ABR && MediaItems.kind(target) == MediaItems.KIND_ABR) {
+            // Both on the ladder: the new height is only a ceiling, the stream keeps playing.
+            qualitySwitch.cancel()
+            capAdaptive(height ?: graph.settings.videoHeight(graph.network.metered.value))
+            return
+        }
         if (canSwitchInPlace(current, video)) qualitySwitch.start(current!!, previous, height, target!!) else cancelAndRebuild()
     }
 
@@ -327,13 +337,15 @@ class QueueController(
     }
 
     private fun isSameTrack(current: MediaItem?, target: MediaItem?): Boolean =
-        current != null && target != null && target.localConfiguration?.uri == current.localConfiguration?.uri
+        current != null && target != null &&
+            (MediaItems.kind(current) == MediaItems.KIND_ABR && MediaItems.kind(target) == MediaItems.KIND_ABR ||
+                target.localConfiguration?.uri == current.localConfiguration?.uri)
 
     /** True when the playing on-demand video can move to the new quality in place. */
     private fun canSwitchInPlace(current: MediaItem?, video: Video?): Boolean {
         if (current == null || video == null || video.isLive) return false
         if (MediaItems.kind(current) == MediaItems.KIND_HLS) return false
-        return player.playbackState == Player.STATE_READY && player.playWhenReady
+        return player.playbackState != Player.STATE_IDLE
     }
 
     /** Rebuilds every queued item for the new mode, keeping the position of the current one. */
@@ -375,6 +387,21 @@ class QueueController(
         if (index !in 0 until player.mediaItemCount) return
         player.replaceMediaItem(index, MediaItems.asLive(player.getMediaItemAt(index)))
         player.seekToDefaultPosition(index)
+        player.prepare()
+        player.play()
+    }
+
+    /** A progressive request found HLS: live plays as live, an on-demand video plays as HLS in place. */
+    fun fallbackToHls(index: Int) {
+        if (MediaItems.video(player.currentMediaItem)?.isLive == true) switchToLive(index) else switchToOnDemandHls(index)
+    }
+
+    /** Moves a fixed-quality item that came back as HLS onto the HLS source, keeping its place. */
+    fun switchToOnDemandHls(index: Int) {
+        if (index !in 0 until player.mediaItemCount) return
+        val at = player.currentPosition
+        player.replaceMediaItem(index, MediaItems.asOnDemandHls(player.getMediaItemAt(index)))
+        player.seekTo(index, at)
         player.prepare()
         player.play()
     }
@@ -479,6 +506,8 @@ class QueueController(
 
     internal companion object {
         private const val EXTEND_WHEN_REMAINING = 2
+        /** The top rung YouTube's HLS ladder offers; higher fixed heights use progressive streams. */
+        const val LADDER_MAX_HEIGHT = 1080
         const val MAX_SAVED = 300
         private const val EXTEND_RETRY_MS = 30_000L
 

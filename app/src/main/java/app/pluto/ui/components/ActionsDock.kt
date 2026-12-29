@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -92,12 +94,16 @@ private fun Action(a: DockAction, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     // Only a tap splashes: on Shorts the same dock serves the next one, liked or not.
     val tapped = remember { booleanArrayOf(false) }
+    // The picture's own touch handling can take the pointer-up, which leaves the glyph dimmed:
+    // settle the press as soon as the tap is handled.
+    val press = remember { MutableInteractionSource() }
     Row(
-        modifier.clickable(null, GlyphPress, enabled = a.enabled, onClickLabel = a.label, role = Role.Button) {
+        modifier.clickable(press, GlyphPress, enabled = a.enabled, onClickLabel = a.label, role = Role.Button) {
             haptics.play(if (a.on) Haptic.ToggleOff else if (a.filled != null) Haptic.ToggleOn else Haptic.Tap)
             tapped[0] = true
             if (!reduce) scope.launch { pop.animateTo(1f, Sp.Bouncy.unit, initialVelocity = if (a.filled != null && !a.on) 9f else -5f) }
             a.onClick()
+            scope.launch { press.emit(PressInteraction.Release(PressInteraction.Press(Offset.Zero))) }
         },
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {

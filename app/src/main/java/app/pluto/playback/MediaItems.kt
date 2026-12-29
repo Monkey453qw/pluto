@@ -61,6 +61,17 @@ object MediaItems {
         return build(video, height)
     }
 
+    /**
+     * A fixed-quality request answered with an on-demand HLS playlist: plays through the HLS
+     * source, but the video stays a normal on-demand video (not live).
+     */
+    fun asOnDemandHls(item: MediaItem): MediaItem {
+        val video = video(item) ?: return item
+        val h = height(item)
+        return MediaItem.Builder().setMediaId(video.id).setMediaMetadata(metadata(video))
+            .setUri("oriel://$KIND_HLS/${video.id}${h?.let { "?h=$it" } ?: ""}".toUri()).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+    }
+
     /** The same item on the fixed-quality streams (its HLS ladder wasn't offered or was refused). */
     fun asProgressive(item: MediaItem): MediaItem {
         val video = video(item) ?: return item

@@ -37,6 +37,7 @@ import app.pluto.ui.glass.backdrop.shadow.Shadow
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalLiquidGlassEnabled
 import app.pluto.ui.theme.LocalReduceBlur
+import app.pluto.ui.theme.styleReducesBlur
 
 /** The page content (recorded once per frame) that every glass surface samples. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -55,7 +56,7 @@ private class Glass(val bend: Dp, val bezel: Dp, val frost: Dp, private val tint
 private val BAR_GLASS = Glass(bend = 26.dp, bezel = 19.dp, frost = 4.dp, tint = 0.42f, lightTint = 0.64f)
 private val CIRCLE_GLASS = Glass(bend = 18.dp, bezel = 14.dp, frost = 3.dp, tint = 0.34f, lightTint = 0.56f)
 /** Read from rather than tapped: what's behind still colours it without competing with the words. */
-private val PANEL_GLASS = Glass(bend = 34.dp, bezel = 26.dp, frost = 18.dp, tint = 0.68f, lightTint = 0.8f)
+private val PANEL_GLASS = Glass(bend = 34.dp, bezel = 26.dp, frost = 18.dp, tint = 0.8f, lightTint = 0.9f)
 
 /** The backdrop is recorded and processed at a third of the resolution; the blur hides the upscale. */
 private const val GLASS_RESOLUTION_SCALE = 0.33f
@@ -89,7 +90,7 @@ private const val FROST_DARK_ALPHA = 0.8f
  * transparency", nor where RenderEffect isn't available.
  */
 @Composable
-fun backdropWanted(): Boolean = LocalLiquidGlassEnabled.current || (!LocalReduceBlur.current && isGlassSupported())
+fun backdropWanted(): Boolean = !styleReducesBlur() && (LocalLiquidGlassEnabled.current || isGlassSupported())
 
 /**
  * A floating surface: liquid glass sampling [LocalAppBackdrop]; with glass off, frosted glass (no

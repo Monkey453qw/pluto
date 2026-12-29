@@ -40,9 +40,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -139,23 +136,11 @@ fun ShortsScreen(startId: String?, queue: List<String> = emptyList()) {
         }
     }
 
-    // The main player rests while Shorts play.
-    LaunchedEffect(Unit) { app.connection.pause(); graph.telemetry.track("shorts_open") }
+    // Everything below waits until the page is really open: a hidden Shorts page must not play or record anything.
+    val resumed = rememberShortsResumed(app, player, playback::resume)
 
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE -> if (!graph.settings.current.backgroundPlay || !graph.settings.current.shortsBackgroundPlay) player.pause()
-                Lifecycle.Event.ON_RESUME -> playback.resume()
-                else -> {}
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(shown, ids.size) {
+    LaunchedEffect(shown, ids.size, resumed) {
+        if (!resumed) return@LaunchedEffect
         val id = ids.getOrNull(shown) ?: return@LaunchedEffect
         // The short swiped away is over: its viewing is reported before the next one's begins.
         if (playback.player.currentMediaItem?.mediaId != id) reporter.finish()
@@ -168,10 +153,10 @@ fun ShortsScreen(startId: String?, queue: List<String> = emptyList()) {
     // Into history as soon as it's shown, then again with its title once that's known (which can be
     // after it starts playing, or never if it's swiped past first): a short skipped through still counts as seen.
     val shownId = ids.getOrNull(shown)
-    LaunchedEffect(shownId) { shownId?.let { graph.caches.markShortShown(it) } }
+    LaunchedEffect(shownId, resumed) { if (resumed) shownId?.let { graph.caches.markShortShown(it) } }
     val shownTitle = shownId?.let { infos[it]?.title }
-    LaunchedEffect(shownId, shownTitle) {
-        if (shownId == null || graph.settings.current.pauseHistory) return@LaunchedEffect
+    LaunchedEffect(shownId, shownTitle, resumed) {
+        if (!resumed || shownId == null || graph.settings.current.pauseHistory) return@LaunchedEffect
         // Without a title, an entry that already has one is left as it is.
         if (shownTitle == null && graph.library.state.value.history.any { it.video.id == shownId }) return@LaunchedEffect
         graph.library.addHistory(Video(shownId, shownTitle.orEmpty(), channel = infos[shownId]?.channel, isShort = true))

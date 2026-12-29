@@ -73,21 +73,30 @@ class Abr(context: Context) {
         private val CELL_TYPES = intArrayOf(C.NETWORK_TYPE_5G_SA, C.NETWORK_TYPE_5G_NSA, C.NETWORK_TYPE_4G, C.NETWORK_TYPE_3G, C.NETWORK_TYPE_2G, C.NETWORK_TYPE_CELLULAR_UNKNOWN)
 
         /**
-         * Starts on 1.5 s (less when [quick]), resumes after a stall on 3 s, buffers a minute and a half ahead bounded by bytes
-         * too (1440p+ heap), keeps 15 s behind for skip-back.
+         * Starts on 1.5 s, on 0.8 s when [brisk], on 0.35 s when [quick]; resumes after a stall on 3 s, buffers a minute
+         * and a half ahead bounded by bytes too (1440p+ heap), keeps 15 s behind for skip-back.
          */
-        fun loadControl(quick: () -> Boolean = { false }): LoadControl = QuickStart(quick)
+        fun loadControl(quick: () -> Boolean = { false }, brisk: () -> Boolean = { false }): LoadControl = QuickStart(quick, brisk)
     }
 }
 
-/** Over a fast line ([quick]) half a second is enough to start on: the rest arrives faster than it plays. */
+/**
+ * Over a fast line a third of a second is enough to start on: the rest arrives faster than it plays. A fast
+ * answered line that is counted by the byte ([brisk]) starts on less than a second, so a mobile start is soon
+ * without running the buffer dry the moment it plays.
+ */
 @UnstableApi
-private class QuickStart(private val quick: () -> Boolean) : DefaultLoadControl(
+private class QuickStart(private val quick: () -> Boolean, private val brisk: () -> Boolean) : DefaultLoadControl(
     DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
     45_000, 45_000, 90_000, 90_000, 1_500, 1_500, 3_000, 3_000, C.LENGTH_UNSET, false, false, 15_000, true,
 ) {
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
-        val first = !parameters.rebuffering && parameters.targetLiveOffsetUs == C.TIME_UNSET
-        return (first && parameters.bufferedDurationUs >= 500_000 * parameters.playbackSpeed && quick()) || super.shouldStartPlayback(parameters)
+        if (parameters.rebuffering || parameters.targetLiveOffsetUs != C.TIME_UNSET) return super.shouldStartPlayback(parameters)
+        val mark = when {
+            quick() -> 350_000
+            brisk() -> 800_000
+            else -> return super.shouldStartPlayback(parameters)
+        }
+        return parameters.bufferedDurationUs >= mark * parameters.playbackSpeed || super.shouldStartPlayback(parameters)
     }
 }
