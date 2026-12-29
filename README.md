@@ -10,7 +10,7 @@ Pluto is a YouTube client for Android with a liquid glass interface. It is a for
 
 Pluto is not affiliated with, endorsed by or connected to YouTube or Google.
 
-<p align="center"><img src="assets/hero-ui.webp" alt="Pluto UI: Home, Settings, comments and the Watch page on four phones."></p>
+<p align="center"><img src="assets/hero-ui.webp" alt="Pluto UI: Home, Watch, Movies and Shorts on four phones."></p>
 
 ## Install
 
