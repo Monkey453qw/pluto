@@ -132,7 +132,7 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) })
 
         scope.launch { graph.library.likedIds.collectLatest { updateButtons() } }
-        watchSponsorSettings(graph.settings.state, { MediaItems.video(player.currentMediaItem) }, ::loadSegments)
+        scope.watchSponsorSettings(graph.settings.state, { MediaItems.video(player.currentMediaItem) }, ::loadSegments)
         queue.restore()
         updateButtons()
         graph.account.addSwitchListener(profileSwitch)
