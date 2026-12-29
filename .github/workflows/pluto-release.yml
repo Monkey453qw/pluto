@@ -139,14 +139,14 @@ jobs:
           if [ -z "$notes" ]; then
             notes="$version is here. This build installs over your current Pluto and keeps your data.
 
-- A first-run choice for the pre-installed Movies plugins.
-- A clearer privacy note for muv.io and Nuvio.
-- Crash reporting off by default, with safer logs.
-- Release tag verification."
+          - A first-run choice for the pre-installed Movies plugins.
+          - A clearer privacy note for muv.io and Nuvio.
+          - Crash reporting off by default, with safer logs.
+          - Release tag verification."
           fi
           notes="${notes}
 
-Source: tag $TAG, commit $SOURCE_SHA"
+          Source: tag $TAG, commit $SOURCE_SHA"
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$REPO" --clobber "dist/Pluto-$version-arm64-v8a.apk" "dist/Pluto-$version-armeabi-v7a.apk" dist/SHA256SUMS.txt dist/RELEASE_INFO.txt
             if [ -n "$NOTES" ]; then gh release edit "$TAG" --repo "$REPO" --title "Pluto $version" --notes "$notes"; fi
