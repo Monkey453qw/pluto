@@ -23,8 +23,8 @@ internal object MediaMux {
             val vOut = muxer.addTrack(vFormat)
             val aOut = muxer.addTrack(aFormat)
             muxer.start()
-            copy(video, videoTrack, muxer, vOut, BufferSize)
-            copy(audio, audioTrack, muxer, aOut, BufferSize)
+            copy(video, muxer, vOut, BufferSize)
+            copy(audio, muxer, aOut, BufferSize)
             muxer.stop()
         } finally {
             runCatching { muxer.release() }
@@ -38,10 +38,10 @@ internal object MediaMux {
             val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty()
             if (mime.startsWith(prefix)) return i
         }
-        throw IllegalStateException("No $prefix track to merge")
+        error("No $prefix track to merge")
     }
 
-    private fun copy(extractor: MediaExtractor, track: Int, muxer: MediaMuxer, outTrack: Int, size: Int) {
+    private fun copy(extractor: MediaExtractor, muxer: MediaMuxer, outTrack: Int, size: Int) {
         val buffer = ByteBuffer.allocate(size)
         val info = MediaCodec.BufferInfo()
         while (true) {
