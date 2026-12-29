@@ -104,7 +104,8 @@ fun backdropWanted(): Boolean = !styleReducesBlur() && (LocalLiquidGlassEnabled.
 @Composable
 fun Modifier.glassSurface(shape: CornerBasedShape, panel: Boolean = false, lens: (InnerLens.() -> Unit)? = null): Modifier {
     val backdrop = LocalAppBackdrop.current
-    if (backdrop == null || LocalVisualStyle.current == VisualStyle.MATERIAL_YOU || (!LocalLiquidGlassEnabled.current && LocalReduceBlur.current)) {
+    val opaqueFallback = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU || LocalReduceBlur.current
+    if (backdrop == null || (!LocalLiquidGlassEnabled.current && opaqueFallback)) {
         return clip(shape).background(glassFallbackColor(), shape).border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
     }
     if (!LocalLiquidGlassEnabled.current) return frostedSurface(backdrop, shape)
