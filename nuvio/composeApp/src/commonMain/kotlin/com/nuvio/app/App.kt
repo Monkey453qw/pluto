@@ -18,6 +18,9 @@ import com.nuvio.app.core.ui.configurePlatformImageLoader
 import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
+import com.nuvio.app.features.addons.BundledAddonConsent
+import com.nuvio.app.features.addons.BundledAddonConsentState
+import com.nuvio.app.features.addons.BundledAddonsConsentDialog
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.TabsRoute
@@ -47,6 +50,11 @@ fun App(
     appGateController: AppGateController? = null,
 ) {
     AppEnvironment {
+        val consentState by BundledAddonConsent.state.collectAsStateWithLifecycle()
+        if (consentState == BundledAddonConsentState.Unanswered) {
+            BundledAddonsConsentDialog()
+            return@AppEnvironment
+        }
         AppGate(
             initialTab = initialTab,
             initialRoute = initialRoute,

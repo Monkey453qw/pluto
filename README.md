@@ -4,7 +4,7 @@
 
 Pluto is a YouTube client for Android with a liquid glass interface. It is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), with its own name, icon, app ID and features. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It is for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
 
-**Pluto 1.5.0** is the biggest update yet: three colour styles with accent colours, a slow live glow in fullscreen, comment likes, audio only that fetches no video, fixed 1080p playback, safer quality switches, faster starts, bundled Movies addons and an animated fullscreen exit.
+**Pluto 1.5.1** adds a first-run choice for the pre-installed Movies plugins, a clearer privacy note for muv.io and Nuvio, crash reporting off by default with safer logs, and release tag verification. It installs over 1.5.0 with your data kept.
 
 **[Get the latest release](https://github.com/Monkey453qw/pluto/releases/latest)** · Android 10 or newer · Free, GPL-3.0, no ads
 
@@ -38,7 +38,7 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Phones and tablets.** Phones keep their rows, with normal-size Shorts cards; tablets get an irregular masonry grid of videos, Shorts and posts that adapts to comfortable medium card sizes in portrait and landscape.
 - **Home.** A glass category box opens a list of topics, and a header switcher jumps between Pluto (YouTube) and Movies (muv.io).
 - **Cache cleanup.** A long video that reaches 95% or ends leaves the cache when the app is closed or removed from recents; Shorts keep only the last five. Pressing Home keeps the cache, and a missed cleanup runs on the next launch.
-- **Movies.** A bundled muv.io (Nuvio) app with its own Home, search, profiles and playback, opened from the Pluto header and closed back to Pluto with its pill. A fresh install starts with a set of addons and five provider repos already on, so titles can play right away; each one can be turned off or removed, and more can be added. Links tied to a personal account or token are not included.
+- **Movies.** A bundled muv.io (Nuvio) app with its own Home, search, profiles and playback, opened from the Pluto header and closed back to Pluto with its pill. On first launch the app asks whether to use the pre-installed Movies and TV plugins; choosing No leaves them off until you turn them on in Movies addons. Choosing Yes starts with a set of addons and five provider repos on, so titles can play right away; each one can be turned off or removed, and more can be added. Links tied to a personal account or token are not included.
 - **Problem reports.** Preview, share or copy the whole report with one tap.
 - **Community extras.** SponsorBlock and Return YouTube Dislike; both can be turned off.
 - **Appearance.** Light, dark and true black. Three styles: Liquid glass, Material You and Simple, picked once on first launch and applied after a restart. Each has its accent colours: four presets, a custom colour wheel, or colours from the wallpaper on supported phones. Material You and Simple keep flat surfaces. Liquid glass and liquid motion each have a switch, as do Reduce motion and Solid surfaces.
@@ -65,6 +65,8 @@ Release APKs are unsigned without your own key; see [the signing guide](docs/REL
 ## Privacy
 
 Pluto has no server. What it stores on the phone and what it sends to YouTube, SponsorBlock, Return YouTube Dislike and GitHub is listed in [`PRIVACY.md`](PRIVACY.md).
+
+muv.io works associated with Nuvio.
 
 ## Contributing
 
