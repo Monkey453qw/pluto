@@ -45,6 +45,7 @@ import coil3.request.allowHardware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The picture a page takes its light from; null for a plain page. */
@@ -126,9 +127,11 @@ fun LandscapeAmbient(url: String?, modifier: Modifier = Modifier) {
     }
 }
 
-/** How often the light takes a fresh look at the picture, and how long it takes to settle there. */
-private const val GLOW_STEP_MS = 750L
-private const val GLOW_FADE_MS = 1_150
+/** How often the light looks at the picture, how often it moves, and how slow the drift is. */
+private const val GLOW_SAMPLE_MS = 500L
+private const val GLOW_TICK_MS = 32L
+private const val GLOW_BLEND = 0.022f
+private const val GLOW_MIN_LUM = 6f
 
 private val EDGE_DARK = Brush.horizontalGradient(
     0f to Color.Black.copy(alpha = 0.34f),
@@ -164,44 +167,90 @@ private fun PosterGlow(url: String?) {
 }
 
 /**
- * The light of the frames now playing. The player's own picture view is read at a few frames a
- * second, shrunk and blurred, and each new look fades in over the last one, so the bars move
- * with the video without any jump.
+ * The light of the frames now playing. The picture view is read twice a second, and the glow
+ * drifts toward its colours a tiny step at a time, so it moves slowly and smoothly, never jumps
+ * with cuts, and stays still when the video is paused.
  */
 @Composable
 private fun LiveGlow() {
     val host = LocalView.current
     val strength = landscapeStrength()
     val reduce = LocalReduceAnimation.current
-    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
-    var before by remember { mutableStateOf<ImageBitmap?>(null) }
-    var lastPixels by remember { mutableStateOf<IntArray?>(null) }
-    val fade = remember { Animatable(0f) }
+    val channels = SIDE * SIDE * 3
+    val smooth = remember { FloatArray(channels) }
+    val target = remember { FloatArray(channels) }
+    var ready by remember { mutableStateOf(false) }
+    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(host) {
+        launch {
+            while (isActive) {
+                val frame = samplePicture(host)
+                if (frame != null) {
+                    var lum = 0f
+                    for (i in 0 until SIDE * SIDE) {
+                        val p = frame.pixels[i]
+                        lum += 0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
+                    }
+                    lum /= SIDE * SIDE
+                    // A dark or half-drawn frame would make the glow dip: ignore it.
+                    if (!ready || lum >= GLOW_MIN_LUM || lum >= currentLum(target)) {
+                        for (i in 0 until SIDE * SIDE) {
+                            val p = frame.pixels[i]
+                            target[i * 3] = ((p shr 16) and 0xFF).toFloat()
+                            target[i * 3 + 1] = ((p shr 8) and 0xFF).toFloat()
+                            target[i * 3 + 2] = (p and 0xFF).toFloat()
+                        }
+                        if (!ready || reduce) {
+                            target.copyInto(smooth)
+                            ready = true
+                            tick.intValue++
+                        }
+                    }
+                }
+                delay(GLOW_SAMPLE_MS)
+            }
+        }
+        if (reduce) return@LaunchedEffect
         while (isActive) {
-            delay(GLOW_STEP_MS)
-            val frame = samplePicture(host) ?: continue
-            // A paused or stopped picture gives the same colours again: keep the light still.
-            val pixels = lastPixels
-            if (pixels != null && pixels.contentEquals(frame.pixels)) continue
-            lastPixels = frame.pixels
-            before = shown
-            shown = frame.image
-            fade.snapTo(if (reduce) 1f else 0f)
-            fade.animateTo(1f, tween(GLOW_FADE_MS))
-            before = null
+            delay(GLOW_TICK_MS)
+            if (!ready) continue
+            var moved = false
+            for (i in 0 until channels) {
+                val d = target[i] - smooth[i]
+                if (kotlin.math.abs(d) > 0.04f) {
+                    smooth[i] += d * GLOW_BLEND
+                    moved = true
+                } else if (d != 0f) {
+                    smooth[i] = target[i]
+                    moved = true
+                }
+            }
+            if (moved) tick.intValue++
         }
     }
     Spacer(
         Modifier.fillMaxSize().clipToBounds().drawWithCache {
+            val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
             onDrawBehind {
-                val now = shown ?: return@onDrawBehind
-                val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
-                before?.let { drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, dst, alpha = strength) }
-                drawImage(now, IntOffset.Zero, IntSize(now.width, now.height), IntOffset.Zero, dst, alpha = strength * fade.value)
+                tick.intValue // read so each small step redraws the glow
+                if (!ready) return@onDrawBehind
+                val px = IntArray(SIDE * SIDE) { i ->
+                    (0xFF shl 24) or
+                        (smooth[i * 3].toInt().coerceIn(0, 255) shl 16) or
+                        (smooth[i * 3 + 1].toInt().coerceIn(0, 255) shl 8) or
+                        smooth[i * 3 + 2].toInt().coerceIn(0, 255)
+                }
+                val image = Bitmap.createBitmap(px, SIDE, SIDE, Bitmap.Config.ARGB_8888).asImageBitmap()
+                drawImage(image, IntOffset.Zero, IntSize(SIDE, SIDE), IntOffset.Zero, dst, alpha = strength)
             }
         },
     )
+}
+
+private fun currentLum(target: FloatArray): Float {
+    var lum = 0f
+    for (i in 0 until SIDE * SIDE) lum += 0.299f * target[i * 3] + 0.587f * target[i * 3 + 1] + 0.114f * target[i * 3 + 2]
+    return lum / (SIDE * SIDE)
 }
 
 /** The picture now on screen, shrunk to [SIDE] px and blurred, with its pixels to spot a still frame. */
