@@ -30,13 +30,17 @@ import java.util.concurrent.atomic.AtomicLong
 internal class DownloadWorker(private val appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val videoId = inputData.getString(VIDEO_ID) ?: return@withContext Result.failure()
-        val title = inputData.getString(TITLE) ?: videoId
-        val height = inputData.getInt(HEIGHT, 0).takeIf { it > 0 }
-        val audioQuality = runCatching { StreamQuality.valueOf(inputData.getString(AUDIO_QUALITY) ?: "HIGH") }
-            .getOrDefault(StreamQuality.HIGH)
+        val input = DownloadInput(
+            videoId = videoId,
+            title = inputData.getString(TITLE) ?: videoId,
+            height = inputData.getInt(HEIGHT, 0).takeIf { it > 0 },
+            audioQuality = runCatching { StreamQuality.valueOf(inputData.getString(AUDIO_QUALITY) ?: "HIGH") }
+                .getOrDefault(StreamQuality.HIGH),
+            treeUri = inputData.getString(TREE_URI).orEmpty(),
+        )
         val workDir = File(appContext.cacheDir, "downloads/$id").apply { mkdirs() }
         try {
-            download(videoId, title, height, audioQuality, inputData.getString(TREE_URI).orEmpty(), workDir)
+            download(input, workDir)
             Result.success()
         } catch (t: Throwable) {
             val message = if (isStopped) AppLocale.text("Download cancelled") else AppLocale.text("Download failed")
@@ -47,14 +51,20 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         }
     }
 
-    private suspend fun download(
-        videoId: String,
-        title: String,
-        height: Int?,
-        audioQuality: StreamQuality,
-        treeUri: String,
-        workDir: File,
-    ) {
+    private data class DownloadInput(
+        val videoId: String,
+        val title: String,
+        val height: Int?,
+        val audioQuality: StreamQuality,
+        val treeUri: String,
+    )
+
+    private suspend fun download(input: DownloadInput, workDir: File) {
+        val videoId = input.videoId
+        val title = input.title
+        val height = input.height
+        val audioQuality = input.audioQuality
+        val treeUri = input.treeUri
         notify(AppLocale.text("Preparing download"), 0)
         val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
         check(!stream.isSabr && !stream.isHls) { "This video cannot be downloaded" }
