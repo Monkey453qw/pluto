@@ -2,8 +2,12 @@ package app.pluto.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -25,6 +29,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.scale
@@ -38,6 +43,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /** The picture a page takes its light from; null for a plain page. */
@@ -106,33 +113,115 @@ fun AmbientLight(
     )
 }
 
-/** Soft blurred light behind a landscape fullscreen video, so side bars are not solid black. */
+/**
+ * Soft blurred light behind a landscape fullscreen video, so side bars are not solid black. The
+ * poster's picture shows first, then the light follows the frames actually on screen.
+ */
 @Composable
 fun LandscapeAmbient(url: String?, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+    Box(modifier) {
+        PosterGlow(url)
+        LiveGlow()
+        Spacer(Modifier.fillMaxSize().drawWithCache { onDrawBehind { drawRect(EDGE_DARK) } })
+    }
+}
+
+/** How often the light takes a fresh look at the picture, and how long it takes to settle there. */
+private const val GLOW_STEP_MS = 340L
+
+private val EDGE_DARK = Brush.horizontalGradient(
+    0f to Color.Black.copy(alpha = 0.34f),
+    0.14f to Color.Transparent,
+    0.86f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.34f),
+)
+
+@Composable
+private fun LandscapeStrength(): Float {
     val dark = LocalIsDark.current
-    val strength = (if (dark) 0.78f else 0.56f) * LocalWash.current
+    return (if (dark) 0.78f else 0.56f) * LocalWash.current
+}
+
+@Composable
+private fun PosterGlow(url: String?) {
+    val context = LocalContext.current
+    val strength = LandscapeStrength()
     var image by remember { mutableStateOf(url?.let { AmbientCache[it] }) }
     LaunchedEffect(url) {
         val next = url?.let { AmbientCache[it] ?: load(context, it)?.also { b -> AmbientCache[url] = b } } ?: return@LaunchedEffect
         if (next !== image) image = next
     }
     Spacer(
-        modifier.fillMaxSize().clipToBounds().drawWithCache {
-            val edge = Brush.horizontalGradient(
-                0f to Color.Black.copy(alpha = 0.34f),
-                0.14f to Color.Transparent,
-                0.86f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.34f),
-            )
+        Modifier.fillMaxSize().clipToBounds().drawWithCache {
             onDrawBehind {
                 val now = image ?: return@onDrawBehind
                 val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
                 drawImage(now, IntOffset.Zero, IntSize(now.width, now.height), IntOffset.Zero, dst, alpha = strength)
-                drawRect(edge)
             }
         },
     )
+}
+
+/**
+ * The light of the frames now playing. The player's own picture view is read at a few frames a
+ * second, shrunk and blurred, and each new look fades in over the last one, so the bars move
+ * with the video without any jump.
+ */
+@Composable
+private fun LiveGlow() {
+    val host = LocalView.current
+    val strength = LandscapeStrength()
+    val reduce = LocalReduceAnimation.current
+    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+    var before by remember { mutableStateOf<ImageBitmap?>(null) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(host) {
+        while (isActive) {
+            delay(GLOW_STEP_MS)
+            val frame = samplePicture(host) ?: continue
+            before = shown
+            shown = frame
+            fade.snapTo(if (reduce) 1f else 0f)
+            fade.animateTo(1f, tween((GLOW_STEP_MS * 1.6f).toInt()))
+            before = null
+        }
+    }
+    Spacer(
+        Modifier.fillMaxSize().clipToBounds().drawWithCache {
+            onDrawBehind {
+                val now = shown ?: return@onDrawBehind
+                val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+                before?.let { drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, dst, alpha = strength) }
+                drawImage(now, IntOffset.Zero, IntSize(now.width, now.height), IntOffset.Zero, dst, alpha = strength * fade.value)
+            }
+        },
+    )
+}
+
+/** The picture now on screen, shrunk to [SIDE] px and blurred, or null before its first frame. */
+private suspend fun samplePicture(host: View): ImageBitmap? {
+    val view = largestPicture(host.rootView) ?: return null
+    val raw = withContext(Dispatchers.Main.immediate) { runCatching { view.getBitmap(SIDE, SIDE) }.getOrNull() } ?: return null
+    return withContext(Dispatchers.Default) {
+        val copy = runCatching { raw.copy(Bitmap.Config.ARGB_8888, true) }.getOrNull() ?: return@withContext null
+        soften(copy).asImageBitmap()
+    }
+}
+
+/** The biggest picture in the window, which is the video the light should follow. */
+private fun largestPicture(root: View): TextureView? {
+    var best: TextureView? = null
+    var bestArea = 0
+    fun walk(view: View) {
+        if (view is TextureView && view.isAvailable && view.width > 0 && view.height > 0) {
+            val area = view.width * view.height
+            if (area > bestArea) { bestArea = area; best = view }
+        } else if (view is ViewGroup) {
+            for (i in 0 until view.childCount) walk(view.getChildAt(i))
+        }
+    }
+    walk(root)
+    return best
 }
 
 private fun rightFadeBrush(enabled: Boolean, page: Color, width: Float): Brush =
