@@ -50,6 +50,11 @@ android {
         }
     }
 
+    bundle {
+        // The in-app language picker changes the locale at runtime, so play bundles keep all languages.
+        language { enableSplit = false }
+    }
+
     splits {
         // One APK per architecture, smaller to download, plus a universal one that runs anywhere.
         // They share a versionCode: each is a complete app, and installing any over another updates it.

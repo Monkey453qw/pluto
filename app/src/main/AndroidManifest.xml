@@ -100,6 +100,11 @@
         </receiver>
 
         <!-- PackageInstaller's results for our own update sessions; only our PendingIntent reaches it. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false" />

@@ -2,6 +2,7 @@ package app.pluto.ui.i18n
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.core.content.edit
 import app.pluto.R
 import java.util.Locale
 import org.json.JSONObject
@@ -41,7 +42,7 @@ object AppLocale {
     }
 
     fun remember(context: Context, target: AppLanguage) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, target.code).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, target.code) }
         apply(context, target)
     }
 

@@ -5,12 +5,12 @@ import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ForegroundInfo
@@ -128,7 +128,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
 
     private fun save(file: File, displayName: String, mime: String, treeUri: String) {
         if (treeUri.isNotBlank()) {
-            val tree = Uri.parse(treeUri)
+            val tree = treeUri.toUri()
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val doc = DocumentsContract.createDocument(appContext.contentResolver, parent, mime, displayName)
                 ?: error("Cannot write to the chosen folder")
@@ -159,9 +159,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
 
     private suspend fun notify(message: String, progress: Int) {
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
-        }
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
         val notification = NotificationCompat.Builder(appContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Pluto")
