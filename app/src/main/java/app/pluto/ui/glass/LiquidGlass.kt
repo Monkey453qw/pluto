@@ -102,10 +102,15 @@ fun backdropWanted(): Boolean = !styleReducesBlur() && (LocalLiquidGlassEnabled.
  * [lens] places a second, smaller glass inside it, over whatever is chosen; the state it reads moves it without recomposing.
  */
 @Composable
+private fun glassNeedsOpaque(): Boolean {
+    val centered = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU
+    return centered || (!LocalLiquidGlassEnabled.current && LocalReduceBlur.current)
+}
+
+@Composable
 fun Modifier.glassSurface(shape: CornerBasedShape, panel: Boolean = false, lens: (InnerLens.() -> Unit)? = null): Modifier {
     val backdrop = LocalAppBackdrop.current
-    val opaqueFallback = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU || LocalReduceBlur.current
-    if (backdrop == null || (!LocalLiquidGlassEnabled.current && opaqueFallback)) {
+    if (backdrop == null || glassNeedsOpaque()) {
         return clip(shape).background(glassFallbackColor(), shape).border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
     }
     if (!LocalLiquidGlassEnabled.current) return frostedSurface(backdrop, shape)
