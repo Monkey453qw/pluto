@@ -137,7 +137,7 @@ private val EDGE_DARK = Brush.horizontalGradient(
 )
 
 @Composable
-private fun LandscapeStrength(): Float {
+private fun landscapeStrength(): Float {
     val dark = LocalIsDark.current
     return (if (dark) 0.78f else 0.56f) * LocalWash.current
 }
@@ -145,7 +145,7 @@ private fun LandscapeStrength(): Float {
 @Composable
 private fun PosterGlow(url: String?) {
     val context = LocalContext.current
-    val strength = LandscapeStrength()
+    val strength = landscapeStrength()
     var image by remember { mutableStateOf(url?.let { AmbientCache[it] }) }
     LaunchedEffect(url) {
         val next = url?.let { AmbientCache[it] ?: load(context, it)?.also { b -> AmbientCache[url] = b } } ?: return@LaunchedEffect
@@ -170,7 +170,7 @@ private fun PosterGlow(url: String?) {
 @Composable
 private fun LiveGlow() {
     val host = LocalView.current
-    val strength = LandscapeStrength()
+    val strength = landscapeStrength()
     val reduce = LocalReduceAnimation.current
     var shown by remember { mutableStateOf<ImageBitmap?>(null) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
