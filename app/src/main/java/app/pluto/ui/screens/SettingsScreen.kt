@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,7 +63,7 @@ import java.util.Locale
 /** Settings' sheets, each opened from its tile. */
 enum class SettingsSection(val title: String) {
     QUALITY("Quality"), PLAYBACK("Playback"), COMMUNITY("Skipping"), APPEARANCE("Appearance"),
-    PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"), LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"), PLAYER_BUTTONS("Player buttons"),
+    LANGUAGE("Language"), PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"), LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"), PLAYER_BUTTONS("Player buttons"),
 }
 
 @Composable
@@ -139,6 +139,7 @@ private fun ColumnScope.SettingsSheet(section: SettingsSection, page: SettingsPa
         SettingsSection.PLAYER_BUTTONS -> PlayerButtonsSettings(page)
         SettingsSection.COMMUNITY -> CommunitySettings(page)
         SettingsSection.APPEARANCE -> AppearanceSettings(page)
+        SettingsSection.LANGUAGE -> LanguageSettings(page)
         SettingsSection.PRIVACY -> PrivacySettings(page)
         SettingsSection.PHONE -> PhoneSettings(page, { go(SettingsSection.NEWS) }) { go(SettingsSection.COUNTRY) }
         SettingsSection.COUNTRY -> Countries(page) { go(SettingsSection.PHONE) }

@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pluto.core.model.Video
+import app.pluto.ui.i18n.AppLanguage
 import app.pluto.data.Accent
 import app.pluto.data.FeedLayout
 import app.pluto.data.SettingsState
@@ -142,6 +143,11 @@ internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, 
         bells?.let {
             HubTile("Notifications", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.NOTIFICATIONS) }) {
                 Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) { Quiet(it) }
+            }
+        }
+        HubTile("Language", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.LANGUAGE) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet(AppLanguage.entries.firstOrNull { it.code == s.appLanguage }?.nativeName ?: "English")
             }
         }
         HubTile("This phone", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.PHONE) }) {

@@ -198,6 +198,8 @@ data class SettingsState(
     val reduceBlur: Boolean = false,
     val highRefreshRate: Boolean = true,
     // Region & network
+    /** Interface language; English stays the default. */
+    val appLanguage: String = "en",
     val country: String? = null,
     val language: String? = null,
     val prefetchNext: Boolean = true,

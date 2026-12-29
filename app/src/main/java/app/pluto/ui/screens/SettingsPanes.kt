@@ -1,6 +1,10 @@
 package app.pluto.ui.screens
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.text.format.DateUtils
+import app.pluto.ui.i18n.AppLanguage
+import app.pluto.ui.i18n.AppLocale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -24,7 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -321,6 +325,19 @@ internal fun CommunitySettings(p: SettingsPage) {
     }
     SheetSwitch("Show dislike counts", s.returnDislike, { v -> p.set { it.copy(returnDislike = v) } }, detail = "Estimated by Return YouTube Dislike")
     SheetNote("SponsorBlock is asked by the first 4 characters of a hash of the video's id. Return YouTube Dislike receives the id.")
+}
+
+
+@Composable
+internal fun LanguageSettings(p: SettingsPage) {
+    val context = LocalContext.current
+    val current = AppLanguage.entries.firstOrNull { it.code == p.s.appLanguage } ?: AppLanguage.ENGLISH
+    SheetChoice("Language", AppLanguage.entries, current, { it.nativeName }, detail = "Changes Pluto's menus and labels. Video titles stay in their original language.") { chosen ->
+        AppLocale.remember(context, chosen)
+        p.set { it.copy(appLanguage = chosen.code) }
+        generateSequence(context as android.content.Context?) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>().firstOrNull()?.recreate()
+    }
 }
 
 @Composable

@@ -36,10 +36,15 @@ import app.pluto.ui.player.defaultOrientation
 import app.pluto.ui.player.pipParams
 import app.pluto.ui.player.supportsPip
 import app.pluto.ui.theme.OrielTheme
+import app.pluto.ui.i18n.AppLocale
 import kotlinx.coroutines.flow.combine
 import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     private lateinit var connection: PlayerConnection
     private var app: AppState? = null
     private var pending: Intent? = null
