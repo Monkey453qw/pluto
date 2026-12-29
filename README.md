@@ -2,19 +2,19 @@
 
 # Pluto
 
-Pluto is a YouTube client for Android with a liquid glass interface. It is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), based on Oriel by khush2003. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It's for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
+Pluto is a YouTube client for Android with a liquid glass interface. It is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), with its own name, icon, app ID and features. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It is for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
 
-**Pluto 1.4.1** makes quality switches seamless while a video plays, remembers your last speed and quality across videos and app restarts, and removes the app icon changer: Pluto always uses the original icon.
+**Pluto 1.5.0** is the biggest update yet: three colour styles with accent colours, a slow live glow in fullscreen, comment likes, audio only that fetches no video, fixed 1080p playback, safer quality switches, faster starts, bundled Movies addons and an animated fullscreen exit.
 
 **[Get the latest release](https://github.com/Monkey453qw/pluto/releases/latest)** · Android 10 or newer · Free, GPL-3.0, no ads
 
-Pluto is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), with its own name, icon, app ID and features. It is not affiliated with, endorsed by or connected to YouTube or Google.
+Pluto is not affiliated with, endorsed by or connected to YouTube or Google.
 
 <p align="center"><img src="assets/hero-ui.webp" alt="Pluto UI: Home, Settings, comments and the Watch page on four phones."></p>
 
 ## Install
 
-1. On your phone, open the [latest release](https://github.com/Monkey453qw/pluto/releases/latest) and download `Pluto-…-arm64-v8a.apk` (`Pluto-…-armeabi-v7a.apk` on 32-bit phones).
+1. On your phone, open the [latest release](https://github.com/Monkey453qw/pluto/releases/latest) and download `Pluto-…-arm64-v8a.apk` (`Pluto-…-armeabi-v7a.apk` on 32-bit phones). Both are signed releases that install over older Pluto versions and keep your data.
 2. Open the file, and allow your browser to install apps if Android asks.
 
 Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obtainium) works too: add `https://github.com/Monkey453qw/pluto`. To check a download first, see [Checking a release](docs/RELEASING.md#checking-a-release).
@@ -24,10 +24,12 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Player.** One video surface moves between the watch page, fullscreen and a floating picture-in-picture window, following the finger. Double-tap to seek, slide anywhere to seek, hold to speed up (1.25× to 4×), tuned fullscreen brightness and volume swipes that stay clear of the system bars and back zone, a larger fullscreen seekbar, a tap on the time label to switch between time spent and time left, a chapters/Ask panel that also works from the description or the transcript, and scrub with frame previews, chapters and SponsorBlock segments. Player buttons can be customised for portrait and fullscreen, the quality button shows the selected quality, a quality switch keeps the old quality playing from cache while the new one loads and swaps over without a stop (or shows the spinner after 5 seconds, and stays on the old quality if the new one fails), a small glass note names the quality being switched to without blocking taps, speed and quality popups open beside their buttons, the buffering spinner shows even with controls hidden, and a soft ambient glow slowly drifts with the colours on screen, wrapping the video and the side bars in landscape fullscreen (with a switch in the player settings). In phone landscape fullscreen, swipe down to leave fullscreen with an animated shrink, and swipe up for the next videos.
 - **Remembered playback.** Playback speed, chosen quality, brightness and media volume carry across videos, networks and app restarts. Fullscreen keeps the screen on while a video or Short is playing, and follows the system timeout when paused or idle.
 - **Background play.** Sound carries on with the screen off, from the notification, Bluetooth and Android Auto, or in Android's picture-in-picture.
-- **Quality.** 144p to 2160p, picked in the player with a data saver; your last picked quality is remembered and used on any network. Auto adapts as it plays. Audio tracks (original language preferred), captions with auto-translate, speed up to 4× with a default and last-used speed, loop and a sleep timer.
+- **Quality.** 144p to 2160p, including 1080p on the normal stream, picked in the player with a data saver; your last picked quality is remembered and used on any network. Auto adapts as it plays and the Auto button shows the resolution that is playing. Audio tracks (original language preferred), captions with auto-translate, speed up to 4× with a default and last-used speed, loop and a sleep timer.
+- **Audio only.** Plays sound only and fetches no video in the background. Returning to video works from the cached stream.
+- **Fast starts.** Playback starts sooner on fast Wi-Fi and fast mobile data, without changing the quality you picked.
 - **No ad breaks.**
 - **Watch page.** Description, chapters you can tap, comments with replies and sorting (signed in, you can write, like and unlike them too), the playlist panel, related videos and Autoplay.
-- **Shorts.** A vertical pager with comments, sounds and scrubbing.
+- **Shorts.** A vertical pager with comments, sounds and scrubbing. A hidden Shorts page stops its sound.
 - **Search.** Suggestions, recent searches, voice, and all of YouTube's filters.
 - **Home and Following.** YouTube's own feeds when signed in, and feeds that work signed out. Videos you've watched stay out of them. Refresh skips what you already saw and fills Home with fresh similar videos and Shorts, even after an app restart.
 - **Channels and playlists.** Channel tabs, sorting and About; playlists you can play, shuffle and save; local playlists you can rename and reorder.
@@ -36,10 +38,10 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Phones and tablets.** Phones keep their rows, with normal-size Shorts cards; tablets get an irregular masonry grid of videos, Shorts and posts that adapts to comfortable medium card sizes in portrait and landscape.
 - **Home.** A glass category box opens a list of topics, and a header switcher jumps between Pluto (YouTube) and Movies (muv.io).
 - **Cache cleanup.** A long video that reaches 95% or ends leaves the cache when the app is closed or removed from recents; Shorts keep only the last five. Pressing Home keeps the cache, and a missed cleanup runs on the next launch.
-- **Movies.** A bundled muv.io (Nuvio) app with its own Home, search, profiles and playback, opened from the Pluto header and closed back to Pluto with its pill. A fresh install starts with a set of addons and provider repos already on; each one can be turned off or removed, and more can be added.
+- **Movies.** A bundled muv.io (Nuvio) app with its own Home, search, profiles and playback, opened from the Pluto header and closed back to Pluto with its pill. A fresh install starts with a set of addons and five provider repos already on, so titles can play right away; each one can be turned off or removed, and more can be added. Links tied to a personal account or token are not included.
 - **Problem reports.** Preview, share or copy the whole report with one tap.
 - **Community extras.** SponsorBlock and Return YouTube Dislike; both can be turned off.
-- **Appearance.** Light, dark and true black. Three styles: Liquid glass, Material You and Simple, each with its accent colours (presets, a custom wheel, or colours from the wallpaper on supported phones). Liquid glass and liquid motion each have a switch, as do Reduce motion and Solid surfaces.
+- **Appearance.** Light, dark and true black. Three styles: Liquid glass, Material You and Simple, picked once on first launch and applied after a restart. Each has its accent colours: four presets, a custom colour wheel, or colours from the wallpaper on supported phones. Material You and Simple keep flat surfaces. Liquid glass and liquid motion each have a switch, as do Reduce motion and Solid surfaces.
 
 ## What it doesn't do
 
