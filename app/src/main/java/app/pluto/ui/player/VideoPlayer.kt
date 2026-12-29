@@ -72,6 +72,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -99,6 +100,7 @@ import app.pluto.ui.theme.EaseOutCubic
 import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.motion
 import app.pluto.util.ReportKind
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -121,6 +123,10 @@ fun VideoControls(
     onChapters: () -> Unit = {},
     /** A sheet the controls opened (chapters, settings) is up: they stay while it is, and hide again after. */
     sheetOpen: Boolean = false,
+    /** The fullscreen next-videos shelf is open, for the swipe that closes it. */
+    shelfOpen: Boolean = false,
+    /** A vertical swipe in fullscreen that is not brightness or volume: leave, or open the shelf. */
+    onFullscreenSwipe: (FullscreenSwipeAction) -> Unit = {},
 ) {
     val connection = app.connection
     val haptics = rememberHaptics()
@@ -144,6 +150,8 @@ fun VideoControls(
     val sideSwipesNow = rememberUpdatedState(settings.sideSwipes)
     val modeNow = rememberUpdatedState(mode)
     val densityNow = rememberUpdatedState(LocalDensity.current.density)
+    val shelfOpenNow = rememberUpdatedState(shelfOpen)
+    val fullscreenSwipeNow = rememberUpdatedState(onFullscreenSwipe)
     val topButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreen else settings.playerButtonsPortrait
     val bottomButtons = if (mode == ControlsMode.Fullscreen) settings.playerButtonsFullscreenBottom else settings.playerButtonsPortraitBottom
     val canPip = remember { supportsPip(app.activity) }
@@ -311,6 +319,10 @@ fun VideoControls(
                         var lastAppliedVolume = volumeAt
                         var lastAppliedBrightness: Float? = null
                         var released = false
+                        // A fullscreen vertical swipe with no slider to move: exit fullscreen, or the shelf.
+                        var fsSwipe = false
+                        var fsDy = 0f
+                        val fsTracker = VelocityTracker()
                         try {
                             while (true) {
                                 if (swipe == null) {
@@ -324,6 +336,10 @@ fun VideoControls(
                                         swipe = kind
                                         activation = pointer
                                         if (kind == PlayerSwipe.SEEK) { visible = true; hideJob?.cancel(); scrubbing = true }
+                                    } else if (fullscreen && !fsSwipe) {
+                                        val fdx = pointer.x - start.x
+                                        val fdy = pointer.y - start.y
+                                        if (abs(fdy) > ACTIVATION_DP * density && abs(fdy) > abs(fdx) * AXIS_DOMINANCE) fsSwipe = true
                                     }
                                 }
                                 val active = swipe
@@ -359,11 +375,23 @@ fun VideoControls(
                                 }
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (swipe != null) change.consume()
+                                val at = change.position
+                                if (fsSwipe) {
+                                    fsDy = at.y - start.y
+                                    fsTracker.addPosition(change.uptimeMillis, Offset(at.x, at.y))
+                                }
+                                if (swipe != null || fsSwipe) change.consume()
                                 if (!change.pressed) { released = true; break }
-                                pointer = change.position
+                                pointer = at
                             }
                         } finally {
+                            if (fsSwipe && released) {
+                                val action = fullscreenSwipeAction(
+                                    fsDy, fsTracker.calculateVelocity().y, start.x, widthPx,
+                                    sideSwipes = false, shelfOpen = shelfOpenNow.value, distanceThreshold = 72f * density,
+                                )
+                                if (action != FullscreenSwipeAction.NONE) fullscreenSwipeNow.value(action)
+                            }
                             if (swipe == PlayerSwipe.SEEK) {
                                 scrubbing = false
                                 if (released && durationAt > 0) connection.seekTo(target)
@@ -441,13 +469,13 @@ fun VideoControls(
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(
-                        Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 5.dp),
+                        Modifier.videoGlass(RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(OrielIcons.Quality, null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Text(
-                            qualityButtonLabel(chosenHeight, audioOnly, isLive, rememberPlayingHeight(connection, chosenHeight)), color = Color.White, maxLines = 1,
+                            qualityButtonText(qualityButtonLabel(chosenHeight, audioOnly, isLive, rememberPlayingHeight(connection, chosenHeight))), color = Color.White, maxLines = 1,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }

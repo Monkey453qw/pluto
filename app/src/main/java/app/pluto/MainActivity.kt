@@ -5,6 +5,8 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Display
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -107,6 +109,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Restart from scratch: go to the system home screen, then start again on Pluto's home. */
+    internal fun restartFresh() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(home)
+        Handler(Looper.getMainLooper()).postDelayed({
+            val fresh = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            startActivity(fresh)
+            finish()
+        }, 350L)
     }
 
     override fun onStart() {

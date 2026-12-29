@@ -35,6 +35,7 @@ import androidx.compose.ui.zIndex
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import app.pluto.MainActivity
 import app.pluto.core.YouTube
 import app.pluto.core.warmShorts
 import app.pluto.data.MiniPlayer
@@ -205,7 +206,10 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                     "The new look applies when Pluto starts again.",
                     listOf(
                         AlertAction("Later") { app.restartDismissed = chosen },
-                        AlertAction("Restart now", emphasized = true) { app.activity.recreate() },
+                        AlertAction("Restart now", emphasized = true) {
+                            val activity = app.activity
+                            if (activity is MainActivity) activity.restartFresh() else activity.recreate()
+                        },
                     ),
                 )
             }

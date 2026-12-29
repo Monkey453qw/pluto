@@ -6,7 +6,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.pluto.BuildConfig
 import app.pluto.data.VisualStyle
 import app.pluto.ui.AppState
 import app.pluto.ui.components.LocalSheetClose
@@ -21,7 +20,7 @@ import app.pluto.ui.components.SheetTitle
 @Composable
 internal fun VisualStyleSheet(app: AppState) {
     val finish = {
-        app.graph.settings.update { it.copy(stylePromptVersionCode = BuildConfig.VERSION_CODE) }
+        app.graph.settings.update { it.copy(stylePromptVersionCode = VisualStylePrompt.INTRODUCED_VERSION_CODE) }
         app.stylePick = false
     }
     OrielSheet(finish) {

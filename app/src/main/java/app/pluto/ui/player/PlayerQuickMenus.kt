@@ -28,7 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.pluto.data.PLAYBACK_SPEEDS
@@ -59,6 +64,16 @@ internal fun qualityButtonLabel(chosen: Int?, audioOnly: Boolean, isLive: Boolea
     chosen != null -> heightLabel(chosen)
     playing != null && playing > 0 -> "Auto · ${heightLabel(playing)}"
     else -> "Auto"
+}
+
+/** The pill's text: on Auto the height is a smaller note after it, so the pill keeps its size. */
+internal fun qualityButtonText(label: String): AnnotatedString {
+    val head = "Auto · "
+    if (!label.startsWith(head)) return AnnotatedString(label)
+    return buildAnnotatedString {
+        append("Auto")
+        withStyle(SpanStyle(fontSize = 10.sp, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f))) { append(" " + label.removePrefix(head)) }
+    }
 }
 
 /** A compact list for the player's speed and quality buttons. In fullscreen it sits at the right, beside its button. */

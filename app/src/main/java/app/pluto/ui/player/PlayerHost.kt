@@ -851,6 +851,15 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     onSettings = { settingsOpen = true },
                     onChapters = { chaptersOpen = true },
                     sheetOpen = chaptersOpen || settingsOpen,
+                    shelfOpen = nextShelfOpen,
+                    onFullscreenSwipe = { action ->
+                        when (action) {
+                            FullscreenSwipeAction.OPEN_NEXT -> { nextShelfOpen = true; haptics.play(Haptic.Expand) }
+                            FullscreenSwipeAction.CLOSE_NEXT -> { nextShelfOpen = false; haptics.play(Haptic.Tap) }
+                            FullscreenSwipeAction.EXIT_FULLSCREEN -> { nextShelfOpen = false; sheet.fullscreen = false; haptics.play(Haptic.Tap) }
+                            FullscreenSwipeAction.NONE -> Unit
+                        }
+                    },
                 )
             } else if (atDock && !hidden) {
                 if (inBar) Box(Modifier.fillMaxSize().clearAndSetSemantics {}.clickable(remember { MutableInteractionSource() }, indication = null) { haptics.play(Haptic.Expand); sheet.expand() })

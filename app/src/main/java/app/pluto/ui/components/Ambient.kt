@@ -127,7 +127,8 @@ fun LandscapeAmbient(url: String?, modifier: Modifier = Modifier) {
 }
 
 /** How often the light takes a fresh look at the picture, and how long it takes to settle there. */
-private const val GLOW_STEP_MS = 340L
+private const val GLOW_STEP_MS = 750L
+private const val GLOW_FADE_MS = 1_150
 
 private val EDGE_DARK = Brush.horizontalGradient(
     0f to Color.Black.copy(alpha = 0.34f),
@@ -174,15 +175,20 @@ private fun LiveGlow() {
     val reduce = LocalReduceAnimation.current
     var shown by remember { mutableStateOf<ImageBitmap?>(null) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
+    var lastPixels by remember { mutableStateOf<IntArray?>(null) }
     val fade = remember { Animatable(0f) }
     LaunchedEffect(host) {
         while (isActive) {
             delay(GLOW_STEP_MS)
             val frame = samplePicture(host) ?: continue
+            // A paused or stopped picture gives the same colours again: keep the light still.
+            val pixels = lastPixels
+            if (pixels != null && pixels.contentEquals(frame.pixels)) continue
+            lastPixels = frame.pixels
             before = shown
-            shown = frame
+            shown = frame.image
             fade.snapTo(if (reduce) 1f else 0f)
-            fade.animateTo(1f, tween((GLOW_STEP_MS * 1.6f).toInt()))
+            fade.animateTo(1f, tween(GLOW_FADE_MS))
             before = null
         }
     }
@@ -198,13 +204,17 @@ private fun LiveGlow() {
     )
 }
 
-/** The picture now on screen, shrunk to [SIDE] px and blurred, or null before its first frame. */
-private suspend fun samplePicture(host: View): ImageBitmap? {
+/** The picture now on screen, shrunk to [SIDE] px and blurred, with its pixels to spot a still frame. */
+private data class GlowFrame(val image: ImageBitmap, val pixels: IntArray)
+
+private suspend fun samplePicture(host: View): GlowFrame? {
     val view = largestPicture(host.rootView) ?: return null
     val raw = withContext(Dispatchers.Main.immediate) { runCatching { view.getBitmap(SIDE, SIDE) }.getOrNull() } ?: return null
     return withContext(Dispatchers.Default) {
         val copy = runCatching { raw.copy(Bitmap.Config.ARGB_8888, true) }.getOrNull() ?: return@withContext null
-        soften(copy).asImageBitmap()
+        val soft = soften(copy)
+        val pixels = IntArray(SIDE * SIDE).also { soft.getPixels(it, 0, SIDE, 0, 0, SIDE, SIDE) }
+        GlowFrame(soft.asImageBitmap(), pixels)
     }
 }
 
