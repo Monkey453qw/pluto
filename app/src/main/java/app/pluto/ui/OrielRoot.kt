@@ -186,7 +186,8 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
     // The effect style picker: after the first-launch tour, and once for a version that brings it.
     LaunchedEffect(app) {
         app.graph.settings.state.collect { s ->
-            val due = s.quickTourSeen && s.stylePromptVersionCode < VisualStylePrompt.INTRODUCED_VERSION_CODE
+            // 37 was the build that marked itself seen with the app's version: treat it as seen.
+            val due = s.quickTourSeen && s.stylePromptVersionCode < VisualStylePrompt.INTRODUCED_VERSION_CODE && s.stylePromptVersionCode != 37
             if (due && !app.quickTour && !app.stylePick) {
                 delay(800)
                 if (!app.quickTour && !app.stylePick) app.stylePick = true
