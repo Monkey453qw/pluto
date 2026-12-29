@@ -32,7 +32,7 @@ internal object SentryPrivacyScrubber {
             extras.putAll(sanitized)
         }
         event.contexts?.let { contexts ->
-            contexts.keys.toList().forEach { key ->
+            contexts.keys().toList().forEach { key ->
                 val sanitized = sanitizeValue(contexts[key])
                 if (sanitized == null) contexts.remove(key) else contexts[key] = sanitized
             }
