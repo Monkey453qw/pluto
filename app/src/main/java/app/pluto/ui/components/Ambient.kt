@@ -208,14 +208,19 @@ private suspend fun samplePicture(host: View): ImageBitmap? {
     }
 }
 
+/** A view that is a picture ready to be read, with a size to read it at. */
+private fun readyPicture(view: View): TextureView? =
+    (view as? TextureView)?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }
+
 /** The biggest picture in the window, which is the video the light should follow. */
 private fun largestPicture(root: View): TextureView? {
     var best: TextureView? = null
     var bestArea = 0
     fun walk(view: View) {
-        if (view is TextureView && view.isAvailable && view.width > 0 && view.height > 0) {
-            val area = view.width * view.height
-            if (area > bestArea) { bestArea = area; best = view }
+        val picture = readyPicture(view)
+        if (picture != null) {
+            val area = picture.width * picture.height
+            if (area > bestArea) { bestArea = area; best = picture }
         } else if (view is ViewGroup) {
             for (i in 0 until view.childCount) walk(view.getChildAt(i))
         }
