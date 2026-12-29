@@ -128,7 +128,7 @@ internal class QualitySwitcher(
                     graph.settings.lowAudio(graph.network.metered.value)
                 },
             )
-            .setLoadControl(Abr.loadControl { graph.connection.roomy })
+            .setLoadControl(Abr.loadControl({ graph.connection.roomy }, { graph.connection.brisk }))
             .setTrackSelector(graph.abr.trackSelector(context))
             .build()
             .apply {
