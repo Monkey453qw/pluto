@@ -110,15 +110,13 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val sheet = app.sheet
     val current by connection.current.collectAsState()
     val watchState by app.watch.state.collectAsState()
-    // Optimistic: a tapped video opens its page at once, before a cold-starting service
-    // has reported it as current; the player catches up underneath.
+    // Optimistic: a tapped video opens its page at once, before a cold-starting service has reported it.
     val opening by remember { derivedStateOf { sheet.progress.targetValue > 0.5f } }
     val video = current ?: watchState.video?.takeIf { opening }
     val audioOnly by connection.audioOnly.collectAsState()
 
     if (video == null) {
-        // The queue ended or was closed while the page was open. (Checked again here: on the
-        // first frame the player may simply not have reported its video yet.)
+        // The queue ended or was closed while the page was open (checked again: the first frame may lag).
         LaunchedEffect(Unit) {
             if (connection.current.value != null) return@LaunchedEffect
             // Fullscreen's own effect left with the player; don't strand the bars hidden and the screen sideways.
@@ -154,9 +152,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     LaunchedEffect(video.id) { if (app.watch.state.value.video?.id != video.id) app.watch.load(video) }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val barsBottom = floatingBarInsets.asPaddingValues().calculateBottomPadding() + 2.dp + (if (withTabBar) TAB_BAR_HEIGHT else 0.dp)
-    // Collapsed, the picture floats over the app as a picture-in-picture window: it can be
-    // thrown to any corner, or away to stop. These hold its drag, relative to
-    // the corner it rests in, and the fade of a throw away.
+    // Collapsed, the picture floats over the app as a picture-in-picture window: it can be thrown to
+    // any corner, or away to stop. These hold its drag, relative to its corner, and the fade of a throw.
     val pipDrag = remember { androidx.compose.animation.core.Animatable(Offset.Zero, Offset.VectorConverter) }
     // Read when a release runs: the drag handler outlives the composition that set it up.
     val reduceMotion by rememberUpdatedState(LocalReduceAnimation.current)
@@ -166,9 +163,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val pipZone = remember { androidx.compose.animation.core.Animatable(0f) }
     var pipZoneSide by remember { mutableIntStateOf(0) }
     var pipZoneEdge by remember { mutableIntStateOf(1) }
-    // The liquid part of the flight: stretch with speed, squash on landing, a thumbnail that grows
-    // into the picture. All drawn, and only with Liquid motion on; off (or under Reduce motion)
-    // it's the plain flight.
+    // The liquid part of the flight: stretch with speed, squash on landing, a thumbnail growing into
+    // the picture. Drawn with Liquid motion on; off (or under Reduce motion) it's the plain flight.
     val liquid = LocalLiquidMotion.current && !LocalReduceAnimation.current
     SideEffect { sheet.liquid = liquid }
     val liquidNow by rememberUpdatedState(liquid)
@@ -181,8 +177,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val dragSpeed = remember { SmoothedVelocity() }
     // The sheet's speed under the finger, in progress per second: read only while drawing.
     var dragVelocity by remember { mutableFloatStateOf(0f) }
-    // The same for fullscreen's push and pull under the finger (per second, in the push's units
-    // and in screen heights): read only while drawing.
+    // The same for fullscreen's push and pull under the finger: read only while drawing.
     val fsSpeed = remember { SmoothedVelocity() }
     var fsDragVelocity by remember { mutableFloatStateOf(0f) }
     var drop by remember { mutableStateOf<Drop?>(null) }
@@ -193,8 +188,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
     val panSpeedX = remember { SmoothedVelocity() }
     val panSpeedY = remember { SmoothedVelocity() }
     val hostInWindow = remember { floatArrayOf(0f, 0f) }
-    // A tap's thumbnail is taken up here, as the tap is composed: an effect, a frame later,
-    // would show the picture leaving the dock before the thumbnail appeared.
+    // A tap's thumbnail is taken up as the tap is composed: a later effect would show the picture leaving first.
     val seenHandoff = remember { arrayOfNulls<VideoHandoff>(1) }
     sheet.handoff.let { h ->
         if (h !== seenHandoff[0]) {
@@ -843,6 +837,11 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             // Read through derived state: reading the progress here would rebuild the picture every frame of a flight.
             val atDock by remember { derivedStateOf { progress.value < 0.02f } }
             if (controlsShown) {
+                CompositionLocalProvider(LocalFullscreenSwipe provides FullscreenSwipeHost(nextShelfOpen) { a ->
+                    nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, a)
+                    if (a == FullscreenSwipeAction.EXIT_FULLSCREEN) sheet.fullscreen = false
+                    if (a != FullscreenSwipeAction.NONE) haptics.play(if (a == FullscreenSwipeAction.OPEN_NEXT) Haptic.Expand else Haptic.Tap)
+                }) {
                 VideoControls(
                     app,
                     mode = if (fullscreen) ControlsMode.Fullscreen else ControlsMode.Expanded,
@@ -851,16 +850,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     onSettings = { settingsOpen = true },
                     onChapters = { chaptersOpen = true },
                     sheetOpen = chaptersOpen || settingsOpen,
-                    shelfOpen = nextShelfOpen,
-                    onFullscreenSwipe = { action ->
-                        when (action) {
-                            FullscreenSwipeAction.OPEN_NEXT -> { nextShelfOpen = true; haptics.play(Haptic.Expand) }
-                            FullscreenSwipeAction.CLOSE_NEXT -> { nextShelfOpen = false; haptics.play(Haptic.Tap) }
-                            FullscreenSwipeAction.EXIT_FULLSCREEN -> { nextShelfOpen = false; sheet.fullscreen = false; haptics.play(Haptic.Tap) }
-                            FullscreenSwipeAction.NONE -> Unit
-                        }
-                    },
                 )
+                }
             } else if (atDock && !hidden) {
                 if (inBar) Box(Modifier.fillMaxSize().clearAndSetSemantics {}.clickable(remember { MutableInteractionSource() }, indication = null) { haptics.play(Haptic.Expand); sheet.expand() })
                 else PipControls(app, onExpand = { haptics.play(Haptic.Expand); sheet.expand() })
