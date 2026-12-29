@@ -70,9 +70,12 @@ object SentryInitializer {
             options.setReportHistoricalAnrs(false)
             options.setAttachAnrThreadDump(false)
             options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->
-                event.request = null
-                event.user = null
-                if (shouldDrop(event)) null else event
+                if (shouldDrop(event)) {
+                    null
+                } else {
+                    SentryPrivacyScrubber.scrub(event)
+                    event
+                }
             }
         }
 
