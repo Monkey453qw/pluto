@@ -47,7 +47,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
             val videoFile = if (height != null) File(workDir, "video.mp4") else null
             val total = (stream.contentLength ?: 0L) + (stream.video?.contentLength ?: 0L)
             val done = AtomicLong(0L)
-            val onBytes: (Long) -> Unit = { added ->
+            val onBytes: suspend (Long) -> Unit = { added ->
                 val now = System.currentTimeMillis()
                 if (now - lastUpdate > 400) {
                     lastUpdate = now
@@ -76,7 +76,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         }
     }
 
-    private fun fetch(url: String, headers: Map<String, String>, target: File, onBytes: (Long) -> Unit) {
+    private suspend fun fetch(url: String, headers: Map<String, String>, target: File, onBytes: suspend (Long) -> Unit) {
         val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         val response = appContext.graph.okHttp.newCall(request).execute()
         response.use {
