@@ -356,6 +356,8 @@ fun VideoControls(
                                 }
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                // A second finger makes it a pinch: let go without deciding, fullscreen stays.
+                                if (fsSwipe.active && event.changes.any { it.id != down.id && it.pressed }) break
                                 if (swipe != null || fsSwipe.active) change.consume()
                                 if (fsSwipe.active) fsSwipe.add(change.uptimeMillis, change.position)
                                 if (!change.pressed) { released = true; break }
