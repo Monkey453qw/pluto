@@ -303,6 +303,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
         val fsAnim = remember { androidx.compose.animation.core.Animatable(0f) }
         // A swipe up that finishes fullscreen hands its speed on, so the flight doesn't pause at release.
         val fsThrow = remember { floatArrayOf(0f) }
+        val fsExit = rememberFullscreenExit(fullscreen, scope, haptics, { reduceMotion }, { liquidNow })
         LaunchedEffect(fullscreen) {
             val target = if (fullscreen) 1f else 0f
             val v = fsThrow[0].also { fsThrow[0] = 0f }
@@ -712,7 +713,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                     val pull = fsPull.value
                     val p = progress.value.coerceIn(0f, 1f)
                     val drag = pipShift() * (1f - p)
-                    val corner = lerp(pipCorner, lerp(expandedCorner, 0f, fsAnim.value.coerceIn(0f, 1f)), p) + fullscreenPullCorner(pull, px(20.dp))
+                    val corner = lerp(pipCorner, lerp(expandedCorner, 0f, fsAnim.value.coerceIn(0f, 1f)), p) + fullscreenPullCorner(pull, px(20.dp)) + fsExit.corner(px(24.dp))
                     val d = drop
                     val fs = fsAnim.value
                     if (liquid && (pull != 0f || fs != 0f || fullscreen) && d?.docked != true) {
@@ -762,10 +763,10 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                         shape = RoundedCornerShape(corner)
                     }
                     clip = true
-                    alpha = if (hidden) progress.value else 1f
+                    alpha = (if (hidden) progress.value else 1f) * fsExit.alpha()
                     translationX = drag.x
-                    translationY = pull * 0.6f + drag.y
-                    val shrink = 1f - (pull / H).coerceIn(0f, 1f) * 0.2f
+                    translationY = pull * 0.6f + drag.y + fsExit.translationY(H)
+                    val shrink = (1f - (pull / H).coerceIn(0f, 1f) * 0.2f) * fsExit.scale()
                     scaleX *= shrink
                     scaleY *= shrink
                     if (d != null) {
@@ -828,8 +829,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
                 motion(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 380f)),
                 label = "fillZoom",
             )
-            val ambient = fullscreen && W > H && ambientOn && !audioOnly
-            if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize())
+            val ambient = (fullscreen || fsExit.exiting) && W > H && ambientOn && !audioOnly
+            if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize().graphicsLayer { alpha = fsExit.ambientAlpha() })
             VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient)
             val badgeShown by remember { derivedStateOf { progress.value >= 0.5f } }
             if (audioOnly && badgeShown) AudioOnlyBadge(Modifier.align(Alignment.Center))
@@ -837,10 +838,8 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             // Read through derived state: reading the progress here would rebuild the picture every frame of a flight.
             val atDock by remember { derivedStateOf { progress.value < 0.02f } }
             if (controlsShown) {
-                CompositionLocalProvider(LocalFullscreenSwipe provides FullscreenSwipeHost(nextShelfOpen) { a ->
-                    nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, a)
-                    if (a == FullscreenSwipeAction.EXIT_FULLSCREEN) sheet.fullscreen = false
-                    if (a != FullscreenSwipeAction.NONE) haptics.play(if (a == FullscreenSwipeAction.OPEN_NEXT) Haptic.Expand else Haptic.Tap)
+                CompositionLocalProvider(LocalFullscreenSwipe provides fsExit.host(nextShelfOpen, H, px(72.dp), { nextShelfOpen = nextShelfAfterSwipe(nextShelfOpen, it) }) { v ->
+                    fsThrow[0] = v; sheet.fullscreen = false
                 }) {
                 VideoControls(
                     app,

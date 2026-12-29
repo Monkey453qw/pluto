@@ -359,12 +359,12 @@ fun VideoControls(
                                 // A second finger makes it a pinch: let go without deciding, fullscreen stays.
                                 if (fsSwipe.active && event.changes.any { it.id != down.id && it.pressed }) break
                                 if (swipe != null || fsSwipe.active) change.consume()
-                                if (fsSwipe.active) fsSwipe.add(change.uptimeMillis, change.position)
+                                if (fsSwipe.active) { fsSwipe.add(change.uptimeMillis, change.position); swipeHostNow.value?.onDrag?.invoke(fsSwipe.dy) }
                                 if (!change.pressed) { released = true; break }
                                 pointer = change.position
                             }
                         } finally {
-                            if (released) fsSwipe.release(swipeHostNow.value?.shelfOpen == true)?.let { swipeHostNow.value?.onAction?.invoke(it) }
+                            if (fsSwipe.active) swipeHostNow.value?.finish(fsSwipe, released)
                             if (swipe == PlayerSwipe.SEEK) {
                                 scrubbing = false
                                 if (released && durationAt > 0) connection.seekTo(target)

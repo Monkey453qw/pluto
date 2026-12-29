@@ -12,9 +12,11 @@ import kotlin.math.abs
 internal class FullscreenSwipe(start: Offset, private val density: Float) {
     private val from = start
     private val tracker = VelocityTracker()
-    private var dy = 0f
+    var dy = 0f
+        private set
     var active = false
         private set
+    val velocityY: Float get() = tracker.calculateVelocity().y
 
     /** Called while no slider or seek has started: begins tracking an up or down drag. */
     fun detect(dx: Float, d: Float): Boolean {
@@ -35,6 +37,15 @@ internal class FullscreenSwipe(start: Offset, private val density: Float) {
 }
 
 /** What the fullscreen controls need to leave fullscreen or open the next shelf on a swipe. */
-internal class FullscreenSwipeHost(val shelfOpen: Boolean, val onAction: (FullscreenSwipeAction) -> Unit)
+internal class FullscreenSwipeHost(
+    val shelfOpen: Boolean,
+    val onDrag: (Float) -> Unit = {},
+    val onFinish: (FullscreenSwipeAction, Float) -> Unit,
+) {
+    fun finish(swipe: FullscreenSwipe, released: Boolean) {
+        val action = if (released) swipe.release(shelfOpen) ?: FullscreenSwipeAction.NONE else FullscreenSwipeAction.NONE
+        onFinish(action, if (released) swipe.velocityY else 0f)
+    }
+}
 
 internal val LocalFullscreenSwipe = compositionLocalOf<FullscreenSwipeHost?> { null }
