@@ -166,6 +166,14 @@ private fun PosterGlow(url: String?) {
     )
 }
 
+/** The glow's own colour buffers: where it is, where it drifts to, and a counter to redraw on. */
+private class GlowState {
+    val smooth = FloatArray(SIDE * SIDE * 3)
+    val target = FloatArray(SIDE * SIDE * 3)
+    var ready = false
+    val tick = androidx.compose.runtime.mutableIntStateOf(0)
+}
+
 /**
  * The light of the frames now playing. The picture view is read twice a second, and the glow
  * drifts toward its colours a tiny step at a time, so it moves slowly and smoothly, never jumps
@@ -176,81 +184,80 @@ private fun LiveGlow() {
     val host = LocalView.current
     val strength = landscapeStrength()
     val reduce = LocalReduceAnimation.current
-    val channels = SIDE * SIDE * 3
-    val smooth = remember { FloatArray(channels) }
-    val target = remember { FloatArray(channels) }
-    var ready by remember { mutableStateOf(false) }
-    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val state = remember { GlowState() }
     LaunchedEffect(host) {
-        launch {
-            while (isActive) {
-                val frame = samplePicture(host)
-                if (frame != null) {
-                    var lum = 0f
-                    for (i in 0 until SIDE * SIDE) {
-                        val p = frame.pixels[i]
-                        lum += 0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
-                    }
-                    lum /= SIDE * SIDE
-                    // A dark or half-drawn frame would make the glow dip: ignore it.
-                    if (!ready || lum >= GLOW_MIN_LUM || lum >= currentLum(target)) {
-                        for (i in 0 until SIDE * SIDE) {
-                            val p = frame.pixels[i]
-                            target[i * 3] = ((p shr 16) and 0xFF).toFloat()
-                            target[i * 3 + 1] = ((p shr 8) and 0xFF).toFloat()
-                            target[i * 3 + 2] = (p and 0xFF).toFloat()
-                        }
-                        if (!ready || reduce) {
-                            target.copyInto(smooth)
-                            ready = true
-                            tick.intValue++
-                        }
-                    }
-                }
-                delay(GLOW_SAMPLE_MS)
-            }
-        }
+        launch { while (isActive) { readGlow(host, state, reduce); delay(GLOW_SAMPLE_MS) } }
         if (reduce) return@LaunchedEffect
         while (isActive) {
             delay(GLOW_TICK_MS)
-            if (!ready) continue
-            var moved = false
-            for (i in 0 until channels) {
-                val d = target[i] - smooth[i]
-                if (kotlin.math.abs(d) > 0.04f) {
-                    smooth[i] += d * GLOW_BLEND
-                    moved = true
-                } else if (d != 0f) {
-                    smooth[i] = target[i]
-                    moved = true
-                }
-            }
-            if (moved) tick.intValue++
+            if (state.ready && driftGlow(state)) state.tick.intValue++
         }
     }
     Spacer(
         Modifier.fillMaxSize().clipToBounds().drawWithCache {
             val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
             onDrawBehind {
-                tick.intValue // read so each small step redraws the glow
-                if (!ready) return@onDrawBehind
-                val px = IntArray(SIDE * SIDE) { i ->
-                    (0xFF shl 24) or
-                        (smooth[i * 3].toInt().coerceIn(0, 255) shl 16) or
-                        (smooth[i * 3 + 1].toInt().coerceIn(0, 255) shl 8) or
-                        smooth[i * 3 + 2].toInt().coerceIn(0, 255)
-                }
-                val image = Bitmap.createBitmap(px, SIDE, SIDE, Bitmap.Config.ARGB_8888).asImageBitmap()
-                drawImage(image, IntOffset.Zero, IntSize(SIDE, SIDE), IntOffset.Zero, dst, alpha = strength)
+                state.tick.intValue // read so each small step redraws the glow
+                if (!state.ready) return@onDrawBehind
+                drawImage(glowBitmap(state.smooth), IntOffset.Zero, IntSize(SIDE, SIDE), IntOffset.Zero, dst, alpha = strength)
             }
         },
     )
 }
 
-private fun currentLum(target: FloatArray): Float {
+private suspend fun readGlow(host: View, state: GlowState, reduce: Boolean) {
+    val frame = samplePicture(host) ?: return
+    val lum = pixelsLum(frame.pixels)
+    // A dark or half-drawn frame would make the glow dip: ignore it.
+    if (state.ready && lum < GLOW_MIN_LUM && lum < smoothLum(state.target)) return
+    for (i in 0 until SIDE * SIDE) {
+        val p = frame.pixels[i]
+        state.target[i * 3] = ((p shr 16) and 0xFF).toFloat()
+        state.target[i * 3 + 1] = ((p shr 8) and 0xFF).toFloat()
+        state.target[i * 3 + 2] = (p and 0xFF).toFloat()
+    }
+    if (state.ready && !reduce) return
+    state.target.copyInto(state.smooth)
+    state.ready = true
+    state.tick.intValue++
+}
+
+/** Moves every colour channel a tiny step toward the target. True when anything moved. */
+private fun driftGlow(state: GlowState): Boolean {
+    var moved = false
+    for (i in state.smooth.indices) {
+        val d = state.target[i] - state.smooth[i]
+        if (kotlin.math.abs(d) > 0.04f) {
+            state.smooth[i] += d * GLOW_BLEND
+            moved = true
+        } else if (d != 0f) {
+            state.smooth[i] = state.target[i]
+            moved = true
+        }
+    }
+    return moved
+}
+
+private fun glowBitmap(smooth: FloatArray): ImageBitmap {
+    val px = IntArray(SIDE * SIDE) { i ->
+        (0xFF shl 24) or
+            (smooth[i * 3].toInt().coerceIn(0, 255) shl 16) or
+            (smooth[i * 3 + 1].toInt().coerceIn(0, 255) shl 8) or
+            smooth[i * 3 + 2].toInt().coerceIn(0, 255)
+    }
+    return Bitmap.createBitmap(px, SIDE, SIDE, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+private fun pixelsLum(px: IntArray): Float {
+    var lum = 0f
+    for (p in px) lum += 0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
+    return lum / SIDE / SIDE
+}
+
+private fun smoothLum(target: FloatArray): Float {
     var lum = 0f
     for (i in 0 until SIDE * SIDE) lum += 0.299f * target[i * 3] + 0.587f * target[i * 3 + 1] + 0.114f * target[i * 3 + 2]
-    return lum / (SIDE * SIDE)
+    return lum / SIDE / SIDE
 }
 
 /** The picture now on screen, shrunk to [SIDE] px and blurred, with its pixels to spot a still frame. */
