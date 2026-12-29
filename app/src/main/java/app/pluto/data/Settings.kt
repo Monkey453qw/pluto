@@ -200,6 +200,9 @@ data class SettingsState(
     // Region & network
     /** Interface language; English stays the default. */
     val appLanguage: String = "en",
+    /** SAF folder for downloads; empty saves to Downloads/Pluto. */
+    val downloadFolder: String = "",
+    val downloadFolderName: String = "",
     val country: String? = null,
     val language: String? = null,
     val prefetchNext: Boolean = true,

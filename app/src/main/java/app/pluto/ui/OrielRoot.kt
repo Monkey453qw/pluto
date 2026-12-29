@@ -410,6 +410,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                 if (app.addAccount) AddAccountSheet(app)
                 app.sheetItem?.let { item -> ItemActionsSheet(app, item) { app.sheetItem = null } }
                 app.saveTarget?.let { video -> SaveToPlaylistSheet(app, video) { app.saveTarget = null } }
+                app.downloadTarget?.let { video -> app.pluto.ui.download.DownloadSheet(app, video) { app.downloadTarget = null } }
                 app.report?.let { r -> ReportSheet(app, r) { app.report = null } }
                 app.renameTarget?.let { p ->
                     TextPromptDialog("Rename playlist", p.title, "Save", onDismiss = { app.renameTarget = null }) { name ->

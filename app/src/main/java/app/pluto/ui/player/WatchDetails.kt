@@ -1,6 +1,8 @@
 package app.pluto.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -9,7 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import app.pluto.ui.i18n.Text
@@ -26,6 +31,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
+import app.pluto.ui.LocalAppState
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
 import app.pluto.core.model.WatchPage
@@ -44,14 +52,23 @@ import app.pluto.util.Format
 
 @Composable
 internal fun TitleBlock(video: Video, palette: ArtworkPalette) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 16.dp, bottom = 6.dp)) {
+    val app = LocalAppState.current
+    val portrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+    Row(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 16.dp, bottom = 6.dp)) {
         if (video.title.isNotEmpty()) {
             Text(
                 video.title, style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading), color = palette.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
         } else {
-            SkeletonLine(0.8f, height = 22.dp)
+            Box(Modifier.weight(1f)) { SkeletonLine(0.8f, height = 22.dp) }
+        }
+        if (portrait) {
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(palette.onBackground.copy(alpha = 0.08f)).clickable { app.downloadTarget = video },
+                contentAlignment = Alignment.Center,
+            ) { Icon(OrielIcons.Download, "Download", tint = palette.onBackground, modifier = Modifier.size(20.dp)) }
         }
     }
 }

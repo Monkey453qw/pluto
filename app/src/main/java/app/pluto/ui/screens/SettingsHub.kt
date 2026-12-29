@@ -150,6 +150,11 @@ internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, 
                 Quiet(AppLanguage.entries.firstOrNull { it.code == s.appLanguage }?.nativeName ?: "English")
             }
         }
+        HubTile("Downloads", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.DOWNLOADS) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet(s.downloadFolderName.ifBlank { "Downloads/Pluto" })
+            }
+        }
         HubTile("This phone", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.PHONE) }) {
             Row(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Quiet("${cacheLabel(s.streamCacheMb)} kept ready")

@@ -90,6 +90,7 @@ class AppState(
     /** Items without a captured hold (the ⋮ button) open as an actions sheet instead. */
     var sheetItem by mutableStateOf<Item?>(null)
     var saveTarget by mutableStateOf<Video?>(null)
+    var downloadTarget by mutableStateOf<Video?>(null)
     var alert by mutableStateOf<AlertSpec?>(null)
     var report by mutableStateOf<ReportRequest?>(null)
     /** A playlist on this device being renamed from its menu (its id is "local:…"). */
