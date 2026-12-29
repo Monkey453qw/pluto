@@ -48,6 +48,6 @@ internal fun VisualStyleSheet(app: AppState) {
 internal val VisualStyle.detail: String
     get() = when (this) {
         VisualStyle.LIQUID_GLASS -> "Glass that blurs what is behind it"
-        VisualStyle.MATERIAL_YOU -> "Flat colour surfaces, from a colour you pick"
+        VisualStyle.MATERIAL_YOU -> "Tonal colours, bold shapes and expressive motion"
         VisualStyle.SIMPLE -> "Plain solid surfaces, no blur or glow"
     }

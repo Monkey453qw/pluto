@@ -48,10 +48,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pluto.data.VisualStyle
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
+import app.pluto.ui.theme.ExpressiveSpring
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalReduceAnimation
+import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.motion
@@ -159,7 +162,8 @@ fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
 @Composable
 fun ChoiceChip(label: String, selected: Boolean, multi: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    val on = animateFloatAsState(if (selected) 1f else 0f, motion(Sp.Snappy.unit), label = "chip")
+    val expressive = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU
+    val on = animateFloatAsState(if (selected) 1f else 0f, motion(if (expressive) ExpressiveSpring else Sp.Snappy.unit), label = "chip")
     val ink = MaterialTheme.colorScheme.onSurface
     val rest = veil()
     val tap = { haptics.play(Haptic.Select); onClick() }

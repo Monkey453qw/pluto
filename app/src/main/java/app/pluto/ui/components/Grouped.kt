@@ -59,7 +59,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.geometry.Offset
+import app.pluto.data.VisualStyle
+import app.pluto.ui.theme.ExpressiveSpring
 import app.pluto.ui.theme.GlassSpring
+import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.ui.theme.LiquidPill
 import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.motion
@@ -172,7 +175,8 @@ fun SettingsRow(
 @Composable
 fun IosSwitch(checked: Boolean, enabled: Boolean = true, onChange: ((Boolean) -> Unit)? = null) {
     if (LocalLiquidMotion.current) return LiquidSwitch(checked, enabled, onChange)
-    val t by animateFloatAsState(if (checked) 1f else 0f, motion(GlassSpring), label = "switch")
+    val expressive = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU
+    val t by animateFloatAsState(if (checked) 1f else 0f, motion(if (expressive) ExpressiveSpring else GlassSpring), label = "switch")
     val on = MaterialTheme.colorScheme.primary
     val off = MaterialTheme.colorScheme.onSurface.copy(alpha = if (app.pluto.ui.theme.LocalIsDark.current) 0.2f else 0.14f)
     Box(

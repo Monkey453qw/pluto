@@ -84,7 +84,7 @@ enum class Wash(val label: String, val strength: Float) { @SerialName("NONE") NO
 @Serializable
 enum class VisualStyle(val label: String) {
     @SerialName("LIQUID_GLASS") LIQUID_GLASS("Liquid glass"),
-    @SerialName("MATERIAL_YOU") MATERIAL_YOU("Material You"),
+    @SerialName("MATERIAL_YOU") MATERIAL_YOU("Material 3 Expressive"),
     @SerialName("SIMPLE") SIMPLE("Simple"),
 }
 
