@@ -575,7 +575,7 @@ fun VideoControls(
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 if (isLive) {
                                     LiveBadge(onClick = { connection.seekToLiveEdge() })
                                 } else {
@@ -585,7 +585,7 @@ fun VideoControls(
                                 }
                             }
                             Row(
-                                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                Modifier.horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
                             ) {
