@@ -3,6 +3,8 @@
 Oriel has no server and no account of its own. This page lists everything it stores and
 everything it sends, and to whom.
 
+muv.io works associated with Nuvio.
+
 ## Stored on your phone
 
 - Watch history, search history, resume positions, likes, saved and local playlists, followed
