@@ -361,7 +361,7 @@ fun WatchTogetherWaiting(state: WatchRoomUiState, modifier: Modifier = Modifier)
     val text = if (mine) {
         "Connecting…"
     } else {
-        "Waiting for " + waiting.joinToString(", ") { memberName(it) } + " to connect"
+        AppLocale.format("Waiting for {names} to connect", "names" to waiting.joinToString(", ") { memberName(it) })
     }
     Column(
         modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
@@ -376,7 +376,7 @@ fun WatchTogetherWaiting(state: WatchRoomUiState, modifier: Modifier = Modifier)
 
 private fun memberName(label: String): String {
     val num = label.removePrefix("guest-").takeIf { it != label }
-    return if (num != null) "Guest $num" else label.replaceFirstChar { it.uppercase() }
+    return if (num != null) AppLocale.format("Guest {num}", "num" to num) else label.replaceFirstChar { it.uppercase() }
 }
 
 private fun formatTime(ms: Long): String {

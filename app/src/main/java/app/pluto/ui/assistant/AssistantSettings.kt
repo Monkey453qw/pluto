@@ -34,6 +34,7 @@ import app.pluto.ui.components.SheetRow
 import app.pluto.ui.components.SheetSwitch
 import app.pluto.ui.components.SheetTitle
 import app.pluto.ui.components.quietInk
+import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.screens.SettingsPage
 import kotlinx.coroutines.delay
@@ -79,9 +80,9 @@ internal fun AssistantSettings(page: SettingsPage) {
             val picked = AssistantRouter.fastest(provider, key.trim())
             if (picked != null) {
                 page.set { it.copy(aiModel = picked) }
-                routing = "Fastest model: $picked"
+                routing = AppLocale.format("Fastest model: {model}", "model" to picked)
             } else {
-                routing = "Could not check models. Using ${provider.defaultModel}."
+                routing = AppLocale.format("Could not check models. Using {model}.", "model" to provider.defaultModel)
             }
         }
         Field(
@@ -106,7 +107,7 @@ internal fun AssistantSettings(page: SettingsPage) {
                 onDismiss = { picking = false },
                 onPick = { model ->
                     page.set { it.copy(aiModel = model) }
-                    routing = "Model: $model"
+                    routing = AppLocale.format("Model: {model}", "model" to model)
                     picking = false
                 },
                 onFastest = {
@@ -116,8 +117,8 @@ internal fun AssistantSettings(page: SettingsPage) {
             )
         }
         SheetNote(
-            "The key is stored encrypted on this device and sent only to ${provider.label}, never to YouTube. " +
-                "The assistant reads this video's title, description and transcript to answer.",
+            AppLocale.format("The key is stored encrypted on this device and sent only to {provider}, never to YouTube.", "provider" to provider.label) +
+                " " + AppLocale.text("The assistant reads this video's title, description and transcript to answer."),
         )
     }
 }
@@ -144,12 +145,12 @@ private fun ModelPickerSheet(
     OrielSheet(onDismiss) {
         SheetTitle("Choose model")
         if (key.length < 16) {
-            SheetNote("Add your API key first to see the models ${provider.label} offers.")
+            SheetNote(AppLocale.format("Add your API key first to see the models {provider} offers.", "provider" to provider.label))
         } else {
             SheetRow("Fastest for me", onFastest, detail = "Test the quick models and pick the fastest")
             when {
                 loading -> SheetNote("Loading models…")
-                failed -> SheetNote("Could not load the ${provider.label} model list. Check your key and connection.")
+                failed -> SheetNote(AppLocale.format("Could not load the {provider} model list. Check your key and connection.", "provider" to provider.label))
                 else -> models.forEach { model ->
                     SheetRow(
                         model,

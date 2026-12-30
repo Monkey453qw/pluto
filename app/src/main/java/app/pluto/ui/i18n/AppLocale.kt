@@ -61,6 +61,12 @@ object AppLocale {
         return strings[value] ?: value
     }
 
+    /** A translated line with {name} slots filled in. */
+    fun format(value: String, vararg args: Pair<String, String>): String {
+        val template = text(value)
+        return args.fold(template) { line, (key, replacement) -> line.replace("{$key}", replacement) }
+    }
+
     private fun load(context: Context, code: String): Map<String, String> = runCatching {
         val raw = context.resources.openRawResource(R.raw.translations).bufferedReader().use { it.readText() }
         val table = JSONObject(raw).optJSONObject(code) ?: return emptyMap()

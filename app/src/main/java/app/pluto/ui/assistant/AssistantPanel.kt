@@ -47,6 +47,7 @@ import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.veil
+import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.player.PagePanel
 import app.pluto.ui.player.PanelMorph
@@ -116,7 +117,7 @@ private fun EmptyAssistant(video: Video, busy: Boolean) {
     ) {
         PlutoAssistantIcon(isActive = true, isThinking = busy, size = 42.dp)
         Text(
-            "Ask about ${video.title.ifBlank { "this video" }}",
+            AppLocale.format("Ask about {title}", "title" to video.title.ifBlank { AppLocale.text("this video") }),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 14.dp),
         )
