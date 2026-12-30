@@ -224,8 +224,8 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                         CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
                     }
                     // On a wide landscape screen the assistant shares the comments' pane beside the video.
-                    if (!video.isLive && settings.aiEnabled && (chatOpen || chatMorph.shown)) {
-                        AssistantPanel(app, video, chatOpen, chatMorph) { chatOpen = false }
+                    if (!video.isLive && settings.aiEnabled) {
+                        if (chatOpen || chatMorph.shown) AssistantPanel(app, video, chatOpen, chatMorph) { chatOpen = false }
                     }
                 }
             }

@@ -831,7 +831,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             )
             val ambient = (fullscreen || fsExit.exiting) && W > H && ambientOn && !audioOnly
             if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize().graphicsLayer { alpha = fsExit.ambientAlpha() })
-            VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient, watchTogether = true)
+            VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient)
             val badgeShown by remember { derivedStateOf { progress.value >= 0.5f } }
             if (audioOnly && badgeShown) AudioOnlyBadge(Modifier.align(Alignment.Center))
             val controlsShown by remember { derivedStateOf { progress.value > 0.98f || sheet.fullscreen } }
