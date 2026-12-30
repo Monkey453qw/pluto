@@ -4,5 +4,4 @@
     <color name="background">#FFFFFFFF</color>
     <!-- The night sky the Flow splash is drawn on, so the system splash hands over without a flash. -->
     <color name="splash_night">#FF08061A</color>
-    <color name="ic_cute_bg">#FF0A0B11</color>
 </resources>

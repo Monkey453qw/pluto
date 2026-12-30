@@ -193,13 +193,6 @@ data class SettingsState(
     /** The colour picked on the wheel for [MaterialAccent.CUSTOM], as opaque ARGB. */
     val materialCustomArgb: Int = 0xFFF0653F.toInt(),
     val accent: Accent = Accent.ORIEL,
-    /** Cute launcher and header icon: style name, or DEFAULT for the classic sphere. */
-    val appIconStyle: String = "DEFAULT",
-    val appIconHue: Float = 242f,
-    val appIconSaturation: Float = 0.66f,
-    val appIconBackdrop: String = "OBSIDIAN",
-    val appIconMood: String = "Pluto Dusk",
-    val appIconFace: Boolean = true,
     val wash: Wash = Wash.SOFT,
     // Dark pages in pure black; off, a near-black that glass and panes lift off more gently.
     val trueBlack: Boolean = true,
