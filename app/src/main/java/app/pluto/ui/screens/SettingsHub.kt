@@ -53,7 +53,6 @@ import app.pluto.ui.components.cardShape
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.SearchField
-import app.pluto.ui.LocalAppState
 import app.pluto.ui.components.PictureFan
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.quietInk
@@ -108,8 +107,13 @@ private fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bo
 
 /** Every page of settings, as tiles; [recent] are the last videos watched, to draw them with, and [bells] what notifies, signed in. */
 @Composable
-internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, open: (SettingsSection) -> Unit) {
-    val app = LocalAppState.current
+internal fun SettingsHub(
+    s: SettingsState,
+    recent: List<Video>,
+    bells: String?,
+    open: (SettingsSection) -> Unit,
+    onWatchTogether: () -> Unit = {},
+) {
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.padding(horizontal = FEED_GAP), verticalArrangement = Arrangement.spacedBy(FEED_GAP)) {
         SearchField(
@@ -179,7 +183,7 @@ internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, 
                 Quiet(s.downloadFolderName.ifBlank { "Downloads/Pluto" })
             }
         }
-        HubTile("Watch together", 48.dp, Modifier.fillMaxWidth(), { app.openWatchTogether() }) {
+        HubTile("Watch together", 48.dp, Modifier.fillMaxWidth(), { onWatchTogether() }) {
             Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
                 Quiet("Host or join")
             }
