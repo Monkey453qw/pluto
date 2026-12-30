@@ -27,7 +27,9 @@ import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import app.pluto.core.model.Video
 import app.pluto.playback.PlayerConnection
+import app.pluto.ui.LocalAppState
 import app.pluto.ui.components.RemoteImage
+import app.pluto.watchtogether.WatchTogetherWaiting
 import app.pluto.util.Thumbnails
 import kotlin.math.roundToInt
 
@@ -38,7 +40,7 @@ import kotlin.math.roundToInt
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoSurface(connection: PlayerConnection, video: Video?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, audioOnly: Boolean = false, ambient: Boolean = false) {
+fun VideoSurface(connection: PlayerConnection, video: Video?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Fit, audioOnly: Boolean = false, ambient: Boolean = false, watchTogether: Boolean = false) {
     val player by connection.surfacePlayer.collectAsState()
     // A fresh surface has nothing to keep: ContentFrame's own shutter covers it until a frame lands.
     val framed = remember(player) { player?.let(::FramedVideo) }
@@ -59,6 +61,9 @@ fun VideoSurface(connection: PlayerConnection, video: Video?, modifier: Modifier
             if (video != null && framed?.id != video.id) Poster(video)
         } else if (video != null) {
             Poster(video)
+        }
+        if (watchTogether) {
+            WatchTogetherWaiting(LocalAppState.current.watchRoom.state.collectAsState().value)
         }
     }
 }

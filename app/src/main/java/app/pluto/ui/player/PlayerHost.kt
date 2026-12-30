@@ -832,7 +832,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             )
             val ambient = (fullscreen || fsExit.exiting) && W > H && ambientOn && !audioOnly
             if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize().graphicsLayer { alpha = fsExit.ambientAlpha() })
-            VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient)
+            VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient, watchTogether = true)
             WatchTogetherWaiting(app.watchRoom.state.collectAsState().value, Modifier.align(Alignment.Center))
             val badgeShown by remember { derivedStateOf { progress.value >= 0.5f } }
             if (audioOnly && badgeShown) AudioOnlyBadge(Modifier.align(Alignment.Center))
