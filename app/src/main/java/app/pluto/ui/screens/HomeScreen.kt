@@ -60,6 +60,7 @@ import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.PageWidth
 import app.pluto.ui.components.ActionPill
 import app.pluto.ui.components.AppSwitcher
+import app.pluto.ui.icons.PlutoCuteAppIcon
 import app.pluto.ui.components.cardShape
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.LocalAmbient
@@ -255,22 +256,33 @@ fun HomeScreen() {
 private fun HomeHeader(chips: List<Chip>, incognito: Boolean, onSelect: (Chip) -> Unit) {
     val app = LocalAppState.current
     val haptics = rememberHaptics()
+    val settings by app.graph.settings.state.collectAsState()
+    val iconTouch = Modifier.pointerInput(Unit) {
+        detectTapGestures(onLongPress = {
+            val enabled = IncognitoMode.toggle()
+            haptics.play(if (enabled) Haptic.ToggleOn else Haptic.ToggleOff)
+            app.notice(if (enabled) "Incognito is on" else "Incognito is off")
+        })
+    }
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = FEED_GAP, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The sphere alone, transparent, then the wordmark in SK Pupok.
-        Image(
-            painterResource(R.drawable.pluto_sphere),
-            null,
-            Modifier.size(32.dp).pointerInput(Unit) {
-                detectTapGestures(onLongPress = {
-                    val enabled = IncognitoMode.toggle()
-                    haptics.play(if (enabled) Haptic.ToggleOn else Haptic.ToggleOff)
-                    app.notice(if (enabled) "Incognito is on" else "Incognito is off")
-                })
-            },
-        )
+        // The chosen icon, transparent, then the wordmark in SK Pupok.
+        if (settings.cuteIconStyle() == null) {
+            Image(
+                painterResource(R.drawable.pluto_sphere),
+                null,
+                iconTouch.size(32.dp),
+            )
+        } else {
+            PlutoCuteAppIcon(
+                config = settings.cuteIconConfig(),
+                modifier = iconTouch,
+                size = 32.dp,
+                shape = RoundedCornerShape(9.dp),
+            )
+        }
         Spacer(Modifier.width(8.dp))
         AppSwitcher(PlutoApp.YouTube, onPick = {})
         if (incognito) IncognitoBadge()

@@ -149,6 +149,11 @@ internal fun SettingsHub(
                 Foot { Ends({ Value(if (s.autoplay) "On" else "Off", "Autoplay") }, { Value("${s.doubleTapSeekSec}s", "Double tap") }) }
             }
         }
+        HubTile("App icon", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.APP_ICON) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet(s.appIconLabel())
+            }
+        }
         HubTile("Player buttons", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.PLAYER_BUTTONS) }) {
             Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
                 Quiet("${s.playerButtonsPortrait.size + s.playerButtonsPortraitBottom.size} portrait · ${s.playerButtonsFullscreen.size + s.playerButtonsFullscreenBottom.size} fullscreen")
