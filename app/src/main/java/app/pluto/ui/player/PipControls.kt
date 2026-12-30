@@ -89,6 +89,12 @@ internal fun PipControls(app: AppState, onExpand: () -> Unit) {
                     haptics.play(if (playing) Haptic.Pause else Haptic.Resume); connection.togglePlay()
                 }
             }
+            PipButton(OrielIcons.AudioOnly, "Audio only", 15.dp) {
+                haptics.play(Haptic.Tap)
+                connection.setAudioOnly(true)
+                app.audioWindowHidden = true
+                if (app.activity.isInPictureInPictureMode) app.activity.moveTaskToBack(true) else app.sheet.collapse()
+            }
             PipButton(OrielIcons.Xmark, "Close", 11.dp) { haptics.play(Haptic.Tap); connection.stop() }
         }
         if (duration > 0) {

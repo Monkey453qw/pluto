@@ -304,7 +304,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
         LocalBackgroundTextMeasurementExecutor provides TextAhead,
     ) {
         if (inPip) {
-            PlayerHost(app, withTabBar = false, hidden = false, inPip = true)
+            PlayerHost(app, withTabBar = false, hidden = app.audioWindowHidden, inPip = true)
             return@CompositionLocalProvider
         }
         val fast by app.graph.settings.state.collectSlice { it.highRefreshRate }
@@ -390,7 +390,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                 }
             }
 
-            PlayerHost(app, withTabBar = showTabBar, hidden = onShorts || onLogin, inPip = false)
+            PlayerHost(app, withTabBar = showTabBar, hidden = onShorts || onLogin || app.audioWindowHidden, inPip = false)
 
             // The player isn't in the backdrop: over it, a sheet dims it, and it and a notice are plain cards.
             val behind = if (record && !app.sheet.expanded) backdrop else null

@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         connection.connect()
         connection.setVideoVisible(true)
+        app?.audioWindowHidden = false
         graph.account.syncIfStale()
     }
 
