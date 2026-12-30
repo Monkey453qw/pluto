@@ -44,8 +44,14 @@ internal fun DownloadsSettings(p: SettingsPage) {
     if (statuses.isNotEmpty()) {
         Column(Modifier.padding(top = 16.dp)) {
             Text("Recent downloads", style = MaterialTheme.typography.titleSmall)
-            statuses.values.forEach { st ->
-                SheetRow(st.title, onClick = { }, detail = downloadLine(st))
+            statuses.forEach { (id, st) ->
+                val running = st.state == DownloadStatus.State.RUNNING || st.state == DownloadStatus.State.PAUSED ||
+                    st.state == DownloadStatus.State.QUEUED || st.state == DownloadStatus.State.SAVING
+                SheetRow(
+                    st.title,
+                    onClick = { if (running) p.graph.downloads.cancel(id) },
+                    detail = if (running) "${downloadLine(st)}  ·  Tap to cancel" else downloadLine(st),
+                )
             }
             SheetActions(listOf("Clear finished" to { p.graph.downloads.clearFinished() }))
         }
@@ -55,6 +61,7 @@ internal fun DownloadsSettings(p: SettingsPage) {
 private fun downloadLine(st: DownloadStatus): String = when (st.state) {
     DownloadStatus.State.QUEUED -> "Waiting to start"
     DownloadStatus.State.RUNNING -> "Downloading ${st.progress}%"
+    DownloadStatus.State.PAUSED -> "Paused at ${st.progress}%"
     DownloadStatus.State.SAVING -> "Saving file"
     DownloadStatus.State.DONE -> "Saved to Downloads"
     DownloadStatus.State.FAILED -> st.message ?: "Download failed"
