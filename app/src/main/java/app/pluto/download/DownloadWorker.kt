@@ -174,6 +174,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
     /** Keeps the download alive as a foreground worker. A blocked foreground call never fails the download. */
     private suspend fun safeForeground(message: String, progress: Int) {
         runCatching {
+            ensureChannel()
             val notification = buildNotification(message, progress, ongoing = true)
             val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ForegroundInfo(FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -188,14 +189,22 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
 
     /** Posts the progress or result notification directly, so it stays after the work ends. */
     private fun postNotification(message: String, progress: Int, ongoing: Boolean) {
+        ensureChannel()
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
         manager.notify(FOREGROUND_ID, buildNotification(message, progress, ongoing))
+    }
+
+    /** The channel must exist before startForeground, or Android rejects the notification. */
+    private fun ensureChannel() {
+        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL) == null) {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
+        }
     }
 
     private fun buildNotification(message: String, progress: Int, ongoing: Boolean): android.app.Notification {
         val builder = NotificationCompat.Builder(appContext, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(app.pluto.R.drawable.ic_notification)
             .setContentTitle("Pluto")
             .setContentText(message)
             .setOngoing(ongoing)
