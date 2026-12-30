@@ -4,7 +4,7 @@ export interface Env {
   ROOMS: DurableObjectNamespace<WatchRoom>;
 }
 
-type Role = "host" | "guest";
+type Role = "host" | "admin" | "guest";
 
 interface RoomPlaybackState {
   videoId: string;
@@ -209,7 +209,9 @@ export class WatchRoom extends DurableObject<Env> {
       type: "welcome",
       code: meta.code,
       role: "host",
+      label: "host",
       members: this.ctx.getWebSockets().length,
+      roster: this.roster(),
       state: meta.state,
       serverTime: now,
     });
@@ -243,11 +245,13 @@ export class WatchRoom extends DurableObject<Env> {
       type: "welcome",
       code: meta.code,
       role: "guest",
+      label: guestLabel,
       members,
+      roster: this.roster(),
       state: meta.state,
       serverTime: now,
     });
-    this.broadcast({ type: "members", count: members }, server);
+    this.broadcastMembers(server);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -301,6 +305,10 @@ export class WatchRoom extends DurableObject<Env> {
       await this.onSeekResponse(ws, attachment, meta, parsed);
       return;
     }
+    if (type === "set_admin") {
+      await this.onSetAdmin(ws, attachment, parsed);
+      return;
+    }
     this.sendJson(ws, { type: "error", code: "unknown_type" });
   }
 
@@ -310,7 +318,7 @@ export class WatchRoom extends DurableObject<Env> {
     meta: RoomMeta,
     parsed: Record<string, unknown>,
   ): Promise<void> {
-    if (attachment.role !== "host") {
+    if (!this.canControl(attachment)) {
       this.sendJson(ws, { type: "error", code: "forbidden" });
       return;
     }
@@ -356,8 +364,11 @@ export class WatchRoom extends DurableObject<Env> {
       expiresAt: Date.now() + SEEK_TTL_MS,
     };
     await this.saveMeta(meta);
-    for (const host of this.ctx.getWebSockets("host")) {
-      this.sendJson(host, { type: "seek_request", requestId, from: attachment.label, positionMs });
+    for (const socket of this.ctx.getWebSockets()) {
+      const target = socket.deserializeAttachment() as SocketAttachment | null;
+      if (target && this.canControl(target)) {
+        this.sendJson(socket, { type: "seek_request", requestId, from: attachment.label, positionMs });
+      }
     }
     this.sendJson(ws, { type: "seek_queued", requestId, positionMs });
   }
@@ -368,7 +379,7 @@ export class WatchRoom extends DurableObject<Env> {
     meta: RoomMeta,
     parsed: Record<string, unknown>,
   ): Promise<void> {
-    if (attachment.role !== "host") {
+    if (!this.canControl(attachment)) {
       this.sendJson(ws, { type: "error", code: "forbidden" });
       return;
     }
@@ -391,14 +402,64 @@ export class WatchRoom extends DurableObject<Env> {
     this.broadcast({ type: "seek_result", requestId, accepted, positionMs });
   }
 
+  private async onSetAdmin(
+    ws: WebSocket,
+    attachment: SocketAttachment,
+    parsed: Record<string, unknown>,
+  ): Promise<void> {
+    if (attachment.role !== "host") {
+      this.sendJson(ws, { type: "error", code: "forbidden" });
+      return;
+    }
+    const label = typeof parsed.label === "string" ? parsed.label : "";
+    const admin = Boolean(parsed.admin);
+    if (!label || label === "host") {
+      this.sendJson(ws, { type: "error", code: "invalid_label" });
+      return;
+    }
+    let target: WebSocket | null = null;
+    let targetAttachment: SocketAttachment | null = null;
+    for (const socket of this.ctx.getWebSockets()) {
+      const att = socket.deserializeAttachment() as SocketAttachment | null;
+      if (att && att.label === label && att.role !== "host") {
+        target = socket;
+        targetAttachment = att;
+        break;
+      }
+    }
+    if (!target || !targetAttachment) {
+      this.sendJson(ws, { type: "error", code: "member_not_found" });
+      return;
+    }
+    targetAttachment.role = admin ? "admin" : "guest";
+    target.serializeAttachment(targetAttachment);
+    this.sendJson(target, { type: "role", role: targetAttachment.role });
+    this.broadcastMembers();
+  }
+
+  private canControl(attachment: SocketAttachment): boolean {
+    return attachment.role === "host" || attachment.role === "admin";
+  }
+
+  private roster(): Array<{ label: string; role: Role }> {
+    return this.ctx.getWebSockets().flatMap((socket) => {
+      const att = socket.deserializeAttachment() as SocketAttachment | null;
+      return att ? [{ label: att.label, role: att.role }] : [];
+    });
+  }
+
+  private broadcastMembers(except?: WebSocket): void {
+    const sockets = this.ctx.getWebSockets();
+    this.broadcast({ type: "members", count: sockets.length, roster: this.roster() }, except);
+  }
+
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     const attachment = ws.deserializeAttachment() as SocketAttachment | null;
     if (attachment?.role === "host") {
       await this.destroyRoom("host_left", 4000);
       return;
     }
-    const members = this.ctx.getWebSockets().filter((s) => s !== ws).length;
-    this.broadcast({ type: "members", count: members }, ws);
+    this.broadcastMembers(ws);
     try {
       ws.close(safeCloseCode(code), reason);
     } catch {

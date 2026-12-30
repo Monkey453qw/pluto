@@ -80,6 +80,7 @@ fun WatchTogetherSheet(initialVideoId: String? = null, onDismiss: () -> Unit) {
                     onSyncNow = { room.requestSeekTo(app.connection.position()) },
                     onAcceptSeek = { room.respondToSeek(it, accepted = true) },
                     onRejectSeek = { room.respondToSeek(it, accepted = false) },
+                    onSetAdmin = room::setAdmin,
                     onLeave = room::leave,
                 )
             } else {
@@ -195,9 +196,14 @@ private fun ActiveRoomContent(
     onSyncNow: () -> Unit,
     onAcceptSeek: (String) -> Unit,
     onRejectSeek: (String) -> Unit,
+    onSetAdmin: (String, Boolean) -> Unit,
     onLeave: () -> Unit,
 ) {
-    val roleLabel = if (state.role == RoomRole.HOST) "Host" else "Guest"
+    val roleLabel = when (state.role) {
+        RoomRole.HOST -> "Host"
+        RoomRole.ADMIN -> "Co-host"
+        else -> "Guest"
+    }
     val membersText = if (state.members == 1) {
         "1 viewer connected"
     } else {
@@ -214,10 +220,31 @@ private fun ActiveRoomContent(
         RowDivider()
         SettingsRow(title = "Leave room", icon = OrielIcons.Close, destructive = true, onClick = onLeave)
     }
+    if (state.role == RoomRole.HOST) {
+        val guests = state.roster.filter { it.label != "host" }
+        if (guests.isNotEmpty()) {
+            SettingsGroup(
+                header = "People",
+                footer = "Only you can choose co-hosts. Co-hosts can play, pause, seek and put on a video for everyone.",
+            ) {
+                guests.forEachIndexed { index, member ->
+                    if (index > 0) RowDivider(inset = false)
+                    val isAdmin = member.role == RoomRole.ADMIN
+                    SettingsRow(
+                        title = memberName(member.label),
+                        subtitle = if (isAdmin) "Co-host · tap to remove" else "Guest · tap to make co-host",
+                        value = if (isAdmin) "Co-host" else "Guest",
+                        icon = OrielIcons.Check,
+                        onClick = { onSetAdmin(member.label, !isAdmin) },
+                    )
+                }
+            }
+        }
+    }
     if (state.role == RoomRole.GUEST) {
         SettingsGroup(
             header = "Seek request",
-            footer = "Only the host can change playback. Seek requests wait for host approval.",
+            footer = "The host and co-hosts control playback. Your seek request waits for their approval.",
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -244,7 +271,7 @@ private fun ActiveRoomContent(
             SettingsRow(title = "Ask host to jump to my time", icon = OrielIcons.Play, onClick = onSyncNow)
         }
     }
-    if (state.role == RoomRole.HOST && state.pendingSeeks.isNotEmpty()) {
+    if (state.canControl && state.pendingSeeks.isNotEmpty()) {
         SettingsGroup(header = "Pending seek requests") {
             state.pendingSeeks.forEachIndexed { index, req ->
                 if (index > 0) RowDivider(inset = false)
@@ -314,6 +341,11 @@ private fun SettingsInputField(
             },
         )
     }
+}
+
+private fun memberName(label: String): String {
+    val num = label.removePrefix("guest-").takeIf { it != label }
+    return if (num != null) "Guest $num" else label.replaceFirstChar { it.uppercase() }
 }
 
 private fun formatTime(ms: Long): String {

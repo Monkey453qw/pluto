@@ -31,6 +31,8 @@ data class WatchRoomUiState(
     val phase: ConnectionPhase = ConnectionPhase.IDLE,
     val roomCode: String? = null,
     val role: RoomRole? = null,
+    val selfLabel: String? = null,
+    val roster: List<RoomMember> = emptyList(),
     val members: Int = 0,
     val videoId: String? = null,
     val pendingSeeks: List<PendingSeekRequest> = emptyList(),
@@ -40,6 +42,7 @@ data class WatchRoomUiState(
     val loadingVideo: Boolean = false,
 ) {
     val inRoom: Boolean get() = roomCode != null && role != null && phase == ConnectionPhase.CONNECTED
+    val canControl: Boolean get() = role?.canControl == true
 }
 
 class WatchRoomState(
@@ -134,7 +137,7 @@ class WatchRoomState(
 
     fun respondToSeek(requestId: String, accepted: Boolean) {
         val current = _state.value
-        if (current.role != RoomRole.HOST) return
+        if (!current.canControl) return
         val req = current.pendingSeeks.firstOrNull { it.requestId == requestId } ?: return
         _state.update { it.copy(pendingSeeks = it.pendingSeeks.filterNot { item -> item.requestId == requestId }) }
         val targetPos = if (accepted) req.positionMs else connection.position().coerceAtLeast(0L)
@@ -159,6 +162,13 @@ class WatchRoomState(
     fun requestSeekBy(deltaMs: Long) {
         val target = (connection.position() + deltaMs).coerceAtLeast(0L)
         requestSeekTo(target)
+    }
+
+    /** Host only: lets a guest control playback, or removes that right. */
+    fun setAdmin(label: String, admin: Boolean) {
+        val current = _state.value
+        if (current.role != RoomRole.HOST || !current.inRoom) return
+        client.sendSetAdmin(label, admin)
     }
 
     fun leave() {
@@ -193,8 +203,9 @@ class WatchRoomState(
     private fun handleEvent(event: RoomEvent) {
         when (event) {
             is RoomEvent.Welcome -> onWelcome(event)
-            is RoomEvent.Members -> _state.update { it.copy(members = event.count) }
-            is RoomEvent.State -> if (_state.value.role == RoomRole.GUEST) applyRemoteState(event.state)
+            is RoomEvent.Members -> _state.update { it.copy(members = event.count, roster = event.roster.ifEmpty { it.roster }) }
+            is RoomEvent.Role -> onRole(event.role)
+            is RoomEvent.State -> applyRemoteState(event.state)
             is RoomEvent.SeekRequest -> onSeekRequest(event)
             is RoomEvent.SeekQueued -> _state.update {
                 it.copy(outgoingSeekId = event.requestId, status = "Seek request sent to host.")
@@ -213,23 +224,50 @@ class WatchRoomState(
                 phase = ConnectionPhase.CONNECTED,
                 roomCode = event.code,
                 role = event.role,
+                selfLabel = event.label,
+                roster = event.roster,
                 members = event.members,
                 videoId = event.state.videoId,
                 pendingSeeks = emptyList(),
                 outgoingSeekId = null,
                 error = null,
-                status = if (event.role == RoomRole.HOST) {
-                    "Hosting. Playback changes sync to guests."
-                } else {
-                    "Synced to host."
+                status = when (event.role) {
+                    RoomRole.HOST -> "Hosting. Playback changes sync to everyone."
+                    RoomRole.ADMIN -> "Co-host. You can control playback for the room."
+                    RoomRole.GUEST -> "Synced to host."
                 },
             )
         }
-        if (event.role == RoomRole.HOST) {
-            startHostSync()
-        } else {
-            stopHostSync()
-            applyRemoteState(event.state)
+        if (event.role.canControl) lastLoadedVideoId = connection.current.value?.id ?: event.state.videoId
+        when (event.role) {
+            RoomRole.HOST -> startHostSync()
+            RoomRole.ADMIN -> {
+                stopHostSync()
+                attachPlayerIfReady()
+                applyRemoteState(event.state)
+            }
+            RoomRole.GUEST -> {
+                stopHostSync()
+                applyRemoteState(event.state)
+            }
+        }
+    }
+
+    private fun onRole(role: RoomRole) {
+        _state.update {
+            it.copy(
+                role = role,
+                status = when (role) {
+                    RoomRole.HOST -> "Hosting. Playback changes sync to everyone."
+                    RoomRole.ADMIN -> "You are now a co-host. You can control playback."
+                    RoomRole.GUEST -> "Co-host removed. You can ask the host to seek."
+                },
+            )
+        }
+        when (role) {
+            RoomRole.HOST -> startHostSync()
+            RoomRole.ADMIN -> { stopHostSync(); attachPlayerIfReady() }
+            RoomRole.GUEST -> stopHostSync()
         }
     }
 
@@ -280,7 +318,8 @@ class WatchRoomState(
         "room_exists", "code_collision" -> "Couldn't allocate a room code. Try again."
         "invalid_code" -> "Enter a valid 6-character code (no O, 0, I, or 1)."
         "invalid_video_id" -> "Open a valid video first."
-        "forbidden" -> "Only the host can perform that action."
+        "forbidden" -> "Only the host or a co-host can do that."
+        "member_not_found" -> "That person is no longer in the room."
         else -> "Disconnected from the relay server."
     }
 
@@ -317,7 +356,7 @@ class WatchRoomState(
 
     private fun pushHostStateIfActive(force: Boolean) {
         val room = _state.value
-        if (room.role != RoomRole.HOST || !room.inRoom) return
+        if (!room.canControl || !room.inRoom) return
         if (SystemClock.elapsedRealtime() < suppressLocalUntilMs) return
         val videoId = connection.current.value?.id ?: room.videoId ?: return
         val pos = connection.position().coerceAtLeast(0L)
@@ -362,7 +401,7 @@ class WatchRoomState(
         scope.launch {
             _state.update { it.copy(loadingVideo = true, error = null) }
             val page = withContext(Dispatchers.IO) { runCatching { graph.yt.watch(videoId) }.getOrNull() }
-            if (_state.value.role != RoomRole.GUEST || _state.value.videoId != videoId) {
+            if (_state.value.role == null || _state.value.videoId != videoId) {
                 _state.update { it.copy(loadingVideo = false) }
                 return@launch
             }

@@ -17,7 +17,15 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
-enum class RoomRole { HOST, GUEST }
+enum class RoomRole {
+    HOST, ADMIN, GUEST;
+
+    /** Host and admins can change playback and answer seek requests. */
+    val canControl: Boolean get() = this == HOST || this == ADMIN
+}
+
+/** One connected person, as the relay lists them. */
+data class RoomMember(val label: String, val role: RoomRole)
 
 enum class ConnectionPhase { IDLE, CONNECTING, CONNECTED, CLOSED }
 
@@ -37,9 +45,12 @@ sealed interface RoomEvent {
         val members: Int,
         val state: RoomPlaybackState,
         val serverTimeMs: Long? = null,
+        val label: String? = null,
+        val roster: List<RoomMember> = emptyList(),
     ) : RoomEvent
 
-    data class Members(val count: Int) : RoomEvent
+    data class Members(val count: Int, val roster: List<RoomMember> = emptyList()) : RoomEvent
+    data class Role(val role: RoomRole) : RoomEvent
     data class State(val state: RoomPlaybackState) : RoomEvent
     data class SeekRequest(val requestId: String, val from: String, val positionMs: Long) : RoomEvent
     data class SeekQueued(val requestId: String, val positionMs: Long) : RoomEvent
@@ -54,6 +65,8 @@ private data class WireEnvelope(
     val type: String = "",
     val code: String? = null,
     val role: String? = null,
+    val label: String? = null,
+    val roster: List<WireMember>? = null,
     val members: Int? = null,
     val count: Int? = null,
     val state: RoomPlaybackState? = null,
@@ -64,6 +77,9 @@ private data class WireEnvelope(
     val accepted: Boolean? = null,
     val reason: String? = null,
 )
+
+@Serializable
+private data class WireMember(val label: String = "", val role: String = "guest")
 
 @Serializable
 private data class WireError(val error: String? = null)
@@ -90,6 +106,13 @@ private data class ClientSeekResponseMessage(
     val requestId: String,
     val accepted: Boolean,
     val positionMs: Long,
+)
+
+@Serializable
+private data class ClientAdminMessage(
+    val type: String = "set_admin",
+    val label: String,
+    val admin: Boolean,
 )
 
 class WatchRoomClient(
@@ -178,6 +201,12 @@ class WatchRoomClient(
         return sendRaw(payload)
     }
 
+    /** Host only: makes a guest an admin, or removes admin from them. */
+    fun sendSetAdmin(label: String, admin: Boolean): Boolean {
+        if (label.isBlank() || label == "host") return false
+        return sendRaw(json.encodeToString(ClientAdminMessage.serializer(), ClientAdminMessage(label = label, admin = admin)))
+    }
+
     fun close() {
         val active = socket
         socket = null
@@ -222,7 +251,8 @@ class WatchRoomClient(
         val envelope = runCatching { json.decodeFromString(WireEnvelope.serializer(), text) }.getOrNull() ?: return null
         return when (envelope.type) {
             "welcome" -> parseWelcome(envelope)
-            "members" -> RoomEvent.Members(envelope.count ?: envelope.members ?: 1)
+            "members" -> RoomEvent.Members(envelope.count ?: envelope.members ?: 1, roster(envelope))
+            "role" -> roleOf(envelope.role)?.let(RoomEvent::Role)
             "state" -> envelope.state?.let(RoomEvent::State)
             "seek_request" -> parseSeekRequest(envelope)
             "seek_queued" -> parseSeekQueued(envelope)
@@ -235,14 +265,23 @@ class WatchRoomClient(
 
     private fun parseWelcome(envelope: WireEnvelope): RoomEvent.Welcome? {
         val code = envelope.code ?: return null
-        val role = when (envelope.role) {
-            "host" -> RoomRole.HOST
-            "guest" -> RoomRole.GUEST
-            else -> return null
-        }
+        val role = roleOf(envelope.role) ?: return null
         val state = envelope.state ?: return null
-        return RoomEvent.Welcome(code, role, envelope.members ?: 1, state, envelope.serverTime)
+        return RoomEvent.Welcome(code, role, envelope.members ?: 1, state, envelope.serverTime, envelope.label, roster(envelope))
     }
+
+    private fun roleOf(raw: String?): RoomRole? = when (raw) {
+        "host" -> RoomRole.HOST
+        "admin" -> RoomRole.ADMIN
+        "guest" -> RoomRole.GUEST
+        else -> null
+    }
+
+    private fun roster(envelope: WireEnvelope): List<RoomMember> =
+        envelope.roster.orEmpty().mapNotNull { member ->
+            val role = roleOf(member.role) ?: return@mapNotNull null
+            member.label.takeIf { it.isNotBlank() }?.let { RoomMember(it, role) }
+        }
 
     private fun parseSeekRequest(envelope: WireEnvelope): RoomEvent.SeekRequest? {
         val id = envelope.requestId ?: return null
