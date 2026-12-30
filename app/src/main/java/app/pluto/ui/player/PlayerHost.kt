@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import app.pluto.watchtogether.WatchTogetherWaiting
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -832,6 +833,7 @@ fun PlayerHost(app: AppState, withTabBar: Boolean, hidden: Boolean, inPip: Boole
             val ambient = (fullscreen || fsExit.exiting) && W > H && ambientOn && !audioOnly
             if (ambient) LandscapeAmbient(Thumbnails.of(video, 320), Modifier.fillMaxSize().graphicsLayer { alpha = fsExit.ambientAlpha() })
             VideoSurface(connection, video, Modifier.scaledPicture(fullW, fullH, aspect, transparent = ambient) { zoom }, contentScale = ContentScale.Fit, audioOnly = audioOnly, ambient = ambient)
+            WatchTogetherWaiting(app.watchRoom.state.collectAsState().value, Modifier.align(Alignment.Center))
             val badgeShown by remember { derivedStateOf { progress.value >= 0.5f } }
             if (audioOnly && badgeShown) AudioOnlyBadge(Modifier.align(Alignment.Center))
             val controlsShown by remember { derivedStateOf { progress.value > 0.98f || sheet.fullscreen } }

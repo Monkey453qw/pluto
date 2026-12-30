@@ -40,6 +40,8 @@ data class WatchRoomUiState(
     val status: String? = null,
     val error: String? = null,
     val loadingVideo: Boolean = false,
+    /** Members whose first frame is still loading; playback is held until they are ready. */
+    val waitingFor: List<String> = emptyList(),
 ) {
     val inRoom: Boolean get() = roomCode != null && role != null && phase == ConnectionPhase.CONNECTED
     val canControl: Boolean get() = role?.canControl == true
@@ -58,6 +60,7 @@ class WatchRoomState(
     private var hostSyncJob: Job? = null
     private var attachedPlayer: Player? = null
     private var lastLoadedVideoId: String? = null
+    private var loadingVideoId: String? = null
     private var suppressLocalUntilMs: Long = 0L
     private var serverOffsetMs: Long = 0L
     private var lastSentKey: String? = null
@@ -80,6 +83,10 @@ class WatchRoomState(
             if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                 pushHostStateIfActive(force = true)
             }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) sendReadyForCurrent()
         }
     }
 
@@ -171,6 +178,13 @@ class WatchRoomState(
         client.sendSetAdmin(label, admin)
     }
 
+    /** Host only: ends the room for everyone. */
+    fun endRoom() {
+        val current = _state.value
+        if (current.role != RoomRole.HOST || !current.inRoom) return
+        client.sendEndRoom()
+    }
+
     fun leave() {
         userLeft = true
         leaveInternal(resetMessages = true)
@@ -189,6 +203,7 @@ class WatchRoomState(
         detachPlayer()
         client.close()
         lastLoadedVideoId = null
+        loadingVideoId = null
         lastSentKey = null
         serverOffsetMs = 0L
         _state.update {
@@ -211,6 +226,7 @@ class WatchRoomState(
                 it.copy(outgoingSeekId = event.requestId, status = "Seek request sent to host.")
             }
             is RoomEvent.SeekResult -> onSeekResult(event)
+            is RoomEvent.Hold -> onHold(event)
             is RoomEvent.RoomClosed -> onRoomClosed(event)
             is RoomEvent.ServerError -> _state.update { it.copy(error = errorMessageFor(event.code)) }
             is RoomEvent.Disconnected -> onDisconnected(event)
@@ -230,6 +246,7 @@ class WatchRoomState(
                 videoId = event.state.videoId,
                 pendingSeeks = emptyList(),
                 outgoingSeekId = null,
+                waitingFor = emptyList(),
                 error = null,
                 status = when (event.role) {
                     RoomRole.HOST -> "Hosting. Playback changes sync to everyone."
@@ -239,11 +256,11 @@ class WatchRoomState(
             )
         }
         if (event.role.canControl) lastLoadedVideoId = connection.current.value?.id ?: event.state.videoId
+        attachPlayerIfReady()
         when (event.role) {
             RoomRole.HOST -> startHostSync()
             RoomRole.ADMIN -> {
                 stopHostSync()
-                attachPlayerIfReady()
                 applyRemoteState(event.state)
             }
             RoomRole.GUEST -> {
@@ -251,6 +268,23 @@ class WatchRoomState(
                 applyRemoteState(event.state)
             }
         }
+        sendReadyForCurrent()
+    }
+
+    private fun onHold(event: RoomEvent.Hold) {
+        _state.update { it.copy(waitingFor = event.pending) }
+        applyRemoteState(event.state)
+        // When this device's video is already loaded, tell the room at once.
+        sendReadyForCurrent()
+    }
+
+    private fun sendReadyForCurrent() {
+        val room = _state.value
+        if (!room.inRoom) return
+        val videoId = connection.current.value?.id ?: return
+        if (videoId != room.videoId) return
+        if (connection.player?.playbackState != Player.STATE_READY) return
+        client.sendReady(videoId)
     }
 
     private fun onRole(role: RoomRole) {
@@ -264,9 +298,10 @@ class WatchRoomState(
                 },
             )
         }
+        attachPlayerIfReady()
         when (role) {
             RoomRole.HOST -> startHostSync()
-            RoomRole.ADMIN -> { stopHostSync(); attachPlayerIfReady() }
+            RoomRole.ADMIN -> stopHostSync()
             RoomRole.GUEST -> stopHostSync()
         }
     }
@@ -293,7 +328,12 @@ class WatchRoomState(
     }
 
     private fun onRoomClosed(event: RoomEvent.RoomClosed) {
-        val message = if (event.reason == "expired") "This room expired." else "The host left and closed the room."
+        val wasHost = _state.value.role == RoomRole.HOST
+        val message = when (event.reason) {
+            "expired" -> "This room expired."
+            "ended" -> if (wasHost) "You ended the room." else "The host ended the room."
+            else -> "The host left and closed the room."
+        }
         leaveInternal(resetMessages = false)
         _state.update { it.copy(error = message, status = null) }
     }
@@ -307,6 +347,7 @@ class WatchRoomState(
         hostSyncJob?.cancel()
         hostSyncJob = null
         detachPlayer()
+        loadingVideoId = null
         serverOffsetMs = 0L
         _state.update { WatchRoomUiState(phase = ConnectionPhase.IDLE, error = message) }
     }
@@ -338,7 +379,6 @@ class WatchRoomState(
     private fun stopHostSync() {
         hostSyncJob?.cancel()
         hostSyncJob = null
-        detachPlayer()
     }
 
     private fun attachPlayerIfReady() {
@@ -357,6 +397,7 @@ class WatchRoomState(
     private fun pushHostStateIfActive(force: Boolean) {
         val room = _state.value
         if (!room.canControl || !room.inRoom) return
+        if (room.waitingFor.isNotEmpty()) return
         if (SystemClock.elapsedRealtime() < suppressLocalUntilMs) return
         val videoId = connection.current.value?.id ?: room.videoId ?: return
         val pos = connection.position().coerceAtLeast(0L)
@@ -379,11 +420,12 @@ class WatchRoomState(
         val targetPos = (remote.positionMs + elapsed).coerceIn(0L, WatchRoomClient.MAX_POSITION_MS)
         val currentVideoId = connection.current.value?.id
         _state.update { it.copy(videoId = remote.videoId) }
-        if (currentVideoId != remote.videoId || lastLoadedVideoId != remote.videoId) {
+        if (currentVideoId != remote.videoId) {
             lastLoadedVideoId = remote.videoId
             loadAndPlayRemoteVideo(remote.videoId, targetPos, remote.playing, remote.speed)
             return
         }
+        lastLoadedVideoId = remote.videoId
         suppressLocalUntilMs = SystemClock.elapsedRealtime() + REMOTE_SUPPRESS_MS
         if (abs(connection.speed.value - remote.speed) > SPEED_TOLERANCE) {
             connection.setSpeed(remote.speed)
@@ -398,9 +440,12 @@ class WatchRoomState(
     }
 
     private fun loadAndPlayRemoteVideo(videoId: String, positionMs: Long, playing: Boolean, speed: Float) {
+        if (loadingVideoId == videoId) return
+        loadingVideoId = videoId
         scope.launch {
             _state.update { it.copy(loadingVideo = true, error = null) }
             val page = withContext(Dispatchers.IO) { runCatching { graph.yt.watch(videoId) }.getOrNull() }
+            loadingVideoId = null
             if (_state.value.role == null || _state.value.videoId != videoId) {
                 _state.update { it.copy(loadingVideo = false) }
                 return@launch

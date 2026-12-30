@@ -299,9 +299,12 @@ private fun rightFadeBrush(enabled: Boolean, page: Color, width: Float): Brush =
     if (!enabled) Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Transparent, endX = width)
     else Brush.horizontalGradient(
         0f to Color.Transparent,
-        0.48f to Color.Transparent,
-        0.74f to page.copy(alpha = 0.58f),
-        1f to page.copy(alpha = 0.94f),
+        0.26f to Color.Transparent,
+        0.46f to page.copy(alpha = 0.12f),
+        0.64f to page.copy(alpha = 0.36f),
+        0.80f to page.copy(alpha = 0.66f),
+        0.92f to page.copy(alpha = 0.9f),
+        1f to page,
         endX = width,
     )
 

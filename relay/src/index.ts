@@ -20,6 +20,11 @@ interface RoomMeta {
   state: RoomPlaybackState;
   pendingSeeks: Record<string, { from: string; positionMs: number; expiresAt: number }>;
   nextGuestNum: number;
+  /** label -> videoId each member has loaded and is ready to play. */
+  ready: Record<string, string>;
+  /** True while playback is held until every member is ready. */
+  holding: boolean;
+  resumePlaying: boolean;
 }
 
 interface SocketAttachment {
@@ -84,6 +89,14 @@ function jsonResponse(body: Record<string, unknown>, status: number): Response {
 
 function safeCloseCode(code: number): number {
   return code === 1000 || (code >= 3000 && code <= 4999) ? code : 1000;
+}
+
+/** The state at [now], paused: its position moved forward by the time it played. */
+function freezeState(state: RoomPlaybackState, now: number): RoomPlaybackState {
+  if (!state.playing) return { ...state, playing: false, updatedAt: now };
+  const elapsed = Math.max(0, now - state.updatedAt);
+  const positionMs = clampPosition(state.positionMs + elapsed * state.speed);
+  return { ...state, positionMs, playing: false, updatedAt: now };
 }
 
 export default {
@@ -191,6 +204,9 @@ export class WatchRoom extends DurableObject<Env> {
       },
       pendingSeeks: {},
       nextGuestNum: 1,
+      ready: {},
+      holding: false,
+      resumePlaying: false,
     };
     await this.saveMeta(meta);
     await this.ctx.storage.setAlarm(meta.expiresAt);
@@ -228,6 +244,16 @@ export class WatchRoom extends DurableObject<Env> {
     }
     const now = Date.now();
     const guestLabel = `guest-${meta.nextGuestNum++}`;
+    // Hold playback where it is until the new person has their first frame ready.
+    const wasPlaying = meta.state.playing;
+    meta.state = freezeState(meta.state, now);
+    meta.resumePlaying = wasPlaying;
+    meta.holding = true;
+    meta.ready = {};
+    for (const socket of this.ctx.getWebSockets()) {
+      const att = socket.deserializeAttachment() as SocketAttachment | null;
+      if (att) meta.ready[att.label] = meta.state.videoId;
+    }
     await this.saveMeta(meta);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -252,6 +278,7 @@ export class WatchRoom extends DurableObject<Env> {
       serverTime: now,
     });
     this.broadcastMembers(server);
+    this.broadcast({ type: "hold", pending: this.pendingLabels(meta), state: meta.state });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -309,6 +336,18 @@ export class WatchRoom extends DurableObject<Env> {
       await this.onSetAdmin(ws, attachment, parsed);
       return;
     }
+    if (type === "ready") {
+      await this.onReady(ws, attachment, meta, parsed);
+      return;
+    }
+    if (type === "end_room") {
+      if (attachment.role !== "host") {
+        this.sendJson(ws, { type: "error", code: "forbidden" });
+        return;
+      }
+      await this.destroyRoom("ended", 4002);
+      return;
+    }
     this.sendJson(ws, { type: "error", code: "unknown_type" });
   }
 
@@ -327,15 +366,64 @@ export class WatchRoom extends DurableObject<Env> {
       this.sendJson(ws, { type: "error", code: "invalid_video_id" });
       return;
     }
-    meta.state = {
+    const now = Date.now();
+    const videoChanged = videoId !== meta.state.videoId;
+    const state: RoomPlaybackState = {
       videoId,
       positionMs: clampPosition(parsed.positionMs),
       speed: clampSpeed(parsed.speed),
       playing: Boolean(parsed.playing),
-      updatedAt: Date.now(),
+      updatedAt: now,
     };
+    if (videoChanged) {
+      // A new video starts for everyone: hold at its start until all have loaded it.
+      meta.state = { ...state, playing: false };
+      meta.resumePlaying = state.playing;
+      meta.holding = true;
+      meta.ready = {};
+      await this.saveMeta(meta);
+      this.broadcast({ type: "hold", pending: this.pendingLabels(meta), state: meta.state });
+      return;
+    }
+    if (meta.holding) {
+      this.broadcast({ type: "hold", pending: this.pendingLabels(meta), state: meta.state });
+      return;
+    }
+    meta.state = state;
     await this.saveMeta(meta);
     this.broadcast({ type: "state", state: meta.state }, ws);
+  }
+
+  private async onReady(
+    ws: WebSocket,
+    attachment: SocketAttachment,
+    meta: RoomMeta,
+    parsed: Record<string, unknown>,
+  ): Promise<void> {
+    const videoId = typeof parsed.videoId === "string" ? parsed.videoId : "";
+    if (videoId !== meta.state.videoId) return;
+    meta.ready[attachment.label] = videoId;
+    await this.saveMeta(meta);
+    const pending = this.pendingLabels(meta);
+    if (pending.length > 0) {
+      if (meta.holding) this.broadcast({ type: "hold", pending, state: meta.state });
+      return;
+    }
+    if (meta.holding) {
+      meta.holding = false;
+      meta.state = { ...meta.state, playing: meta.resumePlaying, updatedAt: Date.now() };
+      await this.saveMeta(meta);
+      this.broadcast({ type: "hold", pending: [], state: meta.state });
+    }
+    void ws;
+  }
+
+  private pendingLabels(meta: RoomMeta): string[] {
+    return this.ctx.getWebSockets().flatMap((socket) => {
+      const att = socket.deserializeAttachment() as SocketAttachment | null;
+      if (!att) return [];
+      return meta.ready[att.label] === meta.state.videoId ? [] : [att.label];
+    });
   }
 
   private async onSeekRequest(
@@ -458,6 +546,17 @@ export class WatchRoom extends DurableObject<Env> {
     if (attachment?.role === "host") {
       await this.destroyRoom("host_left", 4000);
       return;
+    }
+    const meta = this.meta ?? (await this.loadMeta());
+    if (attachment && meta) delete meta.ready[attachment.label];
+    if (meta?.holding) {
+      const pending = this.pendingLabels(meta);
+      if (pending.length === 0) {
+        meta.holding = false;
+        meta.state = { ...meta.state, playing: meta.resumePlaying, updatedAt: Date.now() };
+        await this.saveMeta(meta);
+        this.broadcast({ type: "hold", pending: [], state: meta.state });
+      }
     }
     this.broadcastMembers(ws);
     try {

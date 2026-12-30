@@ -111,6 +111,7 @@ private fun filterRelated(related: List<Item>, filter: WatchQueueFilter, creator
 fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Modifier, split: WatchSplit? = null) {
     val onOpenChapters = LocalOpenChapters.current
     val state by app.watch.state.collectAsState()
+    val settings by app.graph.settings.state.collectAsState()
     val video = state.video ?: return
     // Built over a few frames, top first: all at once, it would hold up the flight it arrives in.
     var built by remember { mutableIntStateOf(0) }
@@ -199,9 +200,11 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
         CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
             Box(
                 primaryModifier.onPlaced {
-                    if (split == null) morph.box = it
+                    if (split == null) {
+                        morph.box = it
+                        chatMorph.box = it
+                    }
                     about.box = it
-                    chatMorph.box = it
                 },
             ) {
                 WatchPrimaryPanels(
@@ -216,9 +219,13 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                 )
             }
             if (split != null) {
-                Box(Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it }) {
+                Box(Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it; chatMorph.box = it }) {
                     if (commentsOpen || morph.shown) {
                         CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
+                    }
+                    // On a wide landscape screen the assistant shares the comments' pane beside the video.
+                    if (!video.isLive && settings.aiEnabled && (chatOpen || chatMorph.shown)) {
+                        AssistantPanel(app, video, chatOpen, chatMorph) { chatOpen = false }
                     }
                 }
             }
@@ -306,7 +313,7 @@ private fun BoxScope.WatchPrimaryPanels(
         state.page?.chatToken?.let { token ->
             ChatPanel(app, video, token, chatOpen, chatMorph, onChatClose)
         }
-    } else if (settings.aiEnabled) {
+    } else if (settings.aiEnabled && split == null) {
         AssistantPanel(app, video, chatOpen, chatMorph, onChatClose)
     }
     if (split == null) CommentsPanel(app, video, commentsOpen, morph, onCommentsClose)

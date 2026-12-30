@@ -52,7 +52,7 @@ internal fun AssistantSettings(page: SettingsPage) {
         "Enable AI assistant",
         s.aiEnabled,
         { on -> page.set { it.copy(aiEnabled = on) } },
-        detail = "Ask about the video, search Pluto and control playback from the player.",
+        detail = "Ask questions about the video. It only answers with text.",
     )
     if (s.aiEnabled) {
         val provider = AssistantProviders.find(s.aiProvider)

@@ -2,7 +2,6 @@ package app.pluto.ui.assistant
 
 import app.pluto.core.model.Video
 import app.pluto.ui.AppState
-import app.pluto.ui.navigation.SettingsSectionRoute
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -72,8 +71,8 @@ object AssistantProviders {
 }
 
 /**
- * The assistant's brain and hands: it holds the conversation, sends it to the provider picked in
- * Settings, and carries out the one action each answer asks for (search, open, seek, speed, settings).
+ * The assistant's brain: it holds the conversation and sends it to the provider picked in
+ * Settings. It only answers with text and never takes actions in the app.
  * The provider only ever sees the current video's title, description and transcript, never an account.
  */
 class AssistantModel(private val app: AppState) {
@@ -88,7 +87,6 @@ class AssistantModel(private val app: AppState) {
     }
 
     private val history = ArrayList<Pair<String, String>>()
-    private val found = HashMap<String, Video>()
     private var videoId: String? = null
     private var job: Job? = null
 
@@ -98,7 +96,6 @@ class AssistantModel(private val app: AppState) {
         videoId = id
         job?.cancel()
         history.clear()
-        found.clear()
         _state.value = AssistantChatState()
     }
 
@@ -139,20 +136,9 @@ class AssistantModel(private val app: AppState) {
             return
         }
         history += "user" to question
-        repeat(3) {
-            val system = systemPrompt(video, transcript)
-            val raw = call(provider, model, key, system, history)
-            val step = parseStep(raw)
-            val action = step.second
-            if (action == null) {
-                finish(step.first.ifBlank { "Done." })
-                return
-            }
-            history += "assistant" to raw
-            val result = perform(action)
-            history += "user" to "Action result: $result"
-        }
-        finish("I couldn't finish that. Try asking again, a little more simply.")
+        val system = systemPrompt(video, transcript)
+        val raw = call(provider, model, key, system, history)
+        finish(raw.trim().ifBlank { "Done." })
     }
 
     private fun finish(reply: String) {
@@ -169,23 +155,12 @@ class AssistantModel(private val app: AppState) {
     }
 
     private fun systemPrompt(video: Video, transcript: String): String = buildString {
-        appendLine("You are Pluto's assistant, built into an Android video app. Be warm, concise and useful. You can browse Pluto and control the player for the person through one action at a time.")
+        appendLine("You are Pluto's assistant, built into an Android video app. Answer with plain text only. Be warm, concise and useful.")
+        appendLine("You can only talk. Never claim to have changed anything in the app.")
         appendLine("Current video: ${video.title}")
-        appendLine("Video id: ${video.id}")
         video.channel?.name?.let { appendLine("Channel: $it") }
         appendLine("Duration: ${clock((video.durationSec ?: 0) * 1000L)}")
-        appendLine("Playback position: ${clock(app.connection.position())}")
-        appendLine("Reply with ONLY one JSON object, no markdown fences:")
-        appendLine("""{"reply":"what to show the person","action":null}""")
-        appendLine("or, when you need to do something first:")
-        appendLine("""{"reply":"","action":{"tool":"search","query":"..."}}""")
-        appendLine(
-            "Tools: search {query}; open_video {id}; seek_to {seconds}; play {}; pause {}; set_speed {speed}; " +
-                "open_settings {section: APPEARANCE, PLAYBACK, QUALITY, COMMUNITY, LANGUAGE, DOWNLOADS, PRIVACY, NOTIFICATIONS, ABOUT}; " +
-                "find_in_transcript {query}.",
-        )
-        appendLine("After an action you will get its result and can answer or take one more action.")
-        appendLine("If the video has no transcript and the person asks what is said or shown in it, reply exactly \"no transcript for this video\" and no action. Never invent transcript content.")
+        appendLine("If the video has no transcript and the person asks what is said or shown in it, reply exactly \"no transcript for this video\". Never invent transcript content.")
         appendLine("Use timestamps like 1:23 when pointing at a moment. Keep replies short enough for a phone.")
         val page = app.watch.state.value.page
         page?.description?.takeIf { it.isNotBlank() }?.let { appendLine("Description: ${it.take(1200)}") }
@@ -270,63 +245,6 @@ class AssistantModel(private val app: AppState) {
             .build()
     }
 
-    private fun parseStep(raw: String): Pair<String, JSONObject?> {
-        val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val start = cleaned.indexOf('{')
-        val end = cleaned.lastIndexOf('}')
-        val objectText = if (start >= 0 && end > start) cleaned.substring(start, end + 1) else cleaned
-        val obj = runCatching { JSONObject(objectText) }.getOrNull() ?: return cleaned to null
-        val reply = obj.optString("reply").ifBlank { obj.optString("message") }
-        val action = obj.optJSONObject("action") ?: obj.optJSONObject("tool_call")
-        return reply to action
-    }
-
-    private suspend fun perform(action: JSONObject): String {
-        val tool = action.optString("tool").ifBlank { action.optString("name") }
-        return when (tool) {
-            "search" -> search(action.optString("query"))
-            "open_video" -> openVideo(action.optString("id"))
-            "seek_to" -> {
-                val seconds = action.optDouble("seconds", -1.0)
-                if (seconds < 0) "No valid time." else {
-                    app.connection.seekTo((seconds * 1000).toLong())
-                    "Seeked to ${clock((seconds * 1000).toLong())}."
-                }
-            }
-            "play" -> { app.connection.play(); "Playing." }
-            "pause" -> { app.connection.pause(); "Paused." }
-            "set_speed" -> {
-                val speed = action.optDouble("speed", 1.0).toFloat().coerceIn(0.25f, 2f)
-                app.connection.setUserSpeed(speed)
-                "Speed set to ${speed}x."
-            }
-            "open_settings" -> {
-                val section = action.optString("section").uppercase()
-                app.navigate(SettingsSectionRoute(section))
-                "Opened Settings > ${section.lowercase().replaceFirstChar { it.uppercase() }}."
-            }
-            "find_in_transcript" -> findInTranscript(action.optString("query"))
-            else -> "Unknown tool: $tool"
-        }
-    }
-
-    private suspend fun search(query: String): String {
-        if (query.isBlank()) return "No search words."
-        val page = app.graph.yt.search(query)
-        val videos = page.feed.shelves.flatMap { it.items }.filterIsInstance<Video>().distinctBy { it.id }.take(8)
-        if (videos.isEmpty()) return "No videos found for $query."
-        videos.forEach { found[it.id] = it }
-        return videos.joinToString("\n") { v ->
-            "${v.id} | ${v.title} | ${v.channel?.name ?: "Unknown channel"} | ${v.durationSec?.let { clock(it * 1000L) } ?: ""}"
-        }
-    }
-
-    private fun openVideo(id: String): String {
-        val video = found[id] ?: return "No video with that id. Search first."
-        app.openVideo(video)
-        return "Opened ${video.title}."
-    }
-
     private suspend fun waitForTranscript(): String {
         val current = app.watch.captions.value
         if (current.transcriptCues == null && !current.transcriptFailed) {
@@ -346,14 +264,6 @@ class AssistantModel(private val app: AppState) {
             }
         }
         return text.trim()
-    }
-
-    private fun findInTranscript(query: String): String {
-        if (query.isBlank()) return "No search words."
-        val cues = app.watch.captions.value.transcriptCues ?: return "no transcript for this video"
-        val hits = cues.filter { it.text.contains(query, ignoreCase = true) }.take(8)
-        if (hits.isEmpty()) return "Nothing in the transcript matches $query."
-        return hits.joinToString("\n") { "${clock(it.startMs)} ${it.text.trim()}" }
     }
 
     private fun asksAboutVideo(text: String): Boolean {

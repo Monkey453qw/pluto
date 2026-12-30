@@ -121,7 +121,7 @@ private fun EmptyAssistant(video: Video, busy: Boolean) {
             modifier = Modifier.padding(top = 14.dp),
         )
         Text(
-            "I can summarise it, jump to a moment, find something to watch or change a setting.",
+            "I can answer questions about this video.",
             style = MaterialTheme.typography.bodyMedium, color = quietInk(),
             modifier = Modifier.padding(top = 6.dp).widthIn(max = 300.dp),
         )

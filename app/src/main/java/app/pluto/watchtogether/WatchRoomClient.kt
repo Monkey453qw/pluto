@@ -55,6 +55,8 @@ sealed interface RoomEvent {
     data class SeekRequest(val requestId: String, val from: String, val positionMs: Long) : RoomEvent
     data class SeekQueued(val requestId: String, val positionMs: Long) : RoomEvent
     data class SeekResult(val requestId: String, val accepted: Boolean, val positionMs: Long) : RoomEvent
+    /** Playback is held (state paused) until every label in [pending] has its video ready. */
+    data class Hold(val pending: List<String>, val state: RoomPlaybackState) : RoomEvent
     data class RoomClosed(val reason: String) : RoomEvent
     data class ServerError(val code: String) : RoomEvent
     data class Disconnected(val code: Int, val reason: String, val serverError: String? = null) : RoomEvent
@@ -76,6 +78,7 @@ private data class WireEnvelope(
     val positionMs: Long? = null,
     val accepted: Boolean? = null,
     val reason: String? = null,
+    val pending: List<String>? = null,
 )
 
 @Serializable
@@ -113,6 +116,17 @@ private data class ClientAdminMessage(
     val type: String = "set_admin",
     val label: String,
     val admin: Boolean,
+)
+
+@Serializable
+private data class ClientReadyMessage(
+    val type: String = "ready",
+    val videoId: String,
+)
+
+@Serializable
+private data class ClientEndRoomMessage(
+    val type: String = "end_room",
 )
 
 class WatchRoomClient(
@@ -207,6 +221,15 @@ class WatchRoomClient(
         return sendRaw(json.encodeToString(ClientAdminMessage.serializer(), ClientAdminMessage(label = label, admin = admin)))
     }
 
+    /** Tells the room this device has its video loaded and ready to play. */
+    fun sendReady(videoId: String): Boolean {
+        if (!VIDEO_ID_REGEX.matches(videoId)) return false
+        return sendRaw(json.encodeToString(ClientReadyMessage.serializer(), ClientReadyMessage(videoId = videoId)))
+    }
+
+    /** Host only: closes the room for everyone. */
+    fun sendEndRoom(): Boolean = sendRaw(json.encodeToString(ClientEndRoomMessage.serializer(), ClientEndRoomMessage()))
+
     fun close() {
         val active = socket
         socket = null
@@ -257,6 +280,7 @@ class WatchRoomClient(
             "seek_request" -> parseSeekRequest(envelope)
             "seek_queued" -> parseSeekQueued(envelope)
             "seek_result" -> parseSeekResult(envelope)
+            "hold" -> envelope.state?.let { RoomEvent.Hold(envelope.pending.orEmpty(), it) }
             "room_closed" -> RoomEvent.RoomClosed(envelope.reason ?: "closed")
             "error" -> RoomEvent.ServerError(envelope.code ?: "unknown")
             else -> null

@@ -81,6 +81,7 @@ fun WatchTogetherSheet(initialVideoId: String? = null, onDismiss: () -> Unit) {
                     onAcceptSeek = { room.respondToSeek(it, accepted = true) },
                     onRejectSeek = { room.respondToSeek(it, accepted = false) },
                     onSetAdmin = room::setAdmin,
+                    onEndRoom = room::endRoom,
                     onLeave = room::leave,
                 )
             } else {
@@ -197,6 +198,7 @@ private fun ActiveRoomContent(
     onAcceptSeek: (String) -> Unit,
     onRejectSeek: (String) -> Unit,
     onSetAdmin: (String, Boolean) -> Unit,
+    onEndRoom: () -> Unit,
     onLeave: () -> Unit,
 ) {
     val roleLabel = when (state.role) {
@@ -218,7 +220,11 @@ private fun ActiveRoomContent(
             onClick = onCopyCode,
         )
         RowDivider()
-        SettingsRow(title = "Leave room", icon = OrielIcons.Close, destructive = true, onClick = onLeave)
+        if (state.role == RoomRole.HOST) {
+            SettingsRow(title = "End room for everyone", icon = OrielIcons.Close, destructive = true, onClick = onEndRoom)
+        } else {
+            SettingsRow(title = "Leave room", icon = OrielIcons.Close, destructive = true, onClick = onLeave)
+        }
     }
     if (state.role == RoomRole.HOST) {
         val guests = state.roster.filter { it.label != "host" }
@@ -340,6 +346,31 @@ private fun SettingsInputField(
                 }
             },
         )
+    }
+}
+
+/**
+ * The waiting panel over the video while someone's first frame loads. Playback starts by itself
+ * when they are ready, so nobody has to press play.
+ */
+@Composable
+fun WatchTogetherWaiting(state: WatchRoomUiState, modifier: Modifier = Modifier) {
+    val waiting = state.waitingFor
+    if (waiting.isEmpty() || !state.inRoom) return
+    val mine = state.selfLabel != null && state.selfLabel in waiting
+    val text = if (mine) {
+        "Connecting…"
+    } else {
+        "Waiting for " + waiting.joinToString(", ") { memberName(it) } + " to connect"
+    }
+    Column(
+        modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ActivityIndicator(size = 22.dp)
+        Spacer(Modifier.height(10.dp))
+        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

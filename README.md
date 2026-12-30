@@ -29,7 +29,7 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Fast starts.** Playback starts sooner on fast Wi-Fi and fast mobile data, without changing the quality you picked.
 - **No ad breaks.**
 - **Watch page.** Description, chapters you can tap, comments with replies and sorting (signed in, you can write, like and unlike them too), the playlist panel, related videos and Autoplay.
-- **AI assistant.** Off until you turn it on in Settings › Pluto, with your own provider, model and API key. Ask about the current video, tap its timestamps, search Pluto, open videos, seek, change speed or open a setting. It reads the video's title, description and transcript; a live stream keeps its live chat instead.
+- **AI assistant.** Off until you turn it on in Settings › Pluto, with your own provider, model and API key. Ask questions about the current video and tap its timestamps. It only answers with text and takes no actions. It reads the video's title, description and transcript; a live stream keeps its live chat instead.
 - **Translation.** Translate a comment or community post online, then switch back to the original. No key, no account and no on-device model.
 - **Shorts.** A vertical pager with comments, sounds and scrubbing. A hidden Shorts page stops its sound.
 - **Search.** Suggestions, recent searches, voice, and all of YouTube's filters.

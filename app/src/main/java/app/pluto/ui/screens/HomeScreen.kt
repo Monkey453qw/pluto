@@ -233,7 +233,7 @@ fun HomeScreen() {
                 }
                 shownFeed != null -> {
                     if (state.loading) cardSkeletons(5, columns, if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout)
-                    else if (layout.wide && homeLayout == HomeLayout.PLUTO) {
+                    else if (layout.wide) {
                         // A wide tablet, portrait or landscape: an irregular masonry of videos and posts,
                         // with Shorts kept in their own shelf at the same place as the phone's.
                         tabletHome(shownFeed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
