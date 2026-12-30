@@ -79,7 +79,9 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         val treeUri = input.treeUri
         val downloads = appContext.graph.downloads
         safeForeground(input, AppLocale.text("Preparing download"), 0)
-        val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, input.audioQuality, height))
+        // A video download is merged with the sound: MP4 (AAC) audio matches the MP4 picture.
+        val audioQuality = if (height != null) StreamQuality.MP4 else input.audioQuality
+        val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
         check(!stream.isHls) { "Live streams cannot be downloaded" }
         val videoUrl = stream.video?.url
         if (height != null) checkNotNull(videoUrl) { "No video stream for this video" }
@@ -111,10 +113,20 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         report(downloads, input, DownloadStatus.State.SAVING, 99)
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(140).ifEmpty { videoId }
         val base = if (height != null) "$safeName [$videoId] ${height}p" else "$safeName [$videoId]"
-        val output = File(workDir, if (height != null) "out.mp4" else "out.m4a")
-        if (height != null) MediaMux.merge(checkNotNull(videoFile), audioFile, output) else audioFile.copyTo(output, overwrite = true)
-        val mime = if (height != null) "video/mp4" else "audio/mp4"
-        val ext = if (height != null) "mp4" else "m4a"
+        val output: File
+        val mime: String
+        val ext: String
+        if (height != null) {
+            output = MediaMux.merge(checkNotNull(videoFile), audioFile, File(workDir, "out"))
+            val webm = output.extension == "webm"
+            mime = if (webm) "video/webm" else "video/mp4"
+            ext = output.extension
+        } else {
+            output = File(workDir, "out.m4a")
+            audioFile.copyTo(output, overwrite = true)
+            mime = "audio/mp4"
+            ext = "m4a"
+        }
         save(output, "$base.$ext", mime, treeUri)
         runCatching { setProgressAsync(Data.Builder().putInt(PROGRESS, 100).build()) }
         runCatching { postResultNotification(input, AppLocale.text("Download complete"), failed = false) }

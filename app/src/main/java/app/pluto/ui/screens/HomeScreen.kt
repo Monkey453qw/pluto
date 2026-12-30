@@ -134,7 +134,7 @@ fun HomeScreen() {
     val shownFeed = homeShownFeed(state.feed, homeShorts)
     val layout = LocalWindowLayout.current
     val columns = layout.masonryColumns(PageWidth.Feed)
-    val gridColumns = layout.columns(PageWidth.Feed)
+    val gridColumns = layout.columns(PageWidth.Feed).coerceAtMost(4)
     // On a tablet the whole feed is one masonry item, so its footer coming into view is the near-end signal.
     LaunchedEffect(listState, layout.wide, model) {
         if (!layout.wide) return@LaunchedEffect

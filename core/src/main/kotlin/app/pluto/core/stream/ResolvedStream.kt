@@ -8,6 +8,8 @@ enum class StreamQuality(val audio: AudioQuality) {
     LOW(AudioQuality.LOW),
     AUTO(AudioQuality.AUTO),
     HIGH(AudioQuality.HIGH),
+    /** The best MP4 (AAC) audio, for merging with an MP4 picture. */
+    MP4(AudioQuality.MP4),
 }
 
 /**
