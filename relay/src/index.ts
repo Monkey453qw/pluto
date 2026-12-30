@@ -244,10 +244,10 @@ export class WatchRoom extends DurableObject<Env> {
     }
     const now = Date.now();
     const guestLabel = `guest-${meta.nextGuestNum++}`;
-    // Hold playback where it is until the new person has their first frame ready.
-    const wasPlaying = meta.state.playing;
+    // Hold playback where it is until the new person has their first frame ready,
+    // then start it for everyone so nobody stays paused after the wait.
     meta.state = freezeState(meta.state, now);
-    meta.resumePlaying = wasPlaying;
+    meta.resumePlaying = true;
     meta.holding = true;
     meta.ready = {};
     for (const socket of this.ctx.getWebSockets()) {

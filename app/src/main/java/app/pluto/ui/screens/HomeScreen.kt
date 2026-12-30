@@ -134,6 +134,7 @@ fun HomeScreen() {
     val shownFeed = homeShownFeed(state.feed, homeShorts)
     val layout = LocalWindowLayout.current
     val columns = layout.masonryColumns(PageWidth.Feed)
+    val gridColumns = layout.columns(PageWidth.Feed)
     // On a tablet the whole feed is one masonry item, so its footer coming into view is the near-end signal.
     LaunchedEffect(listState, layout.wide, model) {
         if (!layout.wide) return@LaunchedEffect
@@ -232,15 +233,15 @@ fun HomeScreen() {
                     MessageState(shownFeed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
                 }
                 shownFeed != null -> {
-                    if (state.loading) cardSkeletons(5, columns, if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout)
-                    else if (layout.wide) {
+                    if (state.loading) cardSkeletons(5, if (homeLayout == HomeLayout.YOUTUBE) gridColumns else columns, if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout)
+                    else if (layout.wide && homeLayout == HomeLayout.PLUTO) {
                         // A wide tablet, portrait or landscape: an irregular masonry of videos and posts,
                         // with Shorts kept in their own shelf at the same place as the phone's.
                         tabletHome(shownFeed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
                     } else {
                         // YouTube's Home is one card after another; Pluto's own keeps its mixed rows.
                         feedShelves(
-                            shownFeed, keyPrefix = "home", columns = if (homeLayout == HomeLayout.YOUTUBE) 1 else columns,
+                            shownFeed, keyPrefix = "home", columns = if (homeLayout == HomeLayout.YOUTUBE) gridColumns else columns,
                             shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic,
                         )
                     }
