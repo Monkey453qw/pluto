@@ -28,7 +28,8 @@ class Translate {
         if (plain.isEmpty()) return@withContext ""
         val language = target.substringBefore('-').ifBlank { "en" }
         val key = "$language\u0000$plain"
-        cache[key]?.let { return@withContext it }
+        val cached = cache[key]
+        if (cached != null) return@withContext cached
         val (protected, values) = protect(plain)
         val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" +
             URLEncoder.encode(language, "UTF-8") + "&dt=t&q=" + URLEncoder.encode(protected, "UTF-8")
@@ -41,8 +42,8 @@ class Translate {
         }
         if (body.isBlank()) return@withContext ""
         val translated = runCatching {
-            val parts = JSONArray(body).optJSONArray(0) ?: return@runCatching ""
-            buildString {
+            val parts = JSONArray(body).optJSONArray(0)
+            if (parts == null) "" else buildString {
                 for (i in 0 until parts.length()) append(parts.optJSONArray(i)?.optString(0).orEmpty())
             }
         }.getOrDefault("")
