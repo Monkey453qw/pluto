@@ -44,30 +44,33 @@ class HomeComposer(private val yt: YouTube, private val library: ActiveLibrary) 
         val state = library.state.value
         coroutineScope {
             val recent = state.history.map { it.video }.filterNot { it.isShort }.distinctBy { it.id }.take(SEEDS)
-            val related = recent.map { seed -> async { limited { yt.watch(seed.id).related.filterIsInstance<Video>() } } }
+            val related = recent.map { seed -> async { limited { yt.watch(seed.id).related } } }
             val uploads = state.subscriptions.take(CHANNELS).map { ch -> async { limited { yt.channel(ch.id, VIDEOS_TAB, fresh).feed.items.filterIsInstance<Video>().take(4) } } }
             val topics = HOME_TOPICS.map { t -> async { limited { yt.topic(t, fresh) } } }
 
             val watched = library.watchedIds()
             awaitEnough(uploads + related + topics)
             val uploadLists = uploads.map { it.landed() }
-            val relatedLists = related.map { it.landed() }
+            val relatedPages = related.map { it.landed() }
+            val relatedLists = relatedPages.filterNotNull().map { page -> page.filterIsInstance<Video>() }
             val topicResults = topics.map { it.landed() }
-            val sources = uploadLists + relatedLists + topicResults
+            val sources = uploadLists + relatedPages + topicResults
             // Nothing came back at all: an error the feed can show and retry, not a bare home.
             if (sources.isNotEmpty() && sources.all { it == null }) throw IOException("None of the home's sources loaded")
             val fromSubs = newestFirst(uploadLists.filterNotNull())
-            val recommended = interleave(relatedLists.filterNotNull()).filterNot { it.id in watched || it.isShort }
+            val recommended = interleave(relatedLists).filterNot { it.id in watched || it.isShort }
             val topicFeeds = topicResults.filterNotNull()
             val topicVideos = interleave(topicFeeds.map { f -> f.items.filterIsInstance<Video>().filterNot { it.isShort } })
-            val shorts = topicFeeds.flatMap { f -> f.items.filterIsInstance<Video>().filter { it.isShort } }.distinctBy { it.id }
+            val relatedShorts = relatedLists.flatten().filter { it.isShort }
+            val shorts = (topicFeeds.flatMap { f -> f.items.filterIsInstance<Video>().filter { it.isShort } } + relatedShorts).distinctBy { it.id }
+            val playlists = interleave(relatedPages.filterNotNull().map { page -> page.filterIsInstance<Playlist>() }).distinctBy { it.id }
 
             val main = (interleave(listOf(fromSubs.take(12), recommended)) + topicVideos).distinctBy { it.id }.filterNot { it.id in watched }
-            buildFeed(state, main, shorts)
+            buildFeed(state, main, shorts, playlists)
         }
     }
 
-    private fun buildFeed(state: LibraryState, main: List<Video>, shorts: List<Video>): Feed {
+    private fun buildFeed(state: LibraryState, main: List<Video>, shorts: List<Video>, playlists: List<Playlist>): Feed {
         val shelves = ArrayList<Shelf>()
         val resume = state.history.map { it.video }.filter { state.positions[it.id] != null && !it.isShort }.take(12).map { v ->
             val duration = (v.durationSec ?: 0) * 1000L
@@ -75,6 +78,7 @@ class HomeComposer(private val yt: YouTube, private val library: ActiveLibrary) 
         }
         if (resume.isNotEmpty()) shelves += Shelf(title = RESUME_TITLE, items = resume, kind = ShelfKind.CAROUSEL)
         shelves += Shelf(items = main.take(4), kind = ShelfKind.FEED)
+        if (playlists.isNotEmpty()) shelves += Shelf(title = "Playlists", items = playlists.take(8), kind = ShelfKind.CAROUSEL)
         if (shorts.isNotEmpty()) shelves += Shelf(title = "Shorts", items = shorts.take(12), kind = ShelfKind.SHORTS)
         shelves += Shelf(items = main.drop(4), kind = ShelfKind.FEED)
         // Paging starts from what the last recommendations didn't come from.
