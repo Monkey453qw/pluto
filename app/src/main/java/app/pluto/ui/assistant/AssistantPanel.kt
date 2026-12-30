@@ -8,8 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,7 +92,7 @@ private fun AssistantChat(app: AppState, video: Video, model: AssistantModel, ch
     LaunchedEffect(messages.size, chat.busy) {
         if (messages.isNotEmpty()) list.animateScrollToItem(messages.lastIndex)
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
         if (messages.isEmpty()) EmptyAssistant(video, chat.busy)
         LazyColumn(
             state = list,
@@ -159,8 +164,8 @@ private fun Thinking(reduce: Boolean) {
 @Composable
 private fun InputBar(draft: String, onChange: (String) -> Unit, send: () -> Unit, busy: Boolean) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp).background(veil(), RoundedCornerShape(24.dp))
-            .padding(start = 16.dp, end = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+            .background(veil(), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Box(Modifier.weight(1f).heightIn(min = 46.dp).padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {

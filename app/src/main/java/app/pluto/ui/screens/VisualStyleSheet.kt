@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pluto.data.VisualStyle
@@ -25,7 +27,7 @@ internal fun VisualStyleSheet(app: AppState) {
     }
     OrielSheet(finish) {
         val close = LocalSheetClose.current
-        val s = app.graph.settings.current
+        val s by app.graph.settings.state.collectAsState()
         SheetTitle("How should Pluto look?")
         VisualStyle.entries.forEachIndexed { i, style ->
             SheetRow(

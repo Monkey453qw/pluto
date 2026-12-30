@@ -36,7 +36,6 @@ import app.pluto.ui.navigation.SearchRoute
 import app.pluto.ui.navigation.ShortsRoute
 import app.pluto.ui.navigation.SubscriptionsRoute
 import app.pluto.ui.navigation.Tab
-import app.pluto.ui.navigation.WatchTogetherRoute
 import app.pluto.ui.navigation.YouRoute
 import app.pluto.ui.navigation.isAt
 import app.pluto.ui.navigation.isRoute
@@ -109,6 +108,10 @@ class AppState(
 
     /** The one-time effect style picker. */
     var stylePick by mutableStateOf(false)
+
+    /** The Watch together popup sheet, and the video it starts with (null uses the playing one). */
+    var watchTogether by mutableStateOf(false)
+    var watchTogetherVideoId by mutableStateOf<String?>(null)
 
     /** The style the person chose to keep until a later restart; the restart question is not asked again for it. */
     var restartDismissed by mutableStateOf<app.pluto.data.VisualStyle?>(null)
@@ -331,7 +334,10 @@ class AppState(
     fun signIn() = navigate(LoginRoute(reauth = graph.account.active.value.takeIf { !it.isGuest && !it.signedIn }?.id))
 
     /** Watch together: the room page for the playing video, or the lobby when none is given. */
-    fun openWatchTogether(videoId: String? = null) = navigate(WatchTogetherRoute(videoId))
+    fun openWatchTogether(videoId: String? = null) {
+        watchTogetherVideoId = videoId
+        watchTogether = true
+    }
 
     /**
      * Back to the first page of the tab on top, with the watch page down, and the other tabs'

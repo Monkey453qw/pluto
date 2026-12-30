@@ -39,21 +39,32 @@ data class AssistantProvider(
     val defaultModel: String,
     val api: AssistantApi,
     val baseUrl: String,
+    /** Models tried when the key is saved; the fastest answer wins. */
+    val fastModels: List<String> = listOf(defaultModel),
 )
 
 object AssistantProviders {
     val all = listOf(
-        AssistantProvider("OpenAI", "gpt-4o-mini", AssistantApi.OPENAI, "https://api.openai.com/v1"),
-        AssistantProvider("Anthropic", "claude-3-5-haiku-latest", AssistantApi.ANTHROPIC, "https://api.anthropic.com/v1"),
-        AssistantProvider("Google Gemini", "gemini-2.0-flash", AssistantApi.GEMINI, "https://generativelanguage.googleapis.com/v1beta"),
-        AssistantProvider("Groq", "llama-3.3-70b-versatile", AssistantApi.OPENAI, "https://api.groq.com/openai/v1"),
-        AssistantProvider("OpenRouter", "openai/gpt-4o-mini", AssistantApi.OPENAI, "https://openrouter.ai/api/v1"),
+        AssistantProvider("OpenAI", "gpt-4o-mini", AssistantApi.OPENAI, "https://api.openai.com/v1", listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano")),
+        AssistantProvider("Anthropic", "claude-3-5-haiku-latest", AssistantApi.ANTHROPIC, "https://api.anthropic.com/v1", listOf("claude-3-5-haiku-latest", "claude-3-7-sonnet-latest")),
+        AssistantProvider(
+            "Google Gemini", "gemini-2.0-flash", AssistantApi.GEMINI, "https://generativelanguage.googleapis.com/v1beta",
+            listOf("gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"),
+        ),
+        AssistantProvider(
+            "Groq", "openai/gpt-oss-20b", AssistantApi.OPENAI, "https://api.groq.com/openai/v1",
+            listOf("qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"),
+        ),
+        AssistantProvider("OpenRouter", "openai/gpt-4o-mini", AssistantApi.OPENAI, "https://openrouter.ai/api/v1", listOf("openai/gpt-4o-mini", "google/gemini-2.0-flash-001")),
         AssistantProvider("DeepSeek", "deepseek-chat", AssistantApi.OPENAI, "https://api.deepseek.com/v1"),
-        AssistantProvider("Mistral", "mistral-small-latest", AssistantApi.OPENAI, "https://api.mistral.ai/v1"),
+        AssistantProvider("Mistral", "mistral-small-latest", AssistantApi.OPENAI, "https://api.mistral.ai/v1", listOf("mistral-small-latest", "open-mistral-nemo")),
         AssistantProvider("xAI", "grok-2-latest", AssistantApi.OPENAI, "https://api.x.ai/v1"),
-        AssistantProvider("Together", "meta-llama/Llama-3.3-70B-Instruct-Turbo", AssistantApi.OPENAI, "https://api.together.xyz/v1"),
+        AssistantProvider(
+            "Together", "meta-llama/Llama-3.3-70B-Instruct-Turbo", AssistantApi.OPENAI, "https://api.together.xyz/v1",
+            listOf("meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo"),
+        ),
         AssistantProvider("Fireworks", "accounts/fireworks/models/llama-v3p3-70b-instruct", AssistantApi.OPENAI, "https://api.fireworks.ai/inference/v1"),
-        AssistantProvider("Cerebras", "llama-3.3-70b", AssistantApi.OPENAI, "https://api.cerebras.ai/v1"),
+        AssistantProvider("Cerebras", "llama-3.3-70b", AssistantApi.OPENAI, "https://api.cerebras.ai/v1", listOf("llama3.1-8b", "llama-3.3-70b")),
         AssistantProvider("Perplexity", "sonar", AssistantApi.OPENAI, "https://api.perplexity.ai"),
     )
 
@@ -120,7 +131,7 @@ class AssistantModel(private val app: AppState) {
     }
 
     private suspend fun answer(video: Video, provider: AssistantProvider, model: String, key: String?, question: String) {
-        if (key.isNullOrBlank()) throw AssistantFailure("Add your API key in Settings > Pluto > AI assistant.")
+        if (key.isNullOrBlank()) throw AssistantFailure("Add your API key in Settings > AI assistant.")
         app.watch.wantTranscript()
         val transcript = waitForTranscript()
         if (transcript.isEmpty() && asksAboutVideo(question)) {

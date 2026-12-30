@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import app.pluto.data.FeedLayout
@@ -147,7 +146,7 @@ private val STRIP_GAP = 2.dp
 @Composable
 fun ShortsStrip(shorts: List<Video>) {
     val distinct = remember(shorts) { shorts.distinctBy { it.id } }
-    LazyRow(Modifier.fillMaxWidth().padding(horizontal = FEED_GAP).clip(RoundedCornerShape(CARD_CORNER)), horizontalArrangement = Arrangement.spacedBy(STRIP_GAP)) {
+    LazyRow(Modifier.fillMaxWidth().padding(horizontal = FEED_GAP).clip(cardShape()), horizontalArrangement = Arrangement.spacedBy(STRIP_GAP)) {
         items(distinct, key = { it.id }, contentType = { "short" }) { ShortCard(it, width = 124.dp, corner = 0.dp) }
     }
 }

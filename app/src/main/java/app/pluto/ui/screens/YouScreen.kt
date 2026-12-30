@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import app.pluto.ui.i18n.Text
@@ -62,7 +61,7 @@ import app.pluto.ui.LocalAppState
 import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.PageWidth
 import app.pluto.ui.components.ActionPill
-import app.pluto.ui.components.CARD_CORNER
+import app.pluto.ui.components.cardShape
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.PAGE_GUTTER
@@ -254,7 +253,7 @@ private fun HeadCircle(icon: ImageVector, description: String, onClick: () -> Un
 @Composable
 private fun RowScope.KeptTile(name: String, detail: String, pictures: List<String?>, round: Boolean = false, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    val shape = RoundedCornerShape(CARD_CORNER)
+    val shape = cardShape()
     Column(
         Modifier.weight(1f).clickable(null, TilePress, role = Role.Button) { haptics.play(Haptic.Tap); onClick() }
             .clip(shape).background(veil()).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
@@ -304,7 +303,7 @@ fun syncLibrary(app: AppState) {
 @Composable
 fun SessionExpiredCard(onSignIn: () -> Unit) {
     Column(
-        Modifier.padding(horizontal = FEED_GAP, vertical = 8.dp).widthIn(max = 640.dp).fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(veil()).padding(16.dp),
+        Modifier.padding(horizontal = FEED_GAP, vertical = 8.dp).widthIn(max = 640.dp).fillMaxWidth().clip(cardShape()).background(veil()).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(OrielIcons.SignIn, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))

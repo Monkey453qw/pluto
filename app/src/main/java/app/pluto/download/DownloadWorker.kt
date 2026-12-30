@@ -39,13 +39,18 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
             treeUri = inputData.getString(TREE_URI).orEmpty(),
         )
         val workDir = File(appContext.cacheDir, "downloads/$id").apply { mkdirs() }
+        val downloads = appContext.graph.downloads
         try {
+            report(downloads, input, DownloadStatus.State.RUNNING, 0)
             download(input, workDir)
+            report(downloads, input, DownloadStatus.State.DONE, 100)
             Result.success()
         } catch (t: Throwable) {
             val message = if (isStopped) AppLocale.text("Download cancelled") else AppLocale.text("Download failed")
-            runCatching { notify(message, 0) }
-            Result.failure(Data.Builder().putString(ERROR, t.message ?: message).build())
+            val detail = t.message?.takeIf { it.isNotBlank() && it != message }?.let { "$message: $it" } ?: message
+            report(downloads, input, DownloadStatus.State.FAILED, 0, detail)
+            runCatching { postNotification(detail, 0, ongoing = false) }
+            Result.failure(Data.Builder().putString(ERROR, detail).build())
         } finally {
             workDir.deleteRecursively()
         }
@@ -65,9 +70,11 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         val height = input.height
         val audioQuality = input.audioQuality
         val treeUri = input.treeUri
-        notify(AppLocale.text("Preparing download"), 0)
+        val downloads = appContext.graph.downloads
+        safeForeground(AppLocale.text("Preparing download"), 0)
         val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
-        check(!stream.isSabr && !stream.isHls) { "This video cannot be downloaded" }
+        check(!stream.isSabr) { "This video only offers SABR streams, which cannot be saved" }
+        check(!stream.isHls) { "Live streams cannot be downloaded" }
         val videoUrl = stream.video?.url
         if (height != null) checkNotNull(videoUrl) { "No video stream for this video" }
         val audioFile = File(workDir, "audio.m4a")
@@ -80,15 +87,17 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
             if (now - lastUpdate > 400) {
                 lastUpdate = now
                 val pct = if (total > 0) ((done.addAndGet(added) * 100) / total).toInt().coerceIn(0, 99) else 0
-                setProgressAsync(Data.Builder().putInt(PROGRESS, pct).build())
-                runCatching { notify(progressLabel(height != null), pct) }
+                runCatching { setProgressAsync(Data.Builder().putInt(PROGRESS, pct).build()) }
+                safeForeground(progressLabel(height != null), pct)
+                report(downloads, input, DownloadStatus.State.RUNNING, pct)
             } else {
                 done.addAndGet(added)
             }
         }
         fetch(stream.url, stream.headers, audioFile, onBytes)
         if (videoFile != null) fetch(checkNotNull(videoUrl), stream.headers, videoFile, onBytes)
-        notify(AppLocale.text("Saving file"), 99)
+        safeForeground(AppLocale.text("Saving file"), 99)
+        report(downloads, input, DownloadStatus.State.SAVING, 99)
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(140).ifEmpty { videoId }
         val base = if (height != null) "$safeName [$videoId] ${height}p" else "$safeName [$videoId]"
         val output = File(workDir, if (height != null) "out.mp4" else "out.m4a")
@@ -96,7 +105,12 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         val mime = if (height != null) "video/mp4" else "audio/mp4"
         val ext = if (height != null) "mp4" else "m4a"
         save(output, "$base.$ext", mime, treeUri)
-        notify(AppLocale.text("Download complete"), 100)
+        runCatching { setProgressAsync(Data.Builder().putInt(PROGRESS, 100).build()) }
+        postNotification(AppLocale.text("Download complete"), 100, ongoing = false)
+    }
+
+    private fun report(downloads: app.pluto.download.DownloadManager, input: DownloadInput, state: DownloadStatus.State, progress: Int, message: String? = null) {
+        runCatching { downloads.report(input.videoId, DownloadStatus(input.title, progress, state, message)) }
     }
 
     private fun progressLabel(video: Boolean): String =
@@ -157,22 +171,37 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         }
     }
 
-    private suspend fun notify(message: String, progress: Int) {
+    /** Keeps the download alive as a foreground worker. A blocked foreground call never fails the download. */
+    private suspend fun safeForeground(message: String, progress: Int) {
+        runCatching {
+            val notification = buildNotification(message, progress, ongoing = true)
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ForegroundInfo(FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                ForegroundInfo(FOREGROUND_ID, notification)
+            }
+            setForeground(info)
+        }.onFailure {
+            runCatching { postNotification(message, progress, ongoing = true) }
+        }
+    }
+
+    /** Posts the progress or result notification directly, so it stays after the work ends. */
+    private fun postNotification(message: String, progress: Int, ongoing: Boolean) {
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
-        val notification = NotificationCompat.Builder(appContext, CHANNEL)
+        manager.notify(FOREGROUND_ID, buildNotification(message, progress, ongoing))
+    }
+
+    private fun buildNotification(message: String, progress: Int, ongoing: Boolean): android.app.Notification {
+        val builder = NotificationCompat.Builder(appContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Pluto")
             .setContentText(message)
-            .setProgress(100, progress, progress == 0)
-            .setOngoing(progress < 100)
-            .build()
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(id.hashCode(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            ForegroundInfo(id.hashCode(), notification)
-        }
-        setForeground(info)
+            .setOngoing(ongoing)
+        if (ongoing) builder.setProgress(100, progress, progress == 0)
+        else builder.setAutoCancel(true)
+        return builder.build()
     }
 
     companion object {
@@ -184,5 +213,6 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         const val PROGRESS = "progress"
         const val ERROR = "error"
         private const val CHANNEL = "pluto_downloads"
+        private const val FOREGROUND_ID = 4107
     }
 }

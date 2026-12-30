@@ -72,12 +72,14 @@ import kotlinx.coroutines.launch
 
 /** The grouped card's corner, for anything that should read as one of these cards. */
 val GROUP_CORNER = 14.dp
-val GroupShape = RoundedCornerShape(GROUP_CORNER)
+val GroupShape: androidx.compose.ui.graphics.Shape @Composable get() =
+    RoundedCornerShape(if (LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) 26.dp else GROUP_CORNER)
 private val GROUP_INSET = 16.dp
 private val ICON_SIZE = 22.dp
 private val TEXT_INSET = 52.dp
 private val GLASS_DISC = 34.dp
-private val GlassGroupShape = RoundedCornerShape(22.dp)
+@Composable
+private fun glassGroupShape() = RoundedCornerShape(if (LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) 30.dp else 22.dp)
 
 /** A titled group card: uppercase header, the rows on surfaceVariant, an optional footer. */
 @Composable
@@ -99,7 +101,7 @@ fun SettingsGroup(
         } else Spacer(Modifier.height(top))
         Column(
             Modifier.padding(horizontal = GROUP_INSET).fillMaxWidth()
-                .then(if (glass) Modifier.glassPane(GlassGroupShape) else Modifier.clip(GroupShape).background(fill ?: MaterialTheme.colorScheme.surfaceVariant)),
+                .then(if (glass) Modifier.glassPane(glassGroupShape()) else Modifier.clip(GroupShape).background(fill ?: MaterialTheme.colorScheme.surfaceVariant)),
             content = content,
         )
         if (footer != null) Text(footer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = GROUP_INSET + 4.dp).padding(top = 8.dp))

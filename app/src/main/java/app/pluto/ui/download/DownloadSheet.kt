@@ -1,5 +1,10 @@
 package app.pluto.ui.download
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Video
@@ -49,6 +55,15 @@ private enum class DownloadMode { VIDEO, AUDIO }
 
 @Composable
 fun DownloadSheet(app: AppState, video: Video, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun askNotifyPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     var mode by remember { mutableStateOf<DownloadMode?>(null) }
     var heights by remember { mutableStateOf<List<Int>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -83,6 +98,7 @@ fun DownloadSheet(app: AppState, video: Video, onDismiss: () -> Unit) {
                         else -> Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                             list.forEach { h ->
                                 QualityRow(if (h >= 2160) "${h}p (4K)" else "${h}p") {
+                                    askNotifyPermission()
                                     app.graph.downloads.start(video.id, video.title, h)
                                     onDismiss()
                                     app.notice("Download started")
@@ -98,6 +114,7 @@ fun DownloadSheet(app: AppState, video: Video, onDismiss: () -> Unit) {
                         Triple(StreamQuality.LOW, "Low quality", "Saves data"),
                     ).forEach { (q, title, detail) ->
                         QualityRow(title, detail) {
+                            askNotifyPermission()
                             app.graph.downloads.start(video.id, video.title, null, q)
                             onDismiss()
                             app.notice("Download started")

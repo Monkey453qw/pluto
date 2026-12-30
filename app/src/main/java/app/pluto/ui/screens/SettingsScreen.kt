@@ -66,7 +66,7 @@ enum class SettingsSection(val title: String) {
     QUALITY("Quality"), PLAYBACK("Playback"), COMMUNITY("Skipping"), APPEARANCE("Appearance"),
     LANGUAGE("Language"), DOWNLOADS("Downloads"), PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"),
     LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"),
-    PLAYER_BUTTONS("Player buttons"),
+    PLAYER_BUTTONS("Player buttons"), AI("AI assistant"),
 }
 
 @Composable
@@ -151,6 +151,7 @@ private fun ColumnScope.SettingsSheet(section: SettingsSection, page: SettingsPa
         SettingsSection.ABOUT -> AboutPluto(page) { go(SettingsSection.NEWS) }
         SettingsSection.NEWS -> WhatsNew(page.app)
         SettingsSection.NOTIFICATIONS -> NotificationSettings(page)
+        SettingsSection.AI -> AssistantSettings(page)
     }
 }
 
@@ -176,7 +177,6 @@ private fun AboutPluto(page: SettingsPage, news: () -> Unit) {
     }
     SheetNote("$COPYRIGHT. Free software under the GNU GPL v3; see Licences. Not affiliated with or endorsed by YouTube or Google.")
     SheetActions(listOf("What's new" to news, "Quick tour" to { app.quickTour = true }, "Source code" to { app.openExternally(SOURCE_URL) }, "Oriel source" to { app.openExternally(ORIEL_URL) }))
-    AssistantSettings(page)
 }
 
 /** The app's own icon, drawn from the launcher's layers. */

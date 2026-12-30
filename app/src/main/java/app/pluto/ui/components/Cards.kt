@@ -83,6 +83,11 @@ fun playlistMeta(p: Playlist): String {
 
 /** Artwork corners on cards: rounder than YouTube's, as Apple's apps round theirs. */
 val CARD_CORNER = 18.dp
+
+/** Card corner shape: Material 3 Expressive uses rounder cards. */
+@Composable
+fun cardShape(): androidx.compose.ui.graphics.Shape =
+    RoundedCornerShape(if (app.pluto.ui.theme.LocalVisualStyle.current == app.pluto.data.VisualStyle.MATERIAL_YOU) 26.dp else CARD_CORNER)
 val ROW_CORNER = 12.dp
 
 /** The ⋮ button: a 44dp target (it sits on a card, which would take a near miss), hung into the gutter so its glyph lines up with the page edge. */
@@ -292,7 +297,7 @@ fun VerifiedBadge(tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
 fun PostCard(post: Post, modifier: Modifier = Modifier, inset: Boolean = true) {
     val app = LocalAppState.current
     Column(
-        modifier.padding(horizontal = if (inset) PAGE_GUTTER else 0.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(CARD_CORNER)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
+        modifier.padding(horizontal = if (inset) PAGE_GUTTER else 0.dp, vertical = 8.dp).fillMaxWidth().clip(cardShape()).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(post.author?.avatar, 32.dp, name = post.author?.name)

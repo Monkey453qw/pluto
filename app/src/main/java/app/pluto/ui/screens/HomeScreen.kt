@@ -60,7 +60,7 @@ import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.PageWidth
 import app.pluto.ui.components.ActionPill
 import app.pluto.ui.components.AppSwitcher
-import app.pluto.ui.components.CARD_CORNER
+import app.pluto.ui.components.cardShape
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.LocalAmbient
 import app.pluto.ui.components.MessageState
@@ -290,7 +290,7 @@ fun SignInCard(
     val glow = accent()
     Column(
         Modifier.padding(horizontal = if (glass) PAGE_GUTTER else FEED_GAP, vertical = 4.dp).widthIn(max = 640.dp).fillMaxWidth()
-            .then(if (glass) Modifier.glassPane() else Modifier.clip(RoundedCornerShape(CARD_CORNER)).background(MaterialTheme.colorScheme.surfaceVariant))
+            .then(if (glass) Modifier.glassPane() else Modifier.clip(cardShape()).background(MaterialTheme.colorScheme.surfaceVariant))
             // The accent, faintly, from the corner the icon sits in: the one card on the page that asks for something.
             .drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.22f), Color.Transparent), center = Offset.Zero, radius = size.width * 0.8f)) }
             .padding(16.dp),

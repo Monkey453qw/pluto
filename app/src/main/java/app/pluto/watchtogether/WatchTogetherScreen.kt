@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,112 +30,96 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.LocalAppState
 import app.pluto.ui.components.ActionPill
 import app.pluto.ui.components.ActivityIndicator
 import app.pluto.ui.components.DestructiveRed
-import app.pluto.ui.components.FloatingTopBar
+import app.pluto.ui.components.LocalSheetClose
 import app.pluto.ui.components.OrielIcons
+import app.pluto.ui.components.OrielSheet
 import app.pluto.ui.components.PillSize
 import app.pluto.ui.components.RowDivider
 import app.pluto.ui.components.SHEET_GUTTER
 import app.pluto.ui.components.SettingsGroup
 import app.pluto.ui.components.SettingsRow
 import app.pluto.ui.components.SheetNote
-import app.pluto.ui.components.bottomBarsPadding
+import app.pluto.ui.components.SheetTitle
 import app.pluto.ui.components.quietInk
-import app.pluto.ui.components.topBarContentPadding
 import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.i18n.Text
 import java.util.Locale
 
+/**
+ * Watch together as a popup sheet over the player and the rest of the app. It leaves the video
+ * playing and keeps one small room flow in Pluto's own sheet style.
+ */
 @Composable
-fun WatchTogetherScreen(initialVideoId: String? = null) {
+fun WatchTogetherSheet(initialVideoId: String? = null, onDismiss: () -> Unit) {
     val app = LocalAppState.current
     val room = remember(app.graph, app.connection) { WatchRoomState(app.graph, app.connection) }
     val state by room.state.collectAsState()
     val currentVideo by app.connection.current.collectAsState()
     val activeVideoId = initialVideoId ?: currentVideo?.id
     var codeInput by rememberSaveable { mutableStateOf("") }
-    var advancedOpen by rememberSaveable { mutableStateOf(false) }
-    var relayUrl by rememberSaveable { mutableStateOf(WatchRoomClient.DEFAULT_RELAY_URL) }
     DisposableEffect(room) {
         onDispose { room.dispose() }
     }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = topBarContentPadding(), bottom = bottomBarsPadding(withTabBar = true)),
-        ) {
-            when (state.phase) {
-                ConnectionPhase.CONNECTING -> ConnectingCard()
-                ConnectionPhase.CONNECTED -> if (state.inRoom) {
-                    ActiveRoomContent(
-                        state = state,
-                        onCopyCode = {
-                            val code = state.roomCode ?: return@ActiveRoomContent
-                            app.activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                                ClipData.newPlainText(code, code),
-                            )
-                            app.notice("Room code copied")
-                        },
-                        onSeekBack = { room.requestSeekBy(-15_000L) },
-                        onSeekForward = { room.requestSeekBy(15_000L) },
-                        onSyncNow = { room.requestSeekTo(app.connection.position()) },
-                        onAcceptSeek = { room.respondToSeek(it, accepted = true) },
-                        onRejectSeek = { room.respondToSeek(it, accepted = false) },
-                        onLeave = room::leave,
-                    )
-                } else {
-                    ConnectingCard()
-                }
-                else -> LobbyContent(
-                    activeVideoTitle = currentVideo?.title,
-                    hasVideo = !activeVideoId.isNullOrBlank(),
-                    codeInput = codeInput,
-                    onCodeChange = { next ->
-                        codeInput = next.uppercase().filter { it.isLetterOrDigit() }.take(WatchRoomClient.ROOM_CODE_LENGTH)
+    OrielSheet(onDismiss) {
+        val close = LocalSheetClose.current
+        SheetTitle("Watch together", onBack = { close { onDismiss() } })
+        when (state.phase) {
+            ConnectionPhase.CONNECTING -> ConnectingCard()
+            ConnectionPhase.CONNECTED -> if (state.inRoom) {
+                ActiveRoomContent(
+                    state = state,
+                    onCopyCode = {
+                        val code = state.roomCode ?: return@ActiveRoomContent
+                        app.activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                            ClipData.newPlainText(code, code),
+                        )
+                        app.notice("Room code copied")
                     },
-                    advancedOpen = advancedOpen,
-                    onToggleAdvanced = { advancedOpen = !advancedOpen },
-                    relayUrl = relayUrl,
-                    onRelayUrlChange = { relayUrl = it },
-                    onCreate = { room.createRoom(relayUrl, activeVideoId) },
-                    onJoin = { room.joinRoom(relayUrl, codeInput) },
+                    onSeekBack = { room.requestSeekBy(-15_000L) },
+                    onSeekForward = { room.requestSeekBy(15_000L) },
+                    onSyncNow = { room.requestSeekTo(app.connection.position()) },
+                    onAcceptSeek = { room.respondToSeek(it, accepted = true) },
+                    onRejectSeek = { room.respondToSeek(it, accepted = false) },
+                    onLeave = room::leave,
                 )
+            } else {
+                ConnectingCard()
             }
-            state.status?.let { message -> SheetNote(message, modifier = Modifier.padding(top = 4.dp)) }
-            state.error?.let { message ->
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = DestructiveRed,
-                    modifier = Modifier.padding(horizontal = SHEET_GUTTER, vertical = 6.dp),
-                )
-            }
-            if (state.loadingVideo) {
-                Row(
-                    modifier = Modifier.padding(horizontal = SHEET_GUTTER, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ActivityIndicator(size = 18.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(text = "Loading host video…", style = MaterialTheme.typography.bodyMedium, color = quietInk())
-                }
+            else -> LobbyContent(
+                activeVideoTitle = currentVideo?.title,
+                hasVideo = !activeVideoId.isNullOrBlank(),
+                codeInput = codeInput,
+                onCodeChange = { next ->
+                    codeInput = next.uppercase().filter { it.isLetterOrDigit() }.take(WatchRoomClient.ROOM_CODE_LENGTH)
+                },
+                onCreate = { room.createRoom(WatchRoomClient.DEFAULT_RELAY_URL, activeVideoId) },
+                onJoin = { room.joinRoom(WatchRoomClient.DEFAULT_RELAY_URL, codeInput) },
+            )
+        }
+        state.status?.let { message -> SheetNote(message, modifier = Modifier.padding(top = 4.dp)) }
+        state.error?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DestructiveRed,
+                modifier = Modifier.padding(horizontal = SHEET_GUTTER, vertical = 6.dp),
+            )
+        }
+        if (state.loadingVideo) {
+            Row(
+                modifier = Modifier.padding(horizontal = SHEET_GUTTER, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ActivityIndicator(size = 18.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(text = "Loading host video…", style = MaterialTheme.typography.bodyMedium, color = quietInk())
             }
         }
-        FloatingTopBar(
-            onBack = {
-                room.leave()
-                app.back()
-            },
-            title = "Watch together",
-            showTitle = true,
-        )
     }
 }
 
@@ -163,10 +144,6 @@ private fun LobbyContent(
     hasVideo: Boolean,
     codeInput: String,
     onCodeChange: (String) -> Unit,
-    advancedOpen: Boolean,
-    onToggleAdvanced: () -> Unit,
-    relayUrl: String,
-    onRelayUrlChange: (String) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
 ) {
@@ -207,36 +184,6 @@ private fun LobbyContent(
                 size = PillSize.Large,
                 enabled = codeInput.length == WatchRoomClient.ROOM_CODE_LENGTH,
             )
-        }
-    }
-    SettingsGroup(header = "Advanced") {
-        SettingsRow(
-            title = "Relay server",
-            subtitle = when {
-                advancedOpen -> null
-                relayUrl.isBlank() -> "Not configured"
-                else -> relayUrl
-            },
-            chevron = !advancedOpen,
-            onClick = onToggleAdvanced,
-        )
-        if (advancedOpen) {
-            RowDivider(inset = false)
-            Column(Modifier.padding(16.dp)) {
-                SettingsInputField(
-                    label = "WebSocket relay URL (wss://)",
-                    value = relayUrl,
-                    onChange = onRelayUrlChange,
-                    placeholder = "wss://your-worker.workers.dev",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Point this at your deployed Cloudflare Worker relay.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = quietInk(),
-                )
-            }
         }
     }
 }

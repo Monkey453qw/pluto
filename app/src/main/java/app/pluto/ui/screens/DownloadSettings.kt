@@ -3,15 +3,25 @@ package app.pluto.ui.screens
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.pluto.download.DownloadManager
+import app.pluto.download.DownloadStatus
 import app.pluto.ui.components.SheetActions
 import app.pluto.ui.components.SheetRow
-import app.pluto.download.DownloadManager
+import app.pluto.ui.i18n.Text
 
 @Composable
 internal fun DownloadsSettings(p: SettingsPage) {
     val context = LocalContext.current
+    val statuses by p.graph.downloads.statuses.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
@@ -31,4 +41,21 @@ internal fun DownloadsSettings(p: SettingsPage) {
     if (p.s.downloadFolder.isNotBlank()) {
         SheetActions(listOf("Use default folder" to { p.set { it.copy(downloadFolder = "", downloadFolderName = "") } }))
     }
+    if (statuses.isNotEmpty()) {
+        Column(Modifier.padding(top = 16.dp)) {
+            Text("Recent downloads", style = MaterialTheme.typography.titleSmall)
+            statuses.values.forEach { st ->
+                SheetRow(st.title, onClick = { }, detail = downloadLine(st))
+            }
+            SheetActions(listOf("Clear finished" to { p.graph.downloads.clearFinished() }))
+        }
+    }
+}
+
+private fun downloadLine(st: DownloadStatus): String = when (st.state) {
+    DownloadStatus.State.QUEUED -> "Waiting to start"
+    DownloadStatus.State.RUNNING -> "Downloading ${st.progress}%"
+    DownloadStatus.State.SAVING -> "Saving file"
+    DownloadStatus.State.DONE -> "Saved to Downloads"
+    DownloadStatus.State.FAILED -> st.message ?: "Download failed"
 }
