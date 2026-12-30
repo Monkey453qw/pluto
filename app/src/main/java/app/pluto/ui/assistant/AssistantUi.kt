@@ -3,6 +3,7 @@ package app.pluto.ui.assistant
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -288,6 +289,30 @@ fun PlutoAssistantDockButton(
     }
 }
 
+private fun panelScaleSpec(open: Boolean, reduceMotion: Boolean): FiniteAnimationSpec<Float> = when {
+    reduceMotion -> tween(durationMillis = 180, easing = LinearEasing)
+    open -> tween(durationMillis = 340, delayMillis = 60, easing = OpenPanelEasing)
+    else -> tween(durationMillis = 240, delayMillis = 40, easing = ClosePanelEasing)
+}
+
+private fun panelShellAlphaSpec(open: Boolean, reduceMotion: Boolean): FiniteAnimationSpec<Float> = when {
+    reduceMotion -> tween(durationMillis = 180, easing = LinearEasing)
+    open -> tween(durationMillis = 90, delayMillis = 60, easing = LinearEasing)
+    else -> tween(durationMillis = 100, delayMillis = 180, easing = LinearEasing)
+}
+
+private fun panelContentAlphaSpec(open: Boolean, reduceMotion: Boolean): FiniteAnimationSpec<Float> = when {
+    reduceMotion -> tween(durationMillis = 160, easing = LinearEasing)
+    open -> tween(durationMillis = 180, delayMillis = 180, easing = ContentFadeEasing)
+    else -> tween(durationMillis = 110, delayMillis = 0, easing = LinearEasing)
+}
+
+private fun panelContentOffsetSpec(open: Boolean, reduceMotion: Boolean): FiniteAnimationSpec<Dp> = when {
+    reduceMotion -> tween(durationMillis = 1)
+    open -> tween(durationMillis = 180, delayMillis = 180, easing = OpenPanelEasing)
+    else -> tween(durationMillis = 110, delayMillis = 0, easing = ClosePanelEasing)
+}
+
 /**
  * 400ms open / 280ms close liquid-glass panel container anchored to the dock icon.
  * Apply Pluto's constant-radius liquid-glass modifier to [panelSurfaceModifier]
@@ -306,11 +331,7 @@ fun PlutoAssistantPanelHost(
     val transition = updateTransition(targetState = expanded, label = "PlutoAssistantPanel")
 
     val shellScale by transition.animateFloat(
-        transitionSpec = {
-            if (reduceMotion) tween(durationMillis = 180, easing = LinearEasing)
-            else if (targetState) tween(durationMillis = 340, delayMillis = 60, easing = OpenPanelEasing)
-            else tween(durationMillis = 240, delayMillis = 40, easing = ClosePanelEasing)
-        },
+        transitionSpec = { panelScaleSpec(targetState, reduceMotion) },
         label = "shellScale"
     ) { isOpen ->
         when {
@@ -321,29 +342,17 @@ fun PlutoAssistantPanelHost(
     }
 
     val shellAlpha by transition.animateFloat(
-        transitionSpec = {
-            if (reduceMotion) tween(durationMillis = 180, easing = LinearEasing)
-            else if (targetState) tween(durationMillis = 90, delayMillis = 60, easing = LinearEasing)
-            else tween(durationMillis = 100, delayMillis = 180, easing = LinearEasing)
-        },
+        transitionSpec = { panelShellAlphaSpec(targetState, reduceMotion) },
         label = "shellAlpha"
     ) { isOpen -> if (isOpen) 1f else 0f }
 
     val contentAlpha by transition.animateFloat(
-        transitionSpec = {
-            if (reduceMotion) tween(durationMillis = 160, easing = LinearEasing)
-            else if (targetState) tween(durationMillis = 180, delayMillis = 180, easing = ContentFadeEasing)
-            else tween(durationMillis = 110, delayMillis = 0, easing = LinearEasing)
-        },
+        transitionSpec = { panelContentAlphaSpec(targetState, reduceMotion) },
         label = "contentAlpha"
     ) { isOpen -> if (isOpen) 1f else 0f }
 
     val contentOffset by transition.animateDp(
-        transitionSpec = {
-            if (reduceMotion) tween(durationMillis = 1)
-            else if (targetState) tween(durationMillis = 180, delayMillis = 180, easing = OpenPanelEasing)
-            else tween(durationMillis = 110, delayMillis = 0, easing = ClosePanelEasing)
-        },
+        transitionSpec = { panelContentOffsetSpec(targetState, reduceMotion) },
         label = "contentOffset"
     ) { isOpen -> if (isOpen || reduceMotion) 0.dp else 10.dp }
 
