@@ -1,6 +1,7 @@
 package app.pluto.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * The AI assistant's API key, sealed with [SecretBox] so a copy of the app's files can't read it.
@@ -18,10 +19,10 @@ class AssistantKeys(context: Context) {
     fun save(key: String) {
         if (key.isBlank()) return clear()
         val sealed = runCatching { box.seal(key.trim()) }.getOrNull() ?: return
-        prefs.edit().putString(KEY, sealed).apply()
+        prefs.edit { putString(KEY, sealed) }
     }
 
-    fun clear() = prefs.edit().remove(KEY).apply()
+    fun clear() = prefs.edit { remove(KEY) }
 
     fun hasKey(): Boolean = prefs.contains(KEY)
 
