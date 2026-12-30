@@ -605,7 +605,7 @@ class PlaybackService : MediaLibraryService() {
     private fun updateButtons() {
         if (!::session.isInitialized) return
         val liked = player.currentMediaItem?.mediaId?.let { applicationContext.graph.library.isLiked(it) } == true
-        session.setMediaButtonPreferences(NotificationButtons.buttons(this, liked, queue.audioOnly.value))
+        session.setMediaButtonPreferences(NotificationButtons.buttons(liked, queue.audioOnly.value))
     }
 
     // ---- session callback ----------------------------------------------------------------

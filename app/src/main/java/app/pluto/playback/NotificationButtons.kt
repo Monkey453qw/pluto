@@ -1,6 +1,5 @@
 package app.pluto.playback
 
-import android.content.Context
 import android.os.Bundle
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
@@ -20,7 +19,7 @@ internal object NotificationButtons {
             .add(SessionCommand(ACTION_AUDIO_ONLY, Bundle.EMPTY))
 
     /** The buttons shown on the notification, in order. */
-    fun buttons(context: Context, liked: Boolean, audioOnly: Boolean): ImmutableList<CommandButton> {
+    fun buttons(liked: Boolean, audioOnly: Boolean): ImmutableList<CommandButton> {
         val like = CommandButton.Builder(if (liked) CommandButton.ICON_THUMB_UP_FILLED else CommandButton.ICON_THUMB_UP_UNFILLED)
             .setDisplayName(if (liked) "Remove like" else "Like")
             .setSessionCommand(SessionCommand(ACTION_LIKE, Bundle.EMPTY))
