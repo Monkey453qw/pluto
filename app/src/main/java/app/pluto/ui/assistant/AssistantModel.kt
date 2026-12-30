@@ -230,7 +230,7 @@ class AssistantModel(private val app: AppState) {
     private fun openAiRequest(provider: AssistantProvider, model: String, key: String, system: String, messages: List<Pair<String, String>>): Request {
         val all = JSONArray().put(JSONObject().put("role", "system").put("content", system))
         messages.forEach { (role, text) -> all.put(JSONObject().put("role", role).put("content", text)) }
-        val body = JSONObject().put("model", model).put("messages", all).put("temperature", 0.4).toString()
+        val body = JSONObject().put("model", model).put("messages", all).put("temperature", 0.4).put("max_tokens", 700).toString()
         return Request.Builder()
             .url("${provider.baseUrl}/chat/completions")
             .header("Authorization", "Bearer $key")
@@ -338,8 +338,8 @@ class AssistantModel(private val app: AppState) {
         val text = buildString {
             cues.forEach { cue ->
                 val line = "${clock(cue.startMs)} ${cue.text.replace('\n', ' ').trim()}"
-                if (length + line.length > 28_000) {
-                    appendLine("(Transcript shortened; ask about an earlier moment to find it.)")
+                if (length + line.length > 6_000) {
+                    appendLine("(Transcript shortened to fit the request. Ask about a specific moment.)")
                     return@buildString
                 }
                 appendLine(line)
