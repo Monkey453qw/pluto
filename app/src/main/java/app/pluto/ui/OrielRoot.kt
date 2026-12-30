@@ -409,10 +409,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                 if (app.quickTour) QuickTourSheet(app)
                 if (app.stylePick) VisualStyleSheet(app)
                 if (app.watchTogether) {
-                    WatchTogetherSheet(app.watchTogetherVideoId) {
-                        app.watchTogether = false
-                        app.watchTogetherVideoId = null
-                    }
+                    WatchTogetherSheet(app.watchTogetherVideoId) { app.closeWatchTogether() }
                 }
                 if (app.inbox) InboxSheet(app)
                 if (app.addAccount) AddAccountSheet(app)

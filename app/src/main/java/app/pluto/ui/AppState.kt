@@ -46,6 +46,7 @@ import app.pluto.ui.screens.ShortsStandby
 import app.pluto.ui.theme.TapOrigin
 import app.pluto.ui.theme.VideoOrigin
 import app.pluto.util.ReportKind
+import app.pluto.watchtogether.WatchRoomState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +81,8 @@ class AppState(
     val sheet = PlayerSheetState(scope)
     val dock = DockState()
     val watch = WatchModel(graph, connection, scope)
+    /** One room for the whole app: closing the Watch together window keeps the room connected. */
+    val watchRoom: WatchRoomState by lazy { WatchRoomState(graph, connection) }
     /** True while the Shorts player is actually playing, so the window can keep the screen on. */
     val shortsPlaying = MutableStateFlow(false)
 
@@ -337,6 +340,13 @@ class AppState(
     fun openWatchTogether(videoId: String? = null) {
         watchTogetherVideoId = videoId
         watchTogether = true
+    }
+
+    /** Closes the Watch together window; an active room keeps running in the background. */
+    fun closeWatchTogether() {
+        if (watchRoom.state.value.inRoom) notice("Watch together stays connected")
+        watchTogether = false
+        watchTogetherVideoId = null
     }
 
     /**

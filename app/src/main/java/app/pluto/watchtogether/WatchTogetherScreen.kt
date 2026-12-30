@@ -17,11 +17,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,14 +55,11 @@ import java.util.Locale
 @Composable
 fun WatchTogetherSheet(initialVideoId: String? = null, onDismiss: () -> Unit) {
     val app = LocalAppState.current
-    val room = remember(app.graph, app.connection) { WatchRoomState(app.graph, app.connection) }
+    val room = app.watchRoom
     val state by room.state.collectAsState()
     val currentVideo by app.connection.current.collectAsState()
     val activeVideoId = initialVideoId ?: currentVideo?.id
     var codeInput by rememberSaveable { mutableStateOf("") }
-    DisposableEffect(room) {
-        onDispose { room.dispose() }
-    }
     OrielSheet(onDismiss) {
         val close = LocalSheetClose.current
         SheetTitle("Watch together", onBack = { close { onDismiss() } })
@@ -100,6 +95,9 @@ fun WatchTogetherSheet(initialVideoId: String? = null, onDismiss: () -> Unit) {
                 onCreate = { room.createRoom(WatchRoomClient.DEFAULT_RELAY_URL, activeVideoId) },
                 onJoin = { room.joinRoom(WatchRoomClient.DEFAULT_RELAY_URL, codeInput) },
             )
+        }
+        if (state.inRoom) {
+            SheetNote("The room stays connected when you close this window. Playback keeps syncing.", modifier = Modifier.padding(top = 4.dp))
         }
         state.status?.let { message -> SheetNote(message, modifier = Modifier.padding(top = 4.dp)) }
         state.error?.let { message ->
