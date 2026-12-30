@@ -16,6 +16,7 @@ import androidx.work.Data
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import app.pluto.core.stream.ResolvedStream
+import app.pluto.core.stream.SabrReader
 import app.pluto.core.stream.StreamQuality
 import app.pluto.core.stream.StreamRequest
 import app.pluto.graph
@@ -25,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -74,11 +76,10 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         val videoId = input.videoId
         val title = input.title
         val height = input.height
-        val audioQuality = input.audioQuality
         val treeUri = input.treeUri
         val downloads = appContext.graph.downloads
         safeForeground(input, AppLocale.text("Preparing download"), 0)
-        val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
+        val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, input.audioQuality, height))
         check(!stream.isHls) { "Live streams cannot be downloaded" }
         val videoUrl = stream.video?.url
         if (height != null) checkNotNull(videoUrl) { "No video stream for this video" }
@@ -103,8 +104,9 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
                 }
             }
         }
-        fetch(input, stream, video = false, checkNotNull(stream.url), audioFile, onBytes)
-        if (videoFile != null) fetch(input, stream, video = true, checkNotNull(videoUrl), videoFile, onBytes)
+        val transfer = Transfer(input, stream, onBytes)
+        transfer.fetch(video = false, url = checkNotNull(stream.url), target = audioFile)
+        if (videoFile != null) transfer.fetch(video = true, url = checkNotNull(videoUrl), target = videoFile)
         safeForeground(input, AppLocale.text("Saving file"), 99)
         report(downloads, input, DownloadStatus.State.SAVING, 99)
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(140).ifEmpty { videoId }
@@ -127,149 +129,130 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         return (if (video) stream.video?.contentLength else stream.contentLength)?.takeIf { it > 0 } ?: 0L
     }
 
-    private fun report(downloads: app.pluto.download.DownloadManager, input: DownloadInput, state: DownloadStatus.State, progress: Int, message: String? = null) {
+    private fun report(downloads: DownloadManager, input: DownloadInput, state: DownloadStatus.State, progress: Int, message: String? = null) {
         runCatching { downloads.report(input.videoId, DownloadStatus(input.title, progress, state, message)) }
     }
 
     private fun progressLabel(video: Boolean): String =
         AppLocale.text(if (video) "Downloading video" else "Downloading audio")
 
-    /** Waits while the user has paused this download. Throws when the work is stopped. */
-    private suspend fun waitWhilePaused(input: DownloadInput, downloads: app.pluto.download.DownloadManager) {
-        var announced = false
-        while (downloads.isPaused(input.videoId)) {
-            if (isStopped) throw CancellationException("Cancelled")
-            if (!announced) {
-                announced = true
-                safeForeground(input, AppLocale.text("Download paused"), 0)
-            }
-            delay(300)
-        }
-    }
-
-    private suspend fun fetch(
-        input: DownloadInput,
-        stream: ResolvedStream,
-        video: Boolean,
-        url: String,
-        target: File,
-        onBytes: suspend (Long) -> Unit,
-    ) {
-        val downloads = appContext.graph.downloads
-        if (url.startsWith("sabr://")) {
-            fetchSabr(input, stream, video, url, target, onBytes)
-            return
-        }
-        fetchChunked(input, url, stream.headers, target, onBytes, downloads)
-    }
-
-    /** Reads a `sabr://` name as a file through the resolver's SABR reader. */
-    private suspend fun fetchSabr(
-        input: DownloadInput,
-        stream: ResolvedStream,
-        video: Boolean,
-        url: String,
-        target: File,
-        onBytes: suspend (Long) -> Unit,
-    ) {
-        val downloads = appContext.graph.downloads
-        val bootstrap = (if (video) stream.sabrVideo else stream.sabrAudio) ?: error("No SABR format")
-        val reader = appContext.graph.resolver.sabr.open(url, bootstrap, video, 0, null)
-        try {
-            FileOutputStream(target).use { output ->
-                val buffer = ByteArray(256 * 1024)
-                while (true) {
-                    waitWhilePaused(input, downloads)
-                    check(!isStopped) { "Cancelled" }
-                    val read = reader.read(buffer, 0, buffer.size)
-                    if (read < 0) break
-                    if (read == 0) continue
-                    output.write(buffer, 0, read)
-                    onBytes(read.toLong())
-                }
-            }
-        } finally {
-            runCatching { reader.close() }
-        }
-    }
+    private data class Outcome(val read: Long, val total: Long?, val done: Boolean)
 
     /**
-     * Downloads a googlevideo URL as bounded range requests, the same way playback does.
-     * Open-ended reads are throttled by googlevideo to about real time; bounded chunks run at line speed.
+     * Moves bytes for one download. googlevideo throttles long open-ended reads to about real time,
+     * so plain links are read as bounded range chunks, the way playback does. SABR formats are read
+     * through the resolver's SABR reader.
      */
-    private suspend fun fetchChunked(
-        input: DownloadInput,
-        url: String,
-        headers: Map<String, String>,
-        target: File,
-        onBytes: suspend (Long) -> Unit,
-        downloads: app.pluto.download.DownloadManager,
+    private inner class Transfer(
+        private val input: DownloadInput,
+        private val stream: ResolvedStream,
+        private val onBytes: suspend (Long) -> Unit,
     ) {
-        var position = 0L
-        var total: Long? = null
-        FileOutputStream(target).use { output ->
-            while (true) {
-                waitWhilePaused(input, downloads)
-                check(!isStopped) { "Cancelled" }
-                val start = position
-                val end = start + CHUNK - 1
-                val request = Request.Builder().url(url).apply {
-                    headers.forEach { (k, v) -> header(k, v) }
-                    header("Range", "bytes=$start-$end")
-                }.build()
-                var attempt = 0
-                var finished = false
-                while (true) {
-                    appContext.graph.okHttp.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) {
-                            val retry = response.code in RETRY_CODES && attempt < MAX_RETRIES
-                            if (retry) {
-                                attempt++
-                                delay(1200L * attempt)
-                                return@use
-                            }
-                            error(if (response.code == 403) "YouTube refused the video link. Try again." else "Download failed (${response.code})")
-                        }
-                        val body = response.body ?: error("Empty download")
-                        val partial = response.code == 206
-                        if (!partial && start > 0L) error("YouTube refused the range request")
-                        if (!partial) total = body.contentLength().takeIf { it > 0 }
-                        if (partial) parseTotal(response.header("Content-Range"))?.let { total = it }
-                        val limit = if (partial) CHUNK else Long.MAX_VALUE
-                        var readInChunk = 0L
-                        body.byteStream().use { inStream -> readInChunk = copyChunk(input, inStream, output, limit, onBytes, downloads) }
-                        position += readInChunk
-                        if (!partial || position >= (total ?: Long.MAX_VALUE) || readInChunk < CHUNK) finished = true
-                    }
-                    break
+        private val downloads get() = appContext.graph.downloads
+
+        suspend fun fetch(video: Boolean, url: String, target: File) {
+            if (url.startsWith("sabr://")) fetchSabr(video, url, target) else fetchChunked(url, stream.headers, target)
+        }
+
+        /** Waits while the user has paused this download. Throws when the work is stopped. */
+        private suspend fun waitWhilePaused() {
+            var announced = false
+            while (downloads.isPaused(input.videoId)) {
+                if (isStopped) throw CancellationException("Cancelled")
+                if (!announced) {
+                    announced = true
+                    safeForeground(input, AppLocale.text("Download paused"), 0)
                 }
-                if (finished) break
+                delay(300)
             }
         }
-    }
 
-    private suspend fun copyChunk(
-        input: DownloadInput,
-        stream: InputStream,
-        output: FileOutputStream,
-        limit: Long,
-        onBytes: suspend (Long) -> Unit,
-        downloads: app.pluto.download.DownloadManager,
-    ): Long {
-        val buffer = ByteArray(256 * 1024)
-        var written = 0L
-        while (written < limit) {
-            waitWhilePaused(input, downloads)
-            check(!isStopped) { "Cancelled" }
-            val want = minOf(buffer.size.toLong(), limit - written).toInt()
-            val read = stream.read(buffer, 0, want)
-            if (read < 0) break
-            if (read == 0) continue
-            output.write(buffer, 0, read)
-            written += read
-            onBytes(read.toLong())
+        private suspend fun fetchSabr(video: Boolean, url: String, target: File) {
+            val bootstrap = (if (video) stream.sabrVideo else stream.sabrAudio) ?: error("No SABR format")
+            val reader = appContext.graph.resolver.sabr.open(url, bootstrap, video, 0, null)
+            try {
+                FileOutputStream(target).use { output -> copySabr(reader, output) }
+            } finally {
+                runCatching { reader.close() }
+            }
         }
-        return written
+
+        private suspend fun copySabr(reader: SabrReader, output: FileOutputStream) {
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                waitWhilePaused()
+                check(!isStopped) { "Cancelled" }
+                val read = reader.read(buffer, 0, buffer.size)
+                if (read < 0) return
+                if (read == 0) continue
+                output.write(buffer, 0, read)
+                onBytes(read.toLong())
+            }
+        }
+
+        private suspend fun fetchChunked(url: String, headers: Map<String, String>, target: File) {
+            var position = 0L
+            var total: Long? = null
+            FileOutputStream(target).use { output ->
+                while (total == null || position < total) {
+                    waitWhilePaused()
+                    check(!isStopped) { "Cancelled" }
+                    val outcome = fetchRange(url, headers, position, output)
+                    total = outcome.total ?: total
+                    position += outcome.read
+                    if (outcome.done || outcome.read == 0L) return@use
+                }
+            }
+        }
+
+        private suspend fun fetchRange(url: String, headers: Map<String, String>, start: Long, output: FileOutputStream): Outcome {
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (k, v) -> header(k, v) }
+                header("Range", "bytes=$start-${start + CHUNK - 1}")
+            }.build()
+            var attempt = 0
+            while (true) {
+                val refusal: Int?
+                appContext.graph.okHttp.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) return readResponse(response, start, output)
+                    refusal = response.code
+                }
+                if (refusal !in RETRY_CODES || attempt >= MAX_RETRIES) {
+                    error(if (refusal == 403) "YouTube refused the video link. Try again." else "Download failed ($refusal)")
+                }
+                attempt++
+                delay(1200L * attempt)
+            }
+        }
+
+        private suspend fun readResponse(response: Response, start: Long, output: FileOutputStream): Outcome {
+            val body = response.body ?: error("Empty download")
+            val partial = response.code == 206
+            if (!partial && start > 0L) error("YouTube refused the range request")
+            val total = if (partial) parseTotal(response.header("Content-Range")) else body.contentLength().takeIf { it > 0 }
+            val limit = if (partial) CHUNK else Long.MAX_VALUE
+            val read = body.byteStream().use { copyChunk(it, output, limit) }
+            val fileTotal = total?.let { if (partial) it else start + it }
+            val done = !partial || read < CHUNK || (fileTotal != null && start + read >= fileTotal)
+            return Outcome(read, fileTotal, done)
+        }
+
+        private suspend fun copyChunk(streamIn: InputStream, output: FileOutputStream, limit: Long): Long {
+            val buffer = ByteArray(256 * 1024)
+            var written = 0L
+            while (written < limit) {
+                waitWhilePaused()
+                check(!isStopped) { "Cancelled" }
+                val want = minOf(buffer.size.toLong(), limit - written).toInt()
+                val read = streamIn.read(buffer, 0, want)
+                if (read < 0) break
+                if (read == 0) continue
+                output.write(buffer, 0, read)
+                written += read
+                onBytes(read.toLong())
+            }
+            return written
+        }
     }
 
     private fun parseTotal(range: String?): Long? {
