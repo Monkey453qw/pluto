@@ -102,7 +102,7 @@ fun SettingsSectionScreen(name: String?) {
                 else -> HubAccount("Sign in with Google", "Sync likes, subscriptions and playlists", null, onClick = { app.signIn() }) { GlyphDisc(OrielIcons.You, 54.dp) }
             }
         }
-        item(key = "tiles") { SettingsHub(s, recent, bellSummary(rules).takeIf { signedIn }, { section = it }, { app.openWatchTogether() }) }
+        item(key = "tiles") { SettingsHub(s, recent, bellSummary(rules).takeIf { signedIn }, onWatchTogether = { app.openWatchTogether() }) { section = it } }
         item(key = "oriel") {
             val links = listOf<Pair<String, () -> Unit>>(
                 "Report a problem" to { app.reportProblem() },

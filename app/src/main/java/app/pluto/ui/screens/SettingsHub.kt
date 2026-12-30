@@ -111,8 +111,8 @@ internal fun SettingsHub(
     s: SettingsState,
     recent: List<Video>,
     bells: String?,
-    open: (SettingsSection) -> Unit,
     onWatchTogether: () -> Unit = {},
+    open: (SettingsSection) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.padding(horizontal = FEED_GAP), verticalArrangement = Arrangement.spacedBy(FEED_GAP)) {
