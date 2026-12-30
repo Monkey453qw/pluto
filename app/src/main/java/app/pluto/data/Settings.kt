@@ -46,6 +46,10 @@ enum class Transport(val label: String, val detail: String, val protocol: Stream
 @Serializable
 enum class FeedLayout(val label: String) { @SerialName("LARGE") LARGE("Large"), @SerialName("MIXED") MIXED("Mixed"), @SerialName("COMPACT") COMPACT("Compact") }
 
+/** Home's arrangement: Pluto's mix of wide and paired cards, or YouTube's one large card per row. */
+@Serializable
+enum class HomeLayout(val label: String) { @SerialName("PLUTO") PLUTO("Pluto"), @SerialName("YOUTUBE") YOUTUBE("YouTube") }
+
 /** A button that can sit on the video controls, in portrait and in fullscreen. */
 @Serializable
 enum class PlayerButton(val label: String) {
@@ -166,6 +170,10 @@ data class SettingsState(
     val lastQualityHeight: Int? = null,
     // Start videos in the language they were made in, not YouTube's dub (often a machine one) in the app's language.
     val preferOriginalAudio: Boolean = true,
+    // AI assistant (off until the person adds a provider key in Settings > Pluto)
+    val aiEnabled: Boolean = false,
+    val aiProvider: String = "OpenAI",
+    val aiModel: String = "gpt-4o-mini",
     // Community extras
     val sponsorBlock: Boolean = true,
     val sponsorCategories: Set<String> = SponsorBlock.DEFAULT_CATEGORIES,
@@ -189,6 +197,9 @@ data class SettingsState(
     // Dark pages in pure black; off, a near-black that glass and panes lift off more gently.
     val trueBlack: Boolean = true,
     val feedLayout: FeedLayout = FeedLayout.MIXED,
+    val homeLayout: HomeLayout = HomeLayout.PLUTO,
+    /** Shorts on Home; off hides their shelf there, while Search and subscriptions keep them. */
+    val homeShorts: Boolean = true,
     /** Show playlists in Home suggestions; off, they still show in search. */
     val homePlaylists: Boolean = true,
     val liquidGlass: Boolean = true,

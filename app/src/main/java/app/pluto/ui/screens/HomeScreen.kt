@@ -51,7 +51,9 @@ import app.pluto.core.YouTube
 import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.Chip
 import app.pluto.core.model.Feed
+import app.pluto.data.FeedLayout
 import app.pluto.data.HomeComposer
+import app.pluto.data.HomeLayout
 import app.pluto.data.IncognitoMode
 import app.pluto.ui.LocalAppState
 import app.pluto.ui.LocalWindowLayout
@@ -127,7 +129,9 @@ fun HomeScreen() {
     var selected by model::selectedChip
     val baseChips = model.baseChips.ifEmpty { state.feed?.takeIf { selected == null }?.chips.orEmpty() }
     val bannerDismissed by graph.settings.state.collectSlice { it.signInBannerDismissed }
-    val shownFeed = homeShownFeed(state.feed)
+    val homeShorts by graph.settings.state.collectSlice { it.homeShorts }
+    val homeLayout by graph.settings.state.collectSlice { it.homeLayout }
+    val shownFeed = homeShownFeed(state.feed, homeShorts)
     val layout = LocalWindowLayout.current
     val columns = layout.masonryColumns(PageWidth.Feed)
     // On a tablet the whole feed is one masonry item, so its footer coming into view is the near-end signal.
@@ -160,7 +164,7 @@ fun HomeScreen() {
     }
 
     val feedLayout by graph.settings.state.collectSlice { it.feedLayout }
-    val mosaic = remember(model) { Mosaic(feedLayout) }
+    val mosaic = remember(model, homeLayout, feedLayout) { Mosaic(if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout) }
 
     fun retry() {
         val chip = chips.firstOrNull { it.selected && it.title == selected }
@@ -228,12 +232,17 @@ fun HomeScreen() {
                     MessageState(shownFeed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
                 }
                 shownFeed != null -> {
-                    if (state.loading) cardSkeletons(5, columns, feedLayout) else if (layout.wide) {
+                    if (state.loading) cardSkeletons(5, columns, if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout)
+                    else if (layout.wide && homeLayout == HomeLayout.PLUTO) {
                         // A wide tablet, portrait or landscape: an irregular masonry of videos and posts,
                         // with Shorts kept in their own shelf at the same place as the phone's.
                         tabletHome(shownFeed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
                     } else {
-                        feedShelves(shownFeed, keyPrefix = "home", columns = columns, shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic)
+                        // YouTube's Home is one card after another; Pluto's own keeps its mixed rows.
+                        feedShelves(
+                            shownFeed, keyPrefix = "home", columns = if (homeLayout == HomeLayout.YOUTUBE) 1 else columns,
+                            shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic,
+                        )
                     }
                 }
             }
@@ -317,7 +326,12 @@ private fun IncognitoBadge() {
 
 /** Home's feed without playlists when the setting is off; the setting changes it at once. */
 @Composable
-private fun homeShownFeed(feed: Feed?): Feed? {
+private fun homeShownFeed(feed: Feed?, showShorts: Boolean): Feed? {
     val showPlaylists by LocalAppState.current.graph.settings.state.collectSlice { it.homePlaylists }
-    return remember(feed, showPlaylists) { if (feed == null || showPlaylists) feed else HomeComposer.dropPlaylists(feed) }
+    return remember(feed, showPlaylists, showShorts) {
+        if (feed == null) return@remember feed
+        var shown = if (showPlaylists) feed else HomeComposer.dropPlaylists(feed)
+        if (!showShorts) shown = HomeComposer.dropShorts(shown)
+        shown
+    }
 }

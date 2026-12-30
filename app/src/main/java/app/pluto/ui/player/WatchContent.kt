@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import app.pluto.ui.assistant.AssistantPanel
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -238,6 +239,7 @@ private fun BoxScope.WatchPrimaryPanels(
     onCommentsClose: () -> Unit, onAboutClose: () -> Unit, onTranscriptOpen: () -> Unit, onTranscriptClose: () -> Unit,
     onChatOpen: () -> Unit, onChatClose: () -> Unit,
 ) {
+    val settings by app.graph.settings.state.collectAsState()
     if (built > 1) WatchDock(
         app,
         video,
@@ -300,16 +302,12 @@ private fun BoxScope.WatchPrimaryPanels(
             list = transcriptList,
         )
     }
-    state.page?.chatToken?.let { token ->
-        ChatPanel(
-            app = app,
-            video = video,
-            token = token,
-            open = chatOpen,
-            morph = chatMorph,
-        ) {
-            onChatClose()
+    if (video.isLive) {
+        state.page?.chatToken?.let { token ->
+            ChatPanel(app, video, token, chatOpen, chatMorph, onChatClose)
         }
+    } else if (settings.aiEnabled) {
+        AssistantPanel(app, video, chatOpen, chatMorph, onChatClose)
     }
     if (split == null) CommentsPanel(app, video, commentsOpen, morph, onCommentsClose)
 }
@@ -489,7 +487,7 @@ private fun CommentsPanel(app: AppState, video: Video, open: Boolean, morph: Pan
 
 /** A panel over the page: liquid, out of the card [morph] says and back into it; otherwise up from below. */
 @Composable
-private fun PagePanel(
+internal fun PagePanel(
     title: String, count: String?, open: Boolean, morph: PanelMorph, list: LazyListState, onBack: () -> Unit, onClose: () -> Unit, content: @Composable () -> Unit,
 ) {
     // Not in fullscreen, where the panel is hidden and Back leaves it.

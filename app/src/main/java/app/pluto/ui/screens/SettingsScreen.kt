@@ -58,6 +58,7 @@ import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.rowLine
 import app.pluto.ui.navigation.LoginRoute
 import app.pluto.update.Updates
+import app.pluto.ui.assistant.AssistantSettings
 import java.util.Locale
 
 /** Settings' sheets, each opened from its tile. */
@@ -147,7 +148,7 @@ private fun ColumnScope.SettingsSheet(section: SettingsSection, page: SettingsPa
         SettingsSection.PHONE -> PhoneSettings(page, { go(SettingsSection.NEWS) }) { go(SettingsSection.COUNTRY) }
         SettingsSection.COUNTRY -> Countries(page) { go(SettingsSection.PHONE) }
         SettingsSection.LICENCES -> LICENCES.forEachIndexed { i, l -> LicenceRow(l, line = i > 0) }
-        SettingsSection.ABOUT -> AboutPluto(page.app) { go(SettingsSection.NEWS) }
+        SettingsSection.ABOUT -> AboutPluto(page) { go(SettingsSection.NEWS) }
         SettingsSection.NEWS -> WhatsNew(page.app)
         SettingsSection.NOTIFICATIONS -> NotificationSettings(page)
     }
@@ -163,7 +164,8 @@ private fun LicenceRow(l: Licensed, line: Boolean) = Row(Modifier.rowLine(line).
 }
 
 @Composable
-private fun AboutPluto(app: AppState, news: () -> Unit) {
+private fun AboutPluto(page: SettingsPage, news: () -> Unit) {
+    val app = page.app
     Row(Modifier.padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         AppMark(64.dp)
         Column(Modifier.padding(start = 16.dp)) {
@@ -174,6 +176,7 @@ private fun AboutPluto(app: AppState, news: () -> Unit) {
     }
     SheetNote("$COPYRIGHT. Free software under the GNU GPL v3; see Licences. Not affiliated with or endorsed by YouTube or Google.")
     SheetActions(listOf("What's new" to news, "Quick tour" to { app.quickTour = true }, "Source code" to { app.openExternally(SOURCE_URL) }, "Oriel source" to { app.openExternally(ORIEL_URL) }))
+    AssistantSettings(page)
 }
 
 /** The app's own icon, drawn from the launcher's layers. */

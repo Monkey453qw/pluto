@@ -49,12 +49,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.pluto.core.model.Comment
 import app.pluto.core.model.SortOption
 import app.pluto.ui.AlertAction
@@ -294,10 +292,6 @@ private val FACE = 34.dp
 private val FACE_GAP = 12.dp
 private val REPLY_INDENT = FACE + FACE_GAP
 
-/** Looser than the app's running text: a comment is read among others, over glass. */
-@Composable
-private fun commentStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp)
-
 /** The line from a comment down past its open replies, under its face. */
 @Composable
 private fun Modifier.thread(shown: Boolean, from: Dp): Modifier {
@@ -316,7 +310,7 @@ private fun CommentRow(comment: Comment, creator: String?, open: Boolean, taps: 
         Face(comment, FACE, taps)
         Column(Modifier.padding(start = FACE_GAP).weight(1f)) {
             Author(comment, taps)
-            LinkedText(comment.text, taps.text, Modifier.padding(top = 3.dp), style = commentStyle(), foldAt = 8)
+            CommentText(comment.text, taps.text, Modifier.padding(top = 3.dp))
             Reception(comment, creator, open, taps)
         }
     }
@@ -328,7 +322,7 @@ private fun ReplyRow(reply: Comment, creator: String?, taps: CommentTaps, modifi
         Face(reply, 24.dp, taps)
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
             Author(reply, taps)
-            LinkedText(reply.text, taps.text, Modifier.padding(top = 2.dp), style = commentStyle(), foldAt = 8)
+            CommentText(reply.text, taps.text, Modifier.padding(top = 2.dp))
             Reception(reply, creator, open = false, taps)
         }
     }

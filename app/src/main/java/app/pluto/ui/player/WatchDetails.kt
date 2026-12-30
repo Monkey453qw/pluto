@@ -46,6 +46,7 @@ import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.SkeletonLine
 import app.pluto.ui.components.SubscribePill
 import app.pluto.ui.components.VerifiedBadge
+import app.pluto.ui.assistant.PlutoAssistantGlyph
 import app.pluto.ui.theme.ArtworkPalette
 import app.pluto.ui.theme.CardPress
 import app.pluto.util.Format
@@ -112,20 +113,21 @@ internal fun WatchDock(
 ) {
     val liked = video.id in app.graph.library.likedIds.collectAsState().value
     val disliked = video.id in app.graph.library.dislikedIds.collectAsState().value
+    val settings by app.graph.settings.state.collectAsState()
     val actions = app.graph.actions
+    val dock = mutableListOf(
+        DockAction(OrielIcons.Like, "Like", state.page?.likeCount ?: state.votes?.likes?.let(Format::compact), liked, OrielIcons.Liked) { actions.toggleLike(video) },
+        DockAction(OrielIcons.Dislike, "Dislike", state.votes?.dislikes?.let(Format::compact), disliked, OrielIcons.Disliked) { actions.toggleDislike(video) },
+    )
+    when {
+        // Live videos keep only their live chat; the assistant never sits beside a live stream.
+        video.isLive -> dock += DockAction(OrielIcons.LiveChat, "Live chat", enabled = state.page?.chatToken != null, onClick = onChat)
+        settings.aiEnabled -> dock += DockAction(PlutoAssistantGlyph, "AI assistant", onClick = onChat)
+    }
+    dock += DockAction(OrielIcons.Save, "Save") { app.saveTarget = video }
+    dock += DockAction(OrielIcons.Share, "Share") { app.share(video) }
     ActionsDock(
-        listOf(
-            DockAction(OrielIcons.Like, "Like", state.page?.likeCount ?: state.votes?.likes?.let(Format::compact), liked, OrielIcons.Liked) { actions.toggleLike(video) },
-            DockAction(OrielIcons.Dislike, "Dislike", state.votes?.dislikes?.let(Format::compact), disliked, OrielIcons.Disliked) { actions.toggleDislike(video) },
-            DockAction(
-                OrielIcons.LiveChat,
-                "Live chat",
-                enabled = state.page?.chatToken != null,
-                onClick = onChat,
-            ),
-            DockAction(OrielIcons.Save, "Save") { app.saveTarget = video },
-            DockAction(OrielIcons.Share, "Share") { app.share(video) },
-        ),
+        dock,
         DockAction(OrielIcons.Comments, "Comments", state.page?.commentsCount, enabled = state.page?.hasComments == true, onClick = onComments),
         modifier,
     )

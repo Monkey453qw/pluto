@@ -1,6 +1,7 @@
 package app.pluto.core
 
 import app.pluto.core.model.Comment
+import app.pluto.core.model.Post
 import app.pluto.core.parse.CommentPages
 import app.pluto.core.parse.CommentRefused
 import kotlinx.serialization.json.add
@@ -63,6 +64,20 @@ suspend fun YouTube.deleteComment(comment: Comment) {
 /** Likes or unlikes [comment] as the signed-in account. */
 suspend fun YouTube.likeComment(comment: Comment, liked: Boolean) {
     val token = (if (liked) comment.likeToken else comment.unlikeToken) ?: throw CommentRefused(null)
+
+    CommentPages.checkTaken(
+        raw("comment/perform_comment_action") {
+            putJsonArray("actions") {
+                add(token)
+            }
+        },
+    )
+}
+
+
+/** Likes or unlikes a community [post] as the signed-in account. */
+suspend fun YouTube.likePost(post: Post, liked: Boolean) {
+    val token = (if (liked) post.likeAction else post.unlikeAction) ?: throw CommentRefused(null)
 
     CommentPages.checkTaken(
         raw("comment/perform_comment_action") {

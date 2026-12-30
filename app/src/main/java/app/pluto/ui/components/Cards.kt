@@ -33,7 +33,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +53,7 @@ import app.pluto.core.model.Channel
 import app.pluto.core.model.Playlist
 import app.pluto.core.model.Post
 import app.pluto.core.model.Video
+import app.pluto.core.likePost
 import app.pluto.ui.LocalAppState
 import app.pluto.ui.haptics.Haptic
 import app.pluto.ui.haptics.rememberHaptics
@@ -60,6 +64,7 @@ import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.OriginCapture
 import app.pluto.ui.theme.TilePress
 import app.pluto.util.Thumbnails
+import kotlinx.coroutines.launch
 
 /**
  * The cards' quieter line: who and when, "Channel · 2 days ago". The view count waits for
@@ -296,7 +301,7 @@ fun PostCard(post: Post, modifier: Modifier = Modifier, inset: Boolean = true) {
             post.publishedText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Spacer(Modifier.height(10.dp))
-        ExpandableText(post.title, style = MaterialTheme.typography.bodyLarge, collapsedLines = 6)
+        PostText(post.title)
         post.images.firstOrNull()?.let { url ->
             Spacer(Modifier.height(10.dp))
             RemoteImage(url, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp))
@@ -313,7 +318,46 @@ fun PostCard(post: Post, modifier: Modifier = Modifier, inset: Boolean = true) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(listOfNotNull(post.likesText?.let { "$it likes" }, post.commentsText?.let { "$it comments" }).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PostActions(post)
+    }
+}
+
+/** Likes, comments and sharing on a community post; the like goes to YouTube, the rest open or share. */
+@Composable
+private fun PostActions(post: Post) {
+    val app = LocalAppState.current
+    val scope = rememberCoroutineScope()
+    var liked by remember(post.id, post.liked) { mutableStateOf(post.liked) }
+    val canLike = post.likeAction != null || post.unlikeAction != null
+    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
+        Row(
+            Modifier.clickable(enabled = canLike, role = Role.Button) {
+                val next = !liked
+                liked = next
+                scope.launch {
+                    val ok = runCatching { app.graph.yt.likePost(post.copy(liked = liked), next) }.isSuccess
+                    if (!ok) liked = !next
+                }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (liked) OrielIcons.Liked else OrielIcons.Like, if (liked) "Unlike" else "Like",
+                tint = if (liked) MaterialTheme.colorScheme.primary else quietInk(), modifier = Modifier.size(18.dp),
+            )
+            post.likesText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = quietInk(), modifier = Modifier.padding(start = 5.dp)) }
+        }
+        Row(
+            Modifier.clickable(role = Role.Button) { app.openExternally("https://www.youtube.com/post/${post.id}") },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(OrielIcons.Comments, "Comments", tint = quietInk(), modifier = Modifier.size(18.dp))
+            post.commentsText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = quietInk(), modifier = Modifier.padding(start = 5.dp)) }
+        }
+        Row(Modifier.clickable(role = Role.Button) { app.share(post) }, verticalAlignment = Alignment.CenterVertically) {
+            Icon(OrielIcons.Share, "Share", tint = quietInk(), modifier = Modifier.size(18.dp))
+            Text("Share", style = MaterialTheme.typography.labelMedium, color = quietInk(), modifier = Modifier.padding(start = 5.dp))
+        }
     }
 }
 

@@ -53,6 +53,7 @@ import app.pluto.data.CaptionColor
 import app.pluto.data.CaptionLook
 import app.pluto.data.CaptionSize
 import app.pluto.data.AudioQuality
+import app.pluto.data.HomeLayout
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.remember
@@ -367,7 +368,12 @@ internal fun AppearanceSettings(p: SettingsPage) {
         detail = if (s.reduceAnimation) "Off with reduced motion" else "Controls stretch and settle like drops", enabled = !s.reduceAnimation,
     )
     SheetSwitch("Highest refresh rate", s.highRefreshRate, { v -> p.set { it.copy(highRefreshRate = v) } })
+    SheetChoice(
+        "Home layout", HomeLayout.entries, s.homeLayout, { it.label },
+        detail = "Pluto keeps its mixed feed. YouTube shows one large card per row in the same Pluto style.",
+    ) { v -> p.set { it.copy(homeLayout = v) } }
     SheetSwitch("Playlists in Home", s.homePlaylists, { v -> p.set { it.copy(homePlaylists = v) } }, detail = "Off hides them from Home suggestions. Search still shows them")
+    SheetSwitch("Shorts on Home", s.homeShorts, { v -> p.set { it.copy(homeShorts = v) } }, detail = "Off hides the Shorts shelf on Home. Search and subscriptions still show them")
 }
 
 /** A theme as a small picture of the app in it: a page, a card and a bar; System is Modifier.weight(1f) of each. */

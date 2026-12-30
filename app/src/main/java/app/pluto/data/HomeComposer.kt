@@ -242,6 +242,16 @@ class HomeComposer(private val yt: YouTube, private val library: ActiveLibrary) 
             return if (changed) feed.copy(shelves = shelves) else feed
         }
 
+        /** [feed] without its Shorts: the Home setting that keeps them out of the feed. */
+        fun dropShorts(feed: Feed): Feed {
+            var changed = false
+            val shelves = feed.shelves.mapNotNull { shelf ->
+                val kept = shelf.items.filter { it !is Video || !it.isShort }
+                if (kept.size == shelf.items.size) shelf else { changed = true; if (kept.isEmpty()) null else shelf.copy(items = kept) }
+            }
+            return if (changed) feed.copy(shelves = shelves) else feed
+        }
+
         /**
          * [feed] with each video listed once, where it first appears: YouTube repeats a video across
          * shelves and from one page of recommendations to the next.
