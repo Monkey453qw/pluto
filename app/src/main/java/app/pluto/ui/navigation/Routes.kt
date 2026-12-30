@@ -37,6 +37,8 @@ fun shortsAfter(tappedId: String, feed: List<String>, limit: Int = 60): List<Str
 /** Google's sign-in; [reauth] is the profile whose sign-in expired, when it's signing in again. */
 @Serializable data class LoginRoute(val reauth: String? = null)
 @Serializable data object QueueRoute
+/** Watch together: a room hosted from the video in [videoId], or joined by its code. */
+@Serializable data class WatchTogetherRoute(val videoId: String? = null)
 
 enum class Tab { HOME, SHORTS, SUBSCRIPTIONS, YOU }
 
@@ -80,6 +82,7 @@ fun NavBackStackEntry.isRoute(route: Any): Boolean {
         is ChannelRoute -> toRoute<ChannelRoute>() == route
         is PlaylistRoute -> toRoute<PlaylistRoute>() == route
         is LocalPlaylistRoute -> toRoute<LocalPlaylistRoute>() == route
+        is WatchTogetherRoute -> toRoute<WatchTogetherRoute>() == route
         is TopicRoute -> toRoute<TopicRoute>() == route
         is SettingsSectionRoute -> toRoute<SettingsSectionRoute>() == route
         else -> true

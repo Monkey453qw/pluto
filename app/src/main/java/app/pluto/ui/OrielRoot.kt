@@ -84,6 +84,7 @@ import app.pluto.ui.navigation.SubscriptionsRoute
 import app.pluto.ui.navigation.Tab
 import app.pluto.ui.navigation.TopicRoute
 import app.pluto.ui.navigation.WatchLaterRoute
+import app.pluto.ui.navigation.WatchTogetherRoute
 import app.pluto.ui.navigation.YouRoute
 import app.pluto.ui.navigation.isAt
 import app.pluto.ui.navigation.tabRoot
@@ -123,6 +124,7 @@ import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.util.CrashLog
 import app.pluto.util.ReportKind
+import app.pluto.watchtogether.WatchTogetherScreen
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -362,6 +364,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                     composable<SettingsSectionRoute> { LiquidPage(backSwipe) { SettingsSectionScreen(it.toRoute<SettingsSectionRoute>().section) } }
                     composable<LoginRoute> { LiquidPage(backSwipe) { LoginScreen(it.toRoute<LoginRoute>().reauth) } }
                     composable<QueueRoute> { LiquidPage(backSwipe) { QueueScreen() } }
+                    composable<WatchTogetherRoute> { LiquidPage(backSwipe) { WatchTogetherScreen(it.toRoute<WatchTogetherRoute>().videoId) } }
                 }
                 if (dock.pulling) Box(Modifier.zIndex(2f).fillMaxSize().graphicsLayer { translationX = size.width * (1f - dock.pull.value) }.searchGlow(focused = false, typed = 0, fromTop = false))
             }

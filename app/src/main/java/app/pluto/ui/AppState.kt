@@ -36,6 +36,7 @@ import app.pluto.ui.navigation.SearchRoute
 import app.pluto.ui.navigation.ShortsRoute
 import app.pluto.ui.navigation.SubscriptionsRoute
 import app.pluto.ui.navigation.Tab
+import app.pluto.ui.navigation.WatchTogetherRoute
 import app.pluto.ui.navigation.YouRoute
 import app.pluto.ui.navigation.isAt
 import app.pluto.ui.navigation.isRoute
@@ -328,6 +329,9 @@ class AppState(
      * its library is picked up even if the page doesn't say which account it was.
      */
     fun signIn() = navigate(LoginRoute(reauth = graph.account.active.value.takeIf { !it.isGuest && !it.signedIn }?.id))
+
+    /** Watch together: the room page for the playing video, or the lobby when none is given. */
+    fun openWatchTogether(videoId: String? = null) = navigate(WatchTogetherRoute(videoId))
 
     /**
      * Back to the first page of the tab on top, with the watch page down, and the other tabs'
