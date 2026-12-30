@@ -34,14 +34,7 @@ class ManifestSecurityTest {
             .filter { it.getAttributeNS(android, "exported") == "true" }
             .map { it.getAttributeNS(android, "name") }
             .toSet()
-        // The launcher icon picker needs one exported alias per fixed icon; nothing else newly exported.
-        val iconAliases = exported.filter { ICON_ALIAS.matches(it) }
-        assertEquals(25, iconAliases.size)
-        assertEquals(setOf(".MainActivity", ".playback.PlaybackService", "androidx.media3.session.MediaButtonReceiver"), exported - iconAliases.toSet())
-        val enabledAliases = manifest.children("activity-alias")
-            .filter { it.getAttributeNS(android, "enabled") == "true" }
-            .map { it.getAttributeNS(android, "name") }
-        assertEquals(listOf(".IconDefault"), enabledAliases)
+        assertEquals(setOf(".MainActivity", ".playback.PlaybackService", "androidx.media3.session.MediaButtonReceiver"), exported)
     }
 
     @Test fun onlySystemCertificateAuthorities() {
@@ -64,9 +57,5 @@ class ManifestSecurityTest {
         val legacy = xml("res/xml/backup_rules.xml")
         assertTrue(legacy.children("include").isEmpty())
         assertEquals(domains, legacy.children("exclude").filter { it.getAttribute("path") == "." }.map { it.getAttribute("domain") }.toSet())
-    }
-
-    private companion object {
-        val ICON_ALIAS = Regex("\\.Icon(Default|CuteS[0-3]M[0-5])")
     }
 }
