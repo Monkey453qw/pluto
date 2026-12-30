@@ -65,10 +65,8 @@ internal fun AssistantPanel(
     val list = rememberPageState()
     val model = remember(app) { AssistantModel(app) }
     val chat by model.state.collectAsState()
-    LaunchedEffect(video.id) {
-        model.reset(video.id)
-        app.watch.wantTranscript()
-    }
+    LaunchedEffect(video.id) { model.reset(video.id) }
+    LaunchedEffect(open) { if (open) app.watch.wantTranscript() }
     PagePanel("Pluto assistant", null, open, morph, list, onBack = onClose, onClose = onClose) {
         AssistantChat(app, video, model, chat, list)
     }
