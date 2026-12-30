@@ -373,3 +373,4 @@ private fun DrawScope.drawWinkingMochi(
             size = Size(6.4f * sx, 3.6f * sy)
         )
     }
+}
