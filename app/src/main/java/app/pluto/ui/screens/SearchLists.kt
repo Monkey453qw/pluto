@@ -152,7 +152,13 @@ internal fun LazyListScope.resultItems(state: SearchState, model: SearchModel, c
     when {
         page == null && state.loading -> cardSkeletons(5, columns)
         page == null -> state.error?.let { e -> item(key = "error", contentType = "message") { MessageState(e, action = "Try again", onAction = model::retry) } }
-        page.feed.isEmpty -> item(key = "none", contentType = "message") { MessageState(page.feed.message ?: "No results for “${state.submitted}”.", icon = OrielIcons.Search) }
+        page.feed.isEmpty -> {
+            val message = page.feed.message
+            item(key = "none", contentType = "message") {
+                if (message != null && message != "No results") MessageState(message, action = "Try again", onAction = model::retry)
+                else MessageState(message ?: "No results for “${state.submitted}”.", icon = OrielIcons.Search)
+            }
+        }
         else -> {
             if (state.loading) item(key = "reloading") { LoadingRow() }
             else state.error?.let { e -> item(key = "notice") { NoticeRow(e, action = "Try again", onAction = model::retry) } }

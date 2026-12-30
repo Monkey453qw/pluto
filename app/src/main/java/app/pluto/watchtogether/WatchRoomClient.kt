@@ -300,7 +300,7 @@ class WatchRoomClient(
 
     companion object {
         /** Set to your deployed Cloudflare Worker wss:// URL. */
-        const val DEFAULT_RELAY_URL = ""
+        const val DEFAULT_RELAY_URL = "wss://pluto-watch-together.monkey453qw.workers.dev"
         const val ROOM_CODE_LENGTH = 6
         const val MAX_POSITION_MS = 86_400_000L
         const val MIN_SPEED = 0.25f
