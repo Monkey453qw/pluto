@@ -31,14 +31,14 @@ data class AssistantChatState(
 )
 
 /** The provider kinds the assistant speaks: most services, Anthropic's Messages and Google's Gemini. */
-internal enum class AssistantApi { OPENAI, ANTHROPIC, GEMINI }
+enum class AssistantApi { OPENAI, ANTHROPIC, GEMINI }
 
 /** A provider offered in Settings: its name, the key's home and a sensible first model. */
 data class AssistantProvider(
     val label: String,
     val defaultModel: String,
-    internal val api: AssistantApi,
-    internal val baseUrl: String,
+    val api: AssistantApi,
+    val baseUrl: String,
 )
 
 object AssistantProviders {

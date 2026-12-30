@@ -59,7 +59,7 @@ internal fun CommentText(text: String, taps: TextTaps, modifier: Modifier = Modi
                         busy = false
                     }
                 }
-            }.padding(vertical = 4.dp, end = 10.dp),
+            }.padding(top = 4.dp, bottom = 4.dp, end = 10.dp),
         )
     }
 }

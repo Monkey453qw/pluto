@@ -56,7 +56,7 @@ fun PostText(text: String) {
                         busy = false
                     }
                 }
-            }.padding(vertical = 4.dp, end = 10.dp),
+            }.padding(top = 4.dp, bottom = 4.dp, end = 10.dp),
         )
     }
 }
