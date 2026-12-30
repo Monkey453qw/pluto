@@ -79,9 +79,13 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         val treeUri = input.treeUri
         val downloads = appContext.graph.downloads
         safeForeground(input, AppLocale.text("Preparing download"), 0)
-        // A video download is merged with the sound: MP4 (AAC) audio matches the MP4 picture.
+        // A video download is merged with the sound, so both must be the same container family:
+        // MP4 (AAC) audio for an MP4 picture, WebM (Opus) audio for a WebM picture.
         val audioQuality = if (height != null) StreamQuality.MP4 else input.audioQuality
-        val stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
+        var stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
+        if (height != null && stream.video?.mimeType?.contains("webm", ignoreCase = true) == true) {
+            stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, StreamQuality.AUTO, height))
+        }
         check(!stream.isHls) { "Live streams cannot be downloaded" }
         val videoUrl = stream.video?.url
         if (height != null) checkNotNull(videoUrl) { "No video stream for this video" }
