@@ -4,7 +4,7 @@
 
 Pluto is a YouTube client for Android with a liquid glass interface. It is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), with its own name, icon, app ID and features. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It is for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
 
-**Pluto 1.5.2** adds an optional bring-your-own-key AI assistant, online translation for comments and community posts, post actions, a YouTube-style Home layout and a Shorts-on-Home switch. It installs over 1.5.1 with your data kept.
+**Pluto 1.5.2** adds an optional bring-your-own-key AI assistant, online translation for comments and community posts, post actions, a YouTube-style Home layout, Watch together rooms, a Shorts-on-Home switch, background audio, history delete with undo and 7 new languages. It installs over 1.5.1 with your data kept.
 
 **[Get the latest release](https://github.com/Monkey453qw/pluto/releases/latest)** · Android 10 or newer · Free, GPL-3.0, no ads
 
@@ -48,7 +48,7 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 ## What it doesn't do
 
 - Downloads, Premium unlocking and getting around YouTube's bot checks or region locks: never ([`docs/SCOPE.md`](docs/SCOPE.md)).
-- Casting, push notifications, uploading: not supported.
+- Casting, push notifications, live chat, uploading: not supported.
 - Google can block sign-in inside apps at any time; Pluto works signed out.
 
 ## Building

@@ -64,7 +64,7 @@ import java.util.Locale
 /** Settings' sheets, each opened from its tile. */
 enum class SettingsSection(val title: String) {
     QUALITY("Quality"), PLAYBACK("Playback"), COMMUNITY("Skipping"), APPEARANCE("Appearance"),
-    LANGUAGE("Language"), DOWNLOADS("Downloads"), PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"),
+    LANGUAGE("Language"), PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"),
     LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"),
     PLAYER_BUTTONS("Player buttons"), AI("AI assistant"),
 }
@@ -143,7 +143,6 @@ private fun ColumnScope.SettingsSheet(section: SettingsSection, page: SettingsPa
         SettingsSection.COMMUNITY -> CommunitySettings(page)
         SettingsSection.APPEARANCE -> AppearanceSettings(page)
         SettingsSection.LANGUAGE -> LanguageSettings(page)
-        SettingsSection.DOWNLOADS -> DownloadsSettings(page)
         SettingsSection.PRIVACY -> PrivacySettings(page)
         SettingsSection.PHONE -> PhoneSettings(page, { go(SettingsSection.NEWS) }) { go(SettingsSection.COUNTRY) }
         SettingsSection.COUNTRY -> Countries(page) { go(SettingsSection.PHONE) }

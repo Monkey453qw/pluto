@@ -23,7 +23,6 @@ import app.pluto.data.SecretBox
 import app.pluto.data.Settings
 import app.pluto.data.Telemetry
 import app.pluto.data.Translate
-import app.pluto.download.DownloadManager
 import app.pluto.playback.AdaptiveSources
 import app.pluto.playback.MediaCaches
 import app.pluto.playback.StreamDataSources
@@ -187,7 +186,6 @@ class AppGraph(val context: Context) {
     val caches by lazy { MediaCaches(context, settings) }
     val dataSources by lazy { StreamDataSources(this) }
     val adaptive by lazy { AdaptiveSources(this) }
-    val downloads by lazy { DownloadManager(this) }
 
     /**
      * A sound track picked in the player this session: the videos after it start the same way

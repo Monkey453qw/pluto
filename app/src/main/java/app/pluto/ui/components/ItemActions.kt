@@ -94,7 +94,6 @@ fun ColumnScope.ItemActions(app: AppState, item: Item, dismiss: () -> Unit) {
             MenuRow(if (later) "Remove from Watch later" else "Save to Watch later", OrielIcons.WatchLater, { run { app.graph.actions.toggleWatchLater(item) } })
             if (library.liked.any { it.id == item.id }) MenuRow("Unlike", OrielIcons.Like, { run { app.graph.actions.toggleLike(item) } })
             MenuRow("Save to playlist", OrielIcons.Save, { run { app.saveTarget = item } })
-            MenuRow("Download", OrielIcons.Download, { run { app.downloadTarget = item } })
             MenuRow("Listen in the background", OrielIcons.AudioOnly, {
                 run {
                     app.openVideo(item, expand = false)

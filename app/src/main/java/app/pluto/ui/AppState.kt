@@ -93,7 +93,6 @@ class AppState(
     /** Items without a captured hold (the ⋮ button) open as an actions sheet instead. */
     var sheetItem by mutableStateOf<Item?>(null)
     var saveTarget by mutableStateOf<Video?>(null)
-    var downloadTarget by mutableStateOf<Video?>(null)
     /** True when the floating window is put away so only the sound keeps playing. */
     var audioWindowHidden by mutableStateOf(false)
     var alert by mutableStateOf<AlertSpec?>(null)

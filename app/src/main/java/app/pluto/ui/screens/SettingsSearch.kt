@@ -13,7 +13,6 @@ internal object SettingsIndex {
         SettingHit("Shortcuts", SettingsSection.COMMUNITY, "skip timeline button"),
         SettingHit("Appearance", SettingsSection.APPEARANCE, "theme dark light accent colour color liquid glass material you simple layout home shorts feed"),
         SettingHit("Language", SettingsSection.LANGUAGE, "language english spanish french german italian dutch portuguese indonesian"),
-        SettingHit("Downloads", SettingsSection.DOWNLOADS, "download folder video audio storage mode quality"),
         SettingHit("Privacy", SettingsSection.PRIVACY, "history pause private cache data"),
         SettingHit("Notifications", SettingsSection.NOTIFICATIONS, "notifications bells bell uploads subscriptions"),
         SettingHit("AI assistant", SettingsSection.AI, "ai assistant api key model provider groq openai gemini anthropic"),

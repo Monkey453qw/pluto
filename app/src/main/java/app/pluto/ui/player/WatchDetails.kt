@@ -29,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import app.pluto.download.DownloadStatus
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -66,45 +65,6 @@ internal fun TitleBlock(video: Video, palette: ArtworkPalette) {
         } else {
             Box(Modifier.weight(1f)) { SkeletonLine(0.8f, height = 22.dp) }
         }
-        Spacer(Modifier.width(10.dp))
-        WatchDownloadButton(app, video, palette)
-    }
-}
-
-/** The download control on the watch page: a ring shows progress, a tap pauses or resumes a running download. */
-@Composable
-private fun WatchDownloadButton(app: AppState, video: Video, palette: ArtworkPalette) {
-    val status = app.graph.downloads.statuses.collectAsState().value[video.id]
-    val state = status?.state
-    val busy = state == DownloadStatus.State.QUEUED || state == DownloadStatus.State.RUNNING || state == DownloadStatus.State.PAUSED || state == DownloadStatus.State.SAVING
-    val progress = (status?.progress ?: 0).coerceIn(0, 100)
-    val ringColor = palette.onBackground
-    Box(
-        Modifier.size(44.dp).clip(CircleShape).background(palette.onBackground.copy(alpha = 0.08f))
-            .clickable {
-                when (state) {
-                    DownloadStatus.State.RUNNING, DownloadStatus.State.QUEUED -> app.graph.downloads.pause(video.id)
-                    DownloadStatus.State.PAUSED -> app.graph.downloads.resume(video.id)
-                    else -> app.downloadTarget = video
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (busy) {
-            Canvas(Modifier.size(44.dp)) {
-                val stroke = 2.5.dp.toPx()
-                val inset = stroke / 2
-                val arcSize = Size(size.width - stroke, size.height - stroke)
-                drawArc(ringColor.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                drawArc(ringColor, -90f, 360f * (progress / 100f), false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-            }
-        }
-        Icon(
-            if (state == DownloadStatus.State.RUNNING || state == DownloadStatus.State.QUEUED) OrielIcons.Pause else OrielIcons.Download,
-            if (state == DownloadStatus.State.PAUSED) "Resume download" else if (busy) "Pause download" else "Download",
-            tint = palette.onBackground,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
 
