@@ -446,6 +446,15 @@ class LibraryStore(
     fun watchedIds(): Set<String> = _state.value.history.mapTo(HashSet()) { it.video.id }
 
     fun removeHistory(videoId: String) = update { s -> s.copy(history = s.history.filterNot { it.video.id == videoId }, positions = s.positions - videoId) }
+
+    /** Puts a taken-out history entry, and where it was left, back in its old place. */
+    fun restoreHistory(entry: WatchEntry, positionMs: Long?) = update { s ->
+        if (s.history.any { it.video.id == entry.video.id }) s
+        else s.copy(
+            history = (s.history + entry).sortedByDescending { it.watchedAt }.take(MAX_HISTORY),
+            positions = if (positionMs != null) s.positions + (entry.video.id to positionMs) else s.positions,
+        )
+    }
     fun clearHistory() = update { it.copy(history = emptyList(), positions = emptyMap()) }
 
     fun position(videoId: String): Long? = _state.value.positions[videoId]

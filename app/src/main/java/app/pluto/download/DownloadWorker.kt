@@ -23,13 +23,20 @@ import app.pluto.graph
 import app.pluto.ui.i18n.AppLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.util.concurrent.atomic.AtomicLong
 
 internal class DownloadWorker(private val appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
@@ -110,7 +117,9 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
                 }
             }
         }
-        val transfer = Transfer(input, stream, onBytes)
+        val reportLock = Mutex()
+        val safeOnBytes: suspend (Long) -> Unit = { added -> reportLock.withLock { onBytes(added) } }
+        val transfer = Transfer(input, stream, safeOnBytes)
         transfer.fetch(video = false, url = checkNotNull(stream.url), target = audioFile)
         if (videoFile != null) transfer.fetch(video = true, url = checkNotNull(videoUrl), target = videoFile)
         safeForeground(input, AppLocale.text("Saving file"), 99)
@@ -156,8 +165,9 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
 
     /**
      * Moves bytes for one download. googlevideo throttles long open-ended reads to about real time,
-     * so plain links are read as bounded range chunks, the way playback does. SABR formats are read
-     * through the resolver's SABR reader.
+     * so plain links are read as bounded range chunks. When the file size is known the chunks are
+     * spread over several connections at once, written straight into place, which is much faster.
+     * SABR formats are read through the resolver's SABR reader.
      */
     private inner class Transfer(
         private val input: DownloadInput,
@@ -167,7 +177,96 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         private val downloads get() = appContext.graph.downloads
 
         suspend fun fetch(video: Boolean, url: String, target: File) {
-            if (url.startsWith("sabr://")) fetchSabr(video, url, target) else fetchChunked(url, stream.headers, target)
+            if (url.startsWith("sabr://")) {
+                fetchSabr(video, url, target)
+                return
+            }
+            val total = probeTotal(url, stream.headers)
+            if (total != null && total >= CHUNK) fetchParallel(url, stream.headers, target, total)
+            else fetchChunked(url, stream.headers, target)
+        }
+
+        /** The file size from one tiny range request, or null when the link does not do ranges. */
+        private suspend fun probeTotal(url: String, headers: Map<String, String>): Long? {
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (k, v) -> header(k, v) }
+                header("Range", "bytes=0-0")
+            }.build()
+            return runCatching {
+                appContext.graph.okHttp.newCall(request).execute().use { response ->
+                    if (response.code == 206) parseTotal(response.header("Content-Range")) else null
+                }
+            }.getOrNull()
+        }
+
+        /** Fetches the file as range chunks over [PARALLEL] connections at once, each written at its offset. */
+        private suspend fun fetchParallel(url: String, headers: Map<String, String>, target: File, total: Long) {
+            val chunks = ((total + CHUNK - 1) / CHUNK).toInt()
+            val workers = minOf(PARALLEL, chunks)
+            RandomAccessFile(target, "rw").use { file ->
+                file.setLength(total)
+                val channel = file.channel
+                coroutineScope {
+                    repeat(workers) { worker ->
+                        launch(Dispatchers.IO) {
+                            var index = worker
+                            while (index < chunks) {
+                                val start = index * CHUNK
+                                val size = minOf(CHUNK, total - start)
+                                fetchPiece(url, headers, start, size, channel)
+                                index += workers
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private suspend fun fetchPiece(url: String, headers: Map<String, String>, start: Long, size: Long, channel: FileChannel) {
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (k, v) -> header(k, v) }
+                header("Range", "bytes=$start-${start + size - 1}")
+            }.build()
+            var attempt = 0
+            while (true) {
+                waitWhilePaused()
+                check(!isStopped) { "Cancelled" }
+                val refusal: Int?
+                appContext.graph.okHttp.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        writePiece(response, start, size, channel)
+                        return
+                    }
+                    refusal = response.code
+                }
+                if (refusal !in RETRY_CODES || attempt >= MAX_RETRIES) {
+                    error(if (refusal == 403) "YouTube refused the video link. Try again." else "Download failed ($refusal)")
+                }
+                attempt++
+                delay(1200L * attempt)
+            }
+        }
+
+        private suspend fun writePiece(response: Response, start: Long, size: Long, channel: FileChannel) {
+            val body = response.body ?: error("Empty download")
+            val buffer = ByteArray(256 * 1024)
+            var written = 0L
+            body.byteStream().use { input ->
+                while (written < size) {
+                    waitWhilePaused()
+                    check(!isStopped) { "Cancelled" }
+                    val want = minOf(buffer.size.toLong(), size - written).toInt()
+                    val read = input.read(buffer, 0, want)
+                    if (read < 0) break
+                    if (read == 0) continue
+                    val piece = ByteBuffer.wrap(buffer, 0, read)
+                    var position = start + written
+                    while (piece.hasRemaining()) position += channel.write(piece, position)
+                    written += read
+                    onBytes(read.toLong())
+                }
+            }
+            if (written < size) error("Download interrupted")
         }
 
         /** Waits while the user has paused this download. Throws when the work is stopped. */
@@ -389,6 +488,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         private const val FOREGROUND_ID_BASE = 4100
         private const val RESULT_ID_OFFSET = 2000
         private const val CHUNK = 8L * 1024 * 1024
+        private const val PARALLEL = 4
         private const val MAX_RETRIES = 4
         private val RETRY_CODES = setOf(403, 429, 500, 502, 503, 504)
     }

@@ -799,7 +799,8 @@
     "Fastest for me": "El más rápido para mí",
     "Test the quick models and pick the fastest": "Prueba los modelos rápidos y elige el más rápido",
     "Loading models…": "Cargando modelos…",
-    "Could not load the {provider} model list. Check your key and connection.": "No se pudo cargar la lista de modelos de {provider}. Revisa tu clave y conexión."
+    "Could not load the {provider} model list. Check your key and connection.": "No se pudo cargar la lista de modelos de {provider}. Revisa tu clave y conexión.",
+    "Video deleted": "Vídeo eliminado"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1601,7 +1602,8 @@
     "Fastest for me": "Le plus rapide pour moi",
     "Test the quick models and pick the fastest": "Teste les modèles rapides et choisis le plus rapide",
     "Loading models…": "Chargement des modèles…",
-    "Could not load the {provider} model list. Check your key and connection.": "Impossible de charger la liste des modèles de {provider}. Vérifiez votre clé et votre connexion."
+    "Could not load the {provider} model list. Check your key and connection.": "Impossible de charger la liste des modèles de {provider}. Vérifiez votre clé et votre connexion.",
+    "Video deleted": "Vidéo supprimée"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2403,7 +2405,8 @@
     "Fastest for me": "O mais rápido para mim",
     "Test the quick models and pick the fastest": "Teste os modelos rápidos e escolha o mais rápido",
     "Loading models…": "Carregando modelos…",
-    "Could not load the {provider} model list. Check your key and connection.": "Não foi possível carregar a lista de modelos de {provider}. Verifique sua chave e conexão."
+    "Could not load the {provider} model list. Check your key and connection.": "Não foi possível carregar a lista de modelos de {provider}. Verifique sua chave e conexão.",
+    "Video deleted": "Vídeo excluído"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3205,7 +3208,8 @@
     "Fastest for me": "Schnellstes für mich",
     "Test the quick models and pick the fastest": "Teste die schnellen Modelle und wähle das schnellste",
     "Loading models…": "Modelle werden geladen…",
-    "Could not load the {provider} model list. Check your key and connection.": "Die Modellliste von {provider} konnte nicht geladen werden. Prüfe deinen Schlüssel und deine Verbindung."
+    "Could not load the {provider} model list. Check your key and connection.": "Die Modellliste von {provider} konnte nicht geladen werden. Prüfe deinen Schlüssel und deine Verbindung.",
+    "Video deleted": "Video gelöscht"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -3826,7 +3830,7 @@
     "Turn audio only off": "Matikan audio saja",
     "Turn on": "Menyalakan",
     "Turns the glass off": "Mematikan kacanya",
-    "Undo": "Membuka",
+    "Undo": "Urungkan",
     "Unfollow": "Berhenti mengikuti",
     "Unlike": "Tarik suka",
     "Unlike comment": "Berbeda dengan komentar",
@@ -4007,7 +4011,8 @@
     "Fastest for me": "Tercepat untukku",
     "Test the quick models and pick the fastest": "Uji model cepat dan pilih yang tercepat",
     "Loading models…": "Memuat model…",
-    "Could not load the {provider} model list. Check your key and connection.": "Tidak bisa memuat daftar model {provider}. Periksa kunci dan koneksimu."
+    "Could not load the {provider} model list. Check your key and connection.": "Tidak bisa memuat daftar model {provider}. Periksa kunci dan koneksimu.",
+    "Video deleted": "Video dihapus"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -4809,7 +4814,8 @@
     "Fastest for me": "Il più veloce per me",
     "Test the quick models and pick the fastest": "Prova i modelli veloci e scegli il più veloce",
     "Loading models…": "Caricamento modelli…",
-    "Could not load the {provider} model list. Check your key and connection.": "Impossibile caricare l'elenco dei modelli di {provider}. Controlla chiave e connessione."
+    "Could not load the {provider} model list. Check your key and connection.": "Impossibile caricare l'elenco dei modelli di {provider}. Controlla chiave e connessione.",
+    "Video deleted": "Video eliminato"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -5611,6 +5617,7 @@
     "Fastest for me": "Snelste voor mij",
     "Test the quick models and pick the fastest": "Test de snelle modellen en kies de snelste",
     "Loading models…": "Modellen laden…",
-    "Could not load the {provider} model list. Check your key and connection.": "Kan de modellenlijst van {provider} niet laden. Controleer je sleutel en verbinding."
+    "Could not load the {provider} model list. Check your key and connection.": "Kan de modellenlijst van {provider} niet laden. Controleer je sleutel en verbinding.",
+    "Video deleted": "Video verwijderd"
   }
 }

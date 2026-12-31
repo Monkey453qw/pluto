@@ -43,6 +43,7 @@ import app.pluto.ui.components.FeedLayoutAction
 import app.pluto.ui.components.HeadAction
 import app.pluto.ui.components.ListHead
 import app.pluto.ui.components.LocalAmbient
+import app.pluto.ui.components.LocalHistoryRemove
 import app.pluto.ui.components.LocalPlayFrom
 import app.pluto.ui.components.MessageState
 import app.pluto.ui.components.Mosaic
@@ -240,6 +241,13 @@ fun HistoryScreen() {
             AlertAction("Clear", destructive = true) { graph.library.clearHistory() },
         ))
     }
+    fun remove(video: Video) {
+        val entry = history.firstOrNull { it.video.id == video.id }
+        val position = graph.library.position(video.id)
+        graph.library.removeHistory(video.id)
+        app.notice("Video deleted", "Undo") { entry?.let { graph.library.restoreHistory(it, position) } }
+    }
+    CompositionLocalProvider(LocalHistoryRemove provides ::remove) {
     ListPage(watched.firstOrNull(), null) {
         PageScaffold(
             title = "History", state = rememberPageState(),
@@ -305,6 +313,7 @@ fun HistoryScreen() {
                 else videoCards("h:$label", videos, mosaic, columns)
             }
         }
+    }
     }
 }
 

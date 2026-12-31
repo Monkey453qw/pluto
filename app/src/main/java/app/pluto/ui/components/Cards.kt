@@ -178,6 +178,7 @@ fun ShortCard(video: Video, modifier: Modifier = Modifier, width: Dp? = 150.dp, 
         ) {
             RemoteImage(Thumbnails.short(video), Modifier.fillMaxWidth().aspectRatio(aspectRatio).then(origin.modifier), RectangleShape, border = false)
             ShortCaption(video)
+            HistoryRemoveBadge(video, Modifier.align(Alignment.TopEnd))
         }
     }
 }

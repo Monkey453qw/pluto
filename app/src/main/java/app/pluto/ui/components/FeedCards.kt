@@ -123,6 +123,7 @@ fun FeedCard(video: Video, size: CardSize, modifier: Modifier = Modifier) {
                 CardSize.ROW -> RowCard(video, picture)
             }
             MoreButton({ app.showMenu(video) }, Modifier.align(Alignment.BottomEnd).offset(x = if (size == CardSize.LARGE) (-10).dp else (-6).dp, y = if (size == CardSize.LARGE) (-5).dp else 3.dp))
+            HistoryRemoveBadge(video, Modifier.align(Alignment.TopEnd))
         }
     }
 }
