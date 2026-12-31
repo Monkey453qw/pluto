@@ -45,7 +45,7 @@ import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
 
 val TvCardWidth = 260.dp
-private val TvCardFocusScale = 1.04f
+private const val TvCardFocusScale = 1.04f
 private val TvCardBorderFocused = 2.dp
 private val TvCardBorderUnfocused = 1.dp
 private val TvThumbShape = RoundedCornerShape(10.dp)

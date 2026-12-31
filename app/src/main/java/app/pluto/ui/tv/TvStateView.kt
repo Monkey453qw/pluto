@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,23 +43,17 @@ import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.theme.accent
 
-sealed interface TvContentState {
-    data object Loading : TvContentState
-    data class Empty(
-        val message: String,
-        val actionLabel: String? = null,
-        val onAction: (() -> Unit)? = null,
-    ) : TvContentState
+private data class TvStatePresentation(
+    val message: String,
+    val actionLabel: String?,
+    val onAction: (() -> Unit)?,
+)
 
-    data class Error(
-        val message: String,
-        val onRetry: () -> Unit,
-    ) : TvContentState
-
-    data class Offline(
-        val message: String,
-        val onRetry: () -> Unit,
-    ) : TvContentState
+private fun TvContentState.presentation(): TvStatePresentation = when (this) {
+    TvContentState.Loading -> TvStatePresentation("Loading…", null, null)
+    is TvContentState.Empty -> TvStatePresentation(message, actionLabel, onAction)
+    is TvContentState.Error -> TvStatePresentation(message, "Try again", onRetry)
+    is TvContentState.Offline -> TvStatePresentation(message, "Try again", onRetry)
 }
 
 @Composable
@@ -68,53 +64,9 @@ fun TvStateView(
     onFocused: () -> Unit = {},
     onMoveLeft: (() -> Unit)? = null,
 ) {
-    val message = when (state) {
-        is TvContentState.Loading -> "Loading…"
-        is TvContentState.Empty -> state.message
-        is TvContentState.Error -> state.message
-        is TvContentState.Offline -> state.message
-    }
-    val actionLabel = when (state) {
-        is TvContentState.Loading -> null
-        is TvContentState.Empty -> state.actionLabel
-        is TvContentState.Error -> "Try again"
-        is TvContentState.Offline -> "Try again"
-    }
-    val onAction = when (state) {
-        is TvContentState.Loading -> null
-        is TvContentState.Empty -> state.onAction
-        is TvContentState.Error -> state.onRetry
-        is TvContentState.Offline -> state.onRetry
-    }
-    val hasButton = actionLabel != null && onAction != null
-
-    val focusRing = accent()
+    val presentation = state.presentation()
+    val hasButton = presentation.actionLabel != null && presentation.onAction != null
     var containerFocused by remember { mutableStateOf(false) }
-    val handleLeft = Modifier.onPreviewKeyEvent { event ->
-        if (onMoveLeft != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-            onMoveLeft()
-            true
-        } else {
-            false
-        }
-    }
-    val containerFocusModifier = if (!hasButton) {
-        Modifier
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged {
-                containerFocused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
-            .then(handleLeft)
-            .border(
-                width = if (containerFocused) 2.dp else 1.dp,
-                color = if (containerFocused) focusRing else MaterialTheme.colorScheme.outline,
-                shape = cardShape(),
-            )
-            .focusable()
-    } else {
-        Modifier.border(1.dp, MaterialTheme.colorScheme.outline, cardShape())
-    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -124,45 +76,95 @@ fun TvStateView(
             modifier = Modifier
                 .clip(cardShape())
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .then(containerFocusModifier)
+                .then(
+                    stateContainerModifier(
+                        hasButton = hasButton,
+                        focusRequester = focusRequester,
+                        focused = containerFocused,
+                        onFocusedChange = { containerFocused = it },
+                        onFocused = onFocused,
+                        onMoveLeft = onMoveLeft,
+                    ),
+                )
                 .padding(horizontal = 36.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            when (state) {
-                is TvContentState.Loading -> ActivityIndicator(size = 28.dp)
-                is TvContentState.Offline -> Icon(
-                    imageVector = OrielIcons.Offline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(32.dp),
-                )
-                is TvContentState.Error -> Icon(
-                    imageVector = OrielIcons.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(32.dp),
-                )
-                is TvContentState.Empty -> Unit
-            }
+            TvStateIcon(state)
             if (state !is TvContentState.Empty) Spacer(Modifier.height(14.dp))
             Text(
-                text = message,
+                text = presentation.message,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            if (actionLabel != null && onAction != null) {
+            if (hasButton) {
                 Spacer(Modifier.height(18.dp))
                 TvStateButton(
-                    label = actionLabel,
-                    onClick = onAction,
+                    label = presentation.actionLabel.orEmpty(),
+                    onClick = presentation.onAction ?: {},
                     focusRequester = focusRequester,
                     onFocused = onFocused,
                     onMoveLeft = onMoveLeft,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun stateContainerModifier(
+    hasButton: Boolean,
+    focusRequester: FocusRequester?,
+    focused: Boolean,
+    onFocusedChange: (Boolean) -> Unit,
+    onFocused: () -> Unit,
+    onMoveLeft: (() -> Unit)?,
+): Modifier {
+    val outline = MaterialTheme.colorScheme.outline
+    if (hasButton) return Modifier.border(1.dp, outline, cardShape())
+    val ring: Color = accent()
+    return Modifier
+        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        .onFocusChanged {
+            onFocusedChange(it.isFocused)
+            if (it.isFocused) onFocused()
+        }
+        .then(leftMoveModifier(onMoveLeft))
+        .border(
+            width = if (focused) 2.dp else 1.dp,
+            color = if (focused) ring else outline,
+            shape = cardShape(),
+        )
+        .focusable()
+}
+
+@Composable
+private fun TvStateIcon(state: TvContentState) {
+    when (state) {
+        TvContentState.Loading -> ActivityIndicator(size = 28.dp)
+        is TvContentState.Offline -> TvStateGlyph(OrielIcons.Offline)
+        is TvContentState.Error -> TvStateGlyph(OrielIcons.Info)
+        is TvContentState.Empty -> Unit
+    }
+}
+
+@Composable
+private fun TvStateGlyph(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(32.dp),
+    )
+}
+
+private fun leftMoveModifier(onMoveLeft: (() -> Unit)?): Modifier = Modifier.onPreviewKeyEvent { event ->
+    if (onMoveLeft != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+        onMoveLeft()
+        true
+    } else {
+        false
     }
 }
 
@@ -196,14 +198,7 @@ private fun TvStateButton(
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused()
             }
-            .onPreviewKeyEvent { event ->
-                if (onMoveLeft != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                    onMoveLeft()
-                    true
-                } else {
-                    false
-                }
-            }
+            .then(leftMoveModifier(onMoveLeft))
             .clip(CircleShape)
             .background(fill)
             .border(if (isFocused) 2.dp else 1.dp, borderColor, CircleShape)
