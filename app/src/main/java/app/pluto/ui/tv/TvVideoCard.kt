@@ -45,7 +45,7 @@ import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
 
 val TvCardWidth = 260.dp
-private const val TvCardFocusScale = 1.04f
+private const val TV_CARD_FOCUS_SCALE = 1.04f
 private val TvCardBorderFocused = 2.dp
 private val TvCardBorderUnfocused = 1.dp
 private val TvThumbShape = RoundedCornerShape(10.dp)
@@ -119,7 +119,7 @@ private fun TvCardFrame(
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) TvCardFocusScale else 1f,
+        targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
         label = "tvCardScale",
     )
     val shape = cardShape()
