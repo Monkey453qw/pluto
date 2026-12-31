@@ -34,7 +34,8 @@ class ManifestSecurityTest {
             .filter { it.getAttributeNS(android, "exported") == "true" }
             .map { it.getAttributeNS(android, "name") }
             .toSet()
-        assertEquals(setOf(".MainActivity", ".playback.PlaybackService", "androidx.media3.session.MediaButtonReceiver"), exported)
+        // TvActivity starts from the TV launcher; it reads no intent data and opens no links.
+        assertEquals(setOf(".MainActivity", ".TvActivity", ".playback.PlaybackService", "androidx.media3.session.MediaButtonReceiver"), exported)
     }
 
     @Test fun onlySystemCertificateAuthorities() {
