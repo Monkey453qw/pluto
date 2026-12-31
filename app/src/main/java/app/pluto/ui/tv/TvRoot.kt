@@ -116,21 +116,16 @@ internal fun TvTabContent(
                 onPlaylistClick = onPlaylistClick,
             ),
         )
-        TvTab.Movies -> {
-            val shouldEnter = pendingEnterTab == TvTab.Movies
-            LaunchedEffect(shouldEnter) {
-                if (shouldEnter) {
-                    runCatching { emptyFocusRequester.requestFocus() }
-                    onEnterConsumed(TvTab.Movies)
-                }
-            }
-            TvStateView(
-                state = TvContentState.Empty("Movies on TV are coming later."),
-                focusRequester = emptyFocusRequester,
-                onFocused = { onItemFocused(TvTab.Movies, "movies-empty") },
-                onMoveLeft = onMoveLeftToRail,
-            )
-        }
+        TvTab.Movies -> TvMoviesPane(
+            config = TvMoviesPaneConfig(
+                rememberedKey = focusState.lastFocusFor(TvTab.Movies),
+                shouldEnterContent = pendingEnterTab == TvTab.Movies,
+                onEnterConsumed = { onEnterConsumed(TvTab.Movies) },
+                emptyFocusRequester = emptyFocusRequester,
+                onItemFocused = { onItemFocused(TvTab.Movies, it) },
+                onMoveLeftToRail = onMoveLeftToRail,
+            ),
+        )
     }
 }
 

@@ -828,7 +828,19 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Versión",
     "Video quality": "Calidad de video",
-    "Audio quality": "Calidad de audio"
+    "Audio quality": "Calidad de audio",
+    "Resume": "Reanudar",
+    "Add to library": "Añadir a la biblioteca",
+    "In library": "En la biblioteca",
+    "Sources": "Fuentes",
+    "No streams found.": "No se encontraron transmisiones.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Aún no hay proveedores de películas configurados. Abre Películas en tu teléfono una vez para configurarlos y vuelve a intentarlo.",
+    "No movies available right now.": "No hay películas disponibles ahora.",
+    "Sign in to load your movie catalog.": "Inicia sesión para cargar tu catálogo de películas.",
+    "Unable to play this stream.": "No se puede reproducir esta transmisión.",
+    "Play from start": "Reproducir desde el principio",
+    "No playable stream found for this title.": "No se encontró ninguna transmisión reproducible para este título.",
+    "Finding streams…": "Buscando transmisiones…"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1659,7 +1671,19 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Version",
     "Video quality": "Qualité vidéo",
-    "Audio quality": "Qualité audio"
+    "Audio quality": "Qualité audio",
+    "Resume": "Reprendre",
+    "Add to library": "Ajouter à la bibliothèque",
+    "In library": "Dans la bibliothèque",
+    "Sources": "Sources",
+    "No streams found.": "Aucun flux trouvé.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Aucun fournisseur de films configuré. Ouvrez Films sur votre téléphone une fois pour les configurer, puis réessayez.",
+    "No movies available right now.": "Aucun film disponible pour le moment.",
+    "Sign in to load your movie catalog.": "Connectez-vous pour charger votre catalogue de films.",
+    "Unable to play this stream.": "Impossible de lire ce flux.",
+    "Play from start": "Lire depuis le début",
+    "No playable stream found for this title.": "Aucun flux lisible trouvé pour ce titre.",
+    "Finding streams…": "Recherche de flux…"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2490,7 +2514,19 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Versão",
     "Video quality": "Qualidade de vídeo",
-    "Audio quality": "Qualidade de áudio"
+    "Audio quality": "Qualidade de áudio",
+    "Resume": "Continuar",
+    "Add to library": "Adicionar à biblioteca",
+    "In library": "Na biblioteca",
+    "Sources": "Fontes",
+    "No streams found.": "Nenhuma transmissão encontrada.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Nenhum provedor de filmes configurado ainda. Abra Filmes no celular uma vez para configurá-los e tente novamente.",
+    "No movies available right now.": "Nenhum filme disponível no momento.",
+    "Sign in to load your movie catalog.": "Faça login para carregar seu catálogo de filmes.",
+    "Unable to play this stream.": "Não foi possível reproduzir esta transmissão.",
+    "Play from start": "Reproduzir do início",
+    "No playable stream found for this title.": "Nenhuma transmissão reproduzível encontrada para este título.",
+    "Finding streams…": "Procurando transmissões…"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3321,7 +3357,19 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Version",
     "Video quality": "Videoqualität",
-    "Audio quality": "Audioqualität"
+    "Audio quality": "Audioqualität",
+    "Resume": "Fortsetzen",
+    "Add to library": "Zur Bibliothek hinzufügen",
+    "In library": "In der Bibliothek",
+    "Sources": "Quellen",
+    "No streams found.": "Keine Streams gefunden.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Noch keine Filmanbieter eingerichtet. Öffne Filme einmal auf deinem Smartphone, um sie einzurichten, und versuche es erneut.",
+    "No movies available right now.": "Derzeit sind keine Filme verfügbar.",
+    "Sign in to load your movie catalog.": "Melde dich an, um deinen Filmkatalog zu laden.",
+    "Unable to play this stream.": "Dieser Stream kann nicht abgespielt werden.",
+    "Play from start": "Von Anfang an abspielen",
+    "No playable stream found for this title.": "Kein abspielbarer Stream für diesen Titel gefunden.",
+    "Finding streams…": "Suche nach Streams…"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4152,7 +4200,19 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Versi",
     "Video quality": "Kualitas video",
-    "Audio quality": "Kualitas audio"
+    "Audio quality": "Kualitas audio",
+    "Resume": "Lanjutkan",
+    "Add to library": "Tambahkan ke pustaka",
+    "In library": "Di pustaka",
+    "Sources": "Sumber",
+    "No streams found.": "Tidak ada stream ditemukan.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Belum ada penyedia film yang diatur. Buka Film di ponsel Anda sekali untuk mengaturnya, lalu coba lagi.",
+    "No movies available right now.": "Tidak ada film yang tersedia saat ini.",
+    "Sign in to load your movie catalog.": "Masuk untuk memuat katalog film Anda.",
+    "Unable to play this stream.": "Tidak dapat memutar stream ini.",
+    "Play from start": "Putar dari awal",
+    "No playable stream found for this title.": "Tidak ada stream yang dapat diputar untuk judul ini.",
+    "Finding streams…": "Mencari stream…"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -4983,7 +5043,19 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Versione",
     "Video quality": "Qualità video",
-    "Audio quality": "Qualità audio"
+    "Audio quality": "Qualità audio",
+    "Resume": "Riprendi",
+    "Add to library": "Aggiungi alla libreria",
+    "In library": "Nella libreria",
+    "Sources": "Sorgenti",
+    "No streams found.": "Nessuno stream trovato.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Nessun provider di film configurato. Apri Film sul telefono una volta per configurarli, poi riprova.",
+    "No movies available right now.": "Nessun film disponibile al momento.",
+    "Sign in to load your movie catalog.": "Accedi per caricare il tuo catalogo film.",
+    "Unable to play this stream.": "Impossibile riprodurre questo stream.",
+    "Play from start": "Riproduci dall'inizio",
+    "No playable stream found for this title.": "Nessuno stream riproducibile trovato per questo titolo.",
+    "Finding streams…": "Ricerca stream…"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -5814,6 +5886,18 @@
     "Return YouTube Dislike": "Return YouTube Dislike",
     "Version": "Versie",
     "Video quality": "Videokwaliteit",
-    "Audio quality": "Audiokwaliteit"
+    "Audio quality": "Audiokwaliteit",
+    "Resume": "Hervatten",
+    "Add to library": "Toevoegen aan bibliotheek",
+    "In library": "In bibliotheek",
+    "Sources": "Bronnen",
+    "No streams found.": "Geen streams gevonden.",
+    "No movie providers configured yet. Open Movies on your phone once to set them up, then try again.": "Nog geen filmaanbieders ingesteld. Open Films eenmalig op je telefoon om ze in te stellen en probeer het opnieuw.",
+    "No movies available right now.": "Geen films beschikbaar op dit moment.",
+    "Sign in to load your movie catalog.": "Log in om je filmcatalogus te laden.",
+    "Unable to play this stream.": "Kan deze stream niet afspelen.",
+    "Play from start": "Afspelen vanaf begin",
+    "No playable stream found for this title.": "Geen afspeelbare stream gevonden voor deze titel.",
+    "Finding streams…": "Streams zoeken…"
   }
 }
