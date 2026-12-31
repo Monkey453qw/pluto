@@ -804,7 +804,12 @@
     "TV mode": "Modo TV",
     "TV mode is not ready yet": "El modo TV aún no está listo.",
     "Loading…": "Cargando…",
-    "Movies on TV are coming later.": "Las películas en TV llegarán más adelante."
+    "Movies on TV are coming later.": "Las películas en TV llegarán más adelante.",
+    "Buffering…": "Cargando búfer…",
+    "Ended": "Finalizado",
+    "Paused": "En pausa",
+    "Playback failed.": "Error de reproducción.",
+    "Waiting for network…": "Esperando conexión…"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1611,7 +1616,12 @@
     "TV mode": "Mode TV",
     "TV mode is not ready yet": "Le mode TV n'est pas encore prêt.",
     "Loading…": "Chargement…",
-    "Movies on TV are coming later.": "Les films sur TV arriveront plus tard."
+    "Movies on TV are coming later.": "Les films sur TV arriveront plus tard.",
+    "Buffering…": "Mise en mémoire tampon…",
+    "Ended": "Terminé",
+    "Paused": "En pause",
+    "Playback failed.": "Échec de la lecture.",
+    "Waiting for network…": "En attente du réseau…"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2418,7 +2428,12 @@
     "TV mode": "Modo TV",
     "TV mode is not ready yet": "O modo TV ainda não está pronto.",
     "Loading…": "Carregando…",
-    "Movies on TV are coming later.": "Os filmes na TV chegarão mais tarde."
+    "Movies on TV are coming later.": "Os filmes na TV chegarão mais tarde.",
+    "Buffering…": "Carregando…",
+    "Ended": "Encerrado",
+    "Paused": "Pausado",
+    "Playback failed.": "Falha na reprodução.",
+    "Waiting for network…": "Aguardando rede…"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3225,7 +3240,12 @@
     "TV mode": "TV-Modus",
     "TV mode is not ready yet": "Der TV-Modus ist noch nicht bereit.",
     "Loading…": "Wird geladen…",
-    "Movies on TV are coming later.": "Filme auf dem Fernseher kommen später."
+    "Movies on TV are coming later.": "Filme auf dem Fernseher kommen später.",
+    "Buffering…": "Wird gepuffert…",
+    "Ended": "Beendet",
+    "Paused": "Pausiert",
+    "Playback failed.": "Wiedergabe fehlgeschlagen.",
+    "Waiting for network…": "Warte auf Netzwerk…"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4032,7 +4052,12 @@
     "TV mode": "Mode TV",
     "TV mode is not ready yet": "Mode TV belum siap.",
     "Loading…": "Memuat…",
-    "Movies on TV are coming later.": "Film di TV akan hadir nanti."
+    "Movies on TV are coming later.": "Film di TV akan hadir nanti.",
+    "Buffering…": "Buffering…",
+    "Ended": "Selesai",
+    "Paused": "Dijeda",
+    "Playback failed.": "Pemutaran gagal.",
+    "Waiting for network…": "Menunggu jaringan…"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -4839,7 +4864,12 @@
     "TV mode": "Modalità TV",
     "TV mode is not ready yet": "La modalità TV non è ancora pronta.",
     "Loading…": "Caricamento…",
-    "Movies on TV are coming later.": "I film su TV arriveranno più tardi."
+    "Movies on TV are coming later.": "I film su TV arriveranno più tardi.",
+    "Buffering…": "Buffering in corso…",
+    "Ended": "Terminato",
+    "Paused": "In pausa",
+    "Playback failed.": "Riproduzione non riuscita.",
+    "Waiting for network…": "In attesa della rete…"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -5646,6 +5676,11 @@
     "TV mode": "TV-modus",
     "TV mode is not ready yet": "De tv-modus is nog niet klaar.",
     "Loading…": "Laden…",
-    "Movies on TV are coming later.": "Films op tv komen later."
+    "Movies on TV are coming later.": "Films op tv komen later.",
+    "Buffering…": "Bufferen…",
+    "Ended": "Afgelopen",
+    "Paused": "Gepauzeerd",
+    "Playback failed.": "Afspelen mislukt.",
+    "Waiting for network…": "Wachten op netwerk…"
   }
 }
