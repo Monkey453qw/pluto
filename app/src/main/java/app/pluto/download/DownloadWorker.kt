@@ -87,10 +87,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         val treeUri = input.treeUri
         val downloads = appContext.graph.downloads
         safeForeground(input, AppLocale.text("Preparing download"), 0)
-        // A video download is merged with the sound, so both must be the same container family:
-        // MP4 (AAC) audio for an MP4 picture, WebM (Opus) audio for a WebM picture.
-        val audioQuality = if (height != null) StreamQuality.MP4 else input.audioQuality
-        val stream = resolveStream(input, audioQuality)
+        val stream = resolveStream(input)
         check(!stream.isHls) { "Live streams cannot be downloaded" }
         val videoUrl = stream.video?.url
         if (height != null) checkNotNull(videoUrl) { "No video stream for this video" }
@@ -117,8 +114,8 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         }
         val reportLock = Mutex()
         val safeOnBytes: suspend (Long) -> Unit = { added -> reportLock.withLock { onBytes(added) } }
-        fetchTrack(input, stream, video = false, audioFile, audioQuality, safeOnBytes, done)
-        if (videoFile != null) fetchTrack(input, stream, video = true, videoFile, audioQuality, safeOnBytes, done)
+        fetchTrack(input, stream, video = false, audioFile, safeOnBytes, done)
+        if (videoFile != null) fetchTrack(input, stream, video = true, videoFile, safeOnBytes, done)
         safeForeground(input, AppLocale.text("Saving file"), 99)
         report(downloads, input, DownloadStatus.State.SAVING, 99)
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(140).ifEmpty { videoId }
@@ -142,9 +139,14 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         runCatching { postResultNotification(input, AppLocale.text("Download complete"), failed = false) }
     }
 
-    /** The stream for [input], with the picture and sound in the same container. */
-    private fun resolveStream(input: DownloadInput, audioQuality: StreamQuality): ResolvedStream {
+    /**
+     * The stream for [input], with the picture and sound in the same container.
+     * A video download is merged with the sound, so both must be the same container family:
+     * MP4 (AAC) audio for an MP4 picture, WebM (Opus) audio for a WebM picture.
+     */
+    private fun resolveStream(input: DownloadInput): ResolvedStream {
         val resolver = appContext.graph.resolver
+        val audioQuality = if (input.height != null) StreamQuality.MP4 else input.audioQuality
         val stream = resolver.resolveBlocking(StreamRequest(input.videoId, audioQuality, input.height))
         if (input.height != null && stream.video?.mimeType?.contains("webm", ignoreCase = true) == true) {
             return resolver.resolveBlocking(StreamRequest(input.videoId, StreamQuality.AUTO, input.height))
@@ -162,7 +164,6 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         first: ResolvedStream,
         video: Boolean,
         target: File,
-        audioQuality: StreamQuality,
         onBytes: suspend (Long) -> Unit,
         done: AtomicLong,
     ) {
@@ -184,7 +185,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
                 val resolver = appContext.graph.resolver
                 runCatching { resolver.onRefused(if (video) checkNotNull(stream.video?.url) else stream.url) }
                 resolver.invalidate(input.videoId)
-                stream = resolveStream(input, audioQuality)
+                stream = resolveStream(input)
             }
         }
     }
