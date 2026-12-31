@@ -5,7 +5,9 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -16,6 +18,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,15 +42,20 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import app.pluto.AppGraph
+import app.pluto.core.extras.Segment
 import app.pluto.core.model.Video
 import app.pluto.graph
 import app.pluto.playback.PlayerConnection
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.player.FramedVideo
+import app.pluto.ui.player.WatchModel
 import app.pluto.util.Thumbnails
 import kotlinx.coroutines.delay
 
 private const val POSITION_POLL_MS = 250L
+private val OverlayHorizontalMargin = 48.dp
+private val OverlayVerticalMargin = 27.dp
 
 @Composable
 fun TvWatchScreen(
@@ -56,46 +64,56 @@ fun TvWatchScreen(
 ) {
     val context = LocalContext.current
     val graph = context.graph
+    val scope = rememberCoroutineScope()
     val rootRequester = remember { FocusRequester() }
-    val connection = remember(context.applicationContext, graph) {
-        PlayerConnection(context.applicationContext, graph)
-    }
+    val connection = remember(context.applicationContext, graph) { PlayerConnection(context.applicationContext, graph) }
+    val watchModel = remember(graph, connection) { WatchModel(graph, connection, scope) }
+    var activeVideo by remember(video.id) { mutableStateOf(video) }
+
     TvKeepScreenOn()
     TvPlayerLifecycle(connection = connection)
-    LaunchedEffect(connection, video.id) {
-        connection.playVideo(video)
+    LaunchedEffect(connection, watchModel, activeVideo.id) {
+        connection.playVideo(activeVideo)
+        if (watchModel.state.value.video?.id != activeVideo.id) watchModel.load(activeVideo)
         rootRequester.requestFocus()
     }
 
-    val overlayState = collectTvOverlayState(
-        connection = connection,
-        video = video,
-        initialPositionMs = remember(video.id) { graph.library.position(video.id) ?: 0L },
-    )
-    var positionMs by remember(video.id) { mutableLongStateOf(overlayState.progress.positionMs) }
-    var bufferedMs by remember(video.id) { mutableLongStateOf(overlayState.progress.bufferedMs) }
-    var controlsVisible by remember(video.id) { mutableStateOf(true) }
-    var hideSignal by remember(video.id) { mutableIntStateOf(0) }
+    val initialPos = remember(activeVideo.id) { graph.library.position(activeVideo.id) ?: 0L }
+    val overlayState = collectTvOverlayState(connection, activeVideo, initialPos)
+    val extras = collectTvExtras(connection, watchModel)
+    var positionMs by remember(activeVideo.id) { mutableLongStateOf(initialPos) }
+    var bufferedMs by remember(activeVideo.id) { mutableLongStateOf(initialPos) }
+    var controlsVisible by remember(activeVideo.id) { mutableStateOf(true) }
+    var activePanel by remember(activeVideo.id) { mutableStateOf<TvPlayerPanel?>(null) }
+    var focusFirstPanelItem by remember(activeVideo.id) { mutableStateOf(false) }
+    var hideSignal by remember(activeVideo.id) { mutableIntStateOf(0) }
+    val overlay = overlayState.toOverlay(positionMs, bufferedMs, controlsVisible)
 
-    val matchingCurrent = overlayState.matchingCurrent
-    LaunchedEffect(connection, video.id, matchingCurrent) {
-        if (!matchingCurrent) return@LaunchedEffect
+    LaunchedEffect(connection, activeVideo.id, overlayState.matchingCurrent) {
+        if (!overlayState.matchingCurrent) return@LaunchedEffect
         while (true) {
             positionMs = connection.position().coerceAtLeast(0L)
             bufferedMs = connection.bufferedPosition().coerceAtLeast(positionMs)
             delay(POSITION_POLL_MS)
         }
     }
-    val overlay = overlayState.toOverlay(positionMs, bufferedMs, controlsVisible)
-    LaunchedEffect(controlsVisible, hideSignal, overlay.playWhenReady, overlay.buffering, overlay.ended, overlay.error) {
-        if (!TvPlayerLogic.shouldAutoHide(controlsVisible, overlay.playWhenReady, overlay.buffering, overlay.ended, overlay.error != null)) {
-            return@LaunchedEffect
+    LaunchedEffect(overlay.ended, extras.hasRelated) {
+        if (overlay.ended && extras.hasRelated) {
+            controlsVisible = true
+            focusFirstPanelItem = true
+            activePanel = TvPlayerPanel.RELATED
         }
-        delay(TV_CONTROLS_AUTO_HIDE_MS)
+    }
+    TvAutoHideEffect(controlsVisible, activePanel != null, hideSignal, overlay) {
+        val hadPanel = activePanel != null
+        activePanel = null
         controlsVisible = false
+        if (hadPanel) runCatching { rootRequester.requestFocus() }
     }
 
     val showControls: () -> Unit = { controlsVisible = true; hideSignal++ }
+    val closePanel: () -> Unit = { activePanel = null; focusFirstPanelItem = false; showControls(); runCatching { rootRequester.requestFocus() } }
+    val openPanel: (TvPlayerPanel) -> Unit = { panel -> watchModel.wantExtras(); showControls(); focusFirstPanelItem = false; activePanel = panel }
     val onRetry: () -> Unit = { showControls(); connection.retry() }
     val seekBy: (Long) -> Unit = { deltaMs ->
         showControls()
@@ -103,8 +121,11 @@ fun TvWatchScreen(
         connection.seekBy(deltaMs)
     }
     BackHandler(enabled = true) {
-        if (TvPlayerLogic.resolveBack(controlsVisible, overlay.error != null) == TvPlayerBackAction.EXIT) onBack()
-        else showControls()
+        when (TvPlayerExtrasLogic.resolveWatchBack(activePanel != null, controlsVisible, overlay.error != null)) {
+            TvWatchBackAction.CLOSE_PANEL -> closePanel()
+            TvWatchBackAction.SHOW_CONTROLS -> showControls()
+            TvWatchBackAction.EXIT -> onBack()
+        }
     }
 
     Box(
@@ -113,18 +134,162 @@ fun TvWatchScreen(
             .background(Color.Black)
             .focusRequester(rootRequester)
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (activePanel != null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val effect = TvPlayerLogic.resolveAction(mapTvPlayerKey(event.key), overlay.error != null)
-                dispatchTvPlayerEffect(effect, connection, showControls, seekBy, onRetry)
+                dispatchTvPlayerEffect(
+                    effect = effect,
+                    connection = connection,
+                    actions = TvPlayerEffectActions(
+                        showControls = showControls,
+                        seekBy = seekBy,
+                        onRetry = onRetry,
+                        onOpenPanel = { openPanel(extras.panels.first()) },
+                    ),
+                )
             }
             .focusable(),
     ) {
         TvVideoLayer(surfacePlayer = overlayState.surfacePlayer, video = overlay.video)
-        TvPlayerOverlay(
-            state = overlay,
+        TvWatchOverlayHost(
+            overlay = overlay,
+            cueText = extras.cueTextFor(positionMs),
+            skipped = extras.skipped,
+            panels = extras.panels,
+            activePanel = activePanel,
+            focusFirstPanelItem = focusFirstPanelItem,
+            onFirstItemFocused = { focusFirstPanelItem = false },
             onTogglePlay = { showControls(); connection.togglePlay() },
             onRetry = onRetry,
+            onUndoSkip = { showControls(); connection.undoSkip() },
+            onOpenPanel = { openPanel(extras.panels.first()) },
+            onSelectPanel = { selected -> showControls(); focusFirstPanelItem = false; activePanel = selected },
+            onClosePanel = closePanel,
+            onUserActivity = { hideSignal++ },
+            graph = graph,
+            connection = connection,
+            watchModel = watchModel,
+            positionMs = positionMs,
+            onPlayRelated = { next -> activePanel = null; focusFirstPanelItem = false; activeVideo = next },
         )
+    }
+}
+
+@Composable
+private fun BoxScope.TvWatchOverlayHost(
+    overlay: TvOverlayState,
+    cueText: String?,
+    skipped: Segment?,
+    panels: List<TvPlayerPanel>,
+    activePanel: TvPlayerPanel?,
+    focusFirstPanelItem: Boolean,
+    onFirstItemFocused: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onRetry: () -> Unit,
+    onUndoSkip: () -> Unit,
+    onOpenPanel: () -> Unit,
+    onSelectPanel: (TvPlayerPanel) -> Unit,
+    onClosePanel: () -> Unit,
+    onUserActivity: () -> Unit,
+    graph: AppGraph,
+    connection: PlayerConnection,
+    watchModel: WatchModel,
+    positionMs: Long,
+    onPlayRelated: (Video) -> Unit,
+) {
+    val bottomPad = if (overlay.controlsVisible || overlay.error != null) 96.dp else 44.dp
+    TvPlayerOverlay(
+        state = overlay,
+        onTogglePlay = onTogglePlay,
+        onRetry = onRetry,
+        onOpenOptions = if (activePanel == null) onOpenPanel else null,
+    )
+    TvCaptionLine(
+        text = cueText,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(horizontal = OverlayHorizontalMargin)
+            .padding(bottom = bottomPad),
+    )
+    skipped?.let { segment ->
+        TvSponsorSkippedPill(
+            segment = segment,
+            onUndo = onUndoSkip,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = OverlayHorizontalMargin)
+                .padding(bottom = bottomPad - 4.dp),
+        )
+    }
+    if (activePanel != null) {
+        TvSidePanel(
+            panels = panels,
+            activePanel = activePanel,
+            focusFirstItem = focusFirstPanelItem,
+            onFirstItemFocused = onFirstItemFocused,
+            onSelectPanel = onSelectPanel,
+            onClose = onClosePanel,
+            onUserActivity = onUserActivity,
+            graph = graph,
+            connection = connection,
+            watchModel = watchModel,
+            currentVideo = overlay.video,
+            positionMs = positionMs,
+            onPlayRelated = onPlayRelated,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(horizontal = OverlayHorizontalMargin, vertical = OverlayVerticalMargin),
+        )
+    }
+}
+
+private data class TvExtrasSnapshot(
+    val panels: List<TvPlayerPanel>,
+    val hasRelated: Boolean,
+    val skipped: Segment?,
+    val cues: List<app.pluto.core.Cue>,
+    val captionsOn: Boolean,
+) {
+    fun cueTextFor(positionMs: Long): String? =
+        if (captionsOn) TvPlayerExtrasLogic.activeCueText(cues, positionMs) else null
+}
+
+@Composable
+private fun collectTvExtras(
+    connection: PlayerConnection,
+    watchModel: WatchModel,
+): TvExtrasSnapshot {
+    val captions by watchModel.captions.collectAsState()
+    val watchState by watchModel.state.collectAsState()
+    val audioTracks by connection.audioTracks.collectAsState()
+    val skipped by connection.skipped.collectAsState()
+    val hasChapters = remember(watchState.page?.chapters) { watchState.page?.chapters.orEmpty().isNotEmpty() }
+    val hasRelated = remember(watchState.related) { TvPlayerExtrasLogic.filterRelatedVideos(watchState.related).isNotEmpty() }
+    val panels = remember(audioTracks.size, hasChapters, hasRelated) {
+        TvPlayerExtrasLogic.availablePanels(audioTracks.size > 1, hasChapters, hasRelated)
+    }
+    return TvExtrasSnapshot(panels, hasRelated, skipped, captions.cues, captions.selected != null)
+}
+
+@Composable
+private fun TvAutoHideEffect(
+    controlsVisible: Boolean,
+    panelOpen: Boolean,
+    hideSignal: Int,
+    overlay: TvOverlayState,
+    onHide: () -> Unit,
+) {
+    LaunchedEffect(controlsVisible, panelOpen, hideSignal, overlay.playWhenReady, overlay.buffering, overlay.ended, overlay.error) {
+        val playback = TvPlaybackConditions(
+            playWhenReady = overlay.playWhenReady,
+            buffering = overlay.buffering,
+            ended = overlay.ended,
+            hasError = overlay.error != null,
+        )
+        if (!TvPlayerExtrasLogic.shouldAutoHideExtras(controlsVisible, panelOpen, playback)) {
+            return@LaunchedEffect
+        }
+        delay(TV_CONTROLS_AUTO_HIDE_MS)
+        onHide()
     }
 }
 
@@ -169,11 +334,7 @@ private fun collectTvOverlayState(
 
     val matching = currentVideo?.id == video.id
     val displayVideo = if (matching) currentVideo ?: video else video
-    val durationMs = if (matching && rawDuration > 0L && rawDuration != C.TIME_UNSET) {
-        rawDuration
-    } else {
-        (video.durationSec ?: 0) * 1000L
-    }
+    val durationMs = if (matching && rawDuration > 0L && rawDuration != C.TIME_UNSET) rawDuration else (video.durationSec ?: 0) * 1000L
     return TvCollectedPlayback(
         video = displayVideo,
         matchingCurrent = matching,
@@ -217,10 +378,7 @@ private fun TvPlayerLifecycle(connection: PlayerConnection) {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun TvVideoLayer(
-    surfacePlayer: Player?,
-    video: Video,
-) {
+private fun TvVideoLayer(surfacePlayer: Player?, video: Video) {
     val framed = remember(surfacePlayer) { surfacePlayer?.let(::FramedVideo) }
     DisposableEffect(framed) {
         framed?.let { it.player.addListener(it) }
@@ -253,22 +411,28 @@ private fun TvVideoPoster(video: Video) {
     )
 }
 
+class TvPlayerEffectActions(
+    val showControls: () -> Unit,
+    val seekBy: (Long) -> Unit,
+    val onRetry: () -> Unit,
+    val onOpenPanel: () -> Unit,
+)
+
 private fun dispatchTvPlayerEffect(
     effect: TvPlayerActionEffect,
     connection: PlayerConnection,
-    showControls: () -> Unit,
-    seekBy: (Long) -> Unit,
-    onRetry: () -> Unit,
+    actions: TvPlayerEffectActions,
 ): Boolean {
     if (effect == TvPlayerActionEffect.IGNORE) return false
     when (effect) {
-        TvPlayerActionEffect.TOGGLE_PLAY -> { showControls(); connection.togglePlay() }
-        TvPlayerActionEffect.RETRY -> onRetry()
-        TvPlayerActionEffect.SEEK_BACK -> seekBy(-TV_SEEK_STEP_MS)
-        TvPlayerActionEffect.SEEK_FORWARD -> seekBy(TV_SEEK_STEP_MS)
-        TvPlayerActionEffect.PLAY -> { showControls(); connection.play() }
-        TvPlayerActionEffect.PAUSE -> { showControls(); connection.pause() }
-        TvPlayerActionEffect.SHOW_ONLY -> showControls()
+        TvPlayerActionEffect.TOGGLE_PLAY -> { actions.showControls(); connection.togglePlay() }
+        TvPlayerActionEffect.RETRY -> actions.onRetry()
+        TvPlayerActionEffect.SEEK_BACK -> actions.seekBy(-TV_SEEK_STEP_MS)
+        TvPlayerActionEffect.SEEK_FORWARD -> actions.seekBy(TV_SEEK_STEP_MS)
+        TvPlayerActionEffect.PLAY -> { actions.showControls(); connection.play() }
+        TvPlayerActionEffect.PAUSE -> { actions.showControls(); connection.pause() }
+        TvPlayerActionEffect.OPEN_PANEL -> actions.onOpenPanel()
+        TvPlayerActionEffect.SHOW_ONLY -> actions.showControls()
         TvPlayerActionEffect.IGNORE -> Unit
     }
     return true
@@ -278,7 +442,8 @@ private fun mapTvPlayerKey(key: Key): TvPlayerKeyAction = when (key) {
     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause -> TvPlayerKeyAction.TOGGLE_PLAY
     Key.DirectionLeft, Key.MediaRewind -> TvPlayerKeyAction.SEEK_BACK
     Key.DirectionRight, Key.MediaFastForward -> TvPlayerKeyAction.SEEK_FORWARD
-    Key.DirectionUp, Key.DirectionDown -> TvPlayerKeyAction.SHOW_CONTROLS
+    Key.DirectionUp, Key.Menu, Key.Captions -> TvPlayerKeyAction.OPEN_PANEL
+    Key.DirectionDown -> TvPlayerKeyAction.SHOW_CONTROLS
     Key.MediaPlay -> TvPlayerKeyAction.PLAY
     Key.MediaPause -> TvPlayerKeyAction.PAUSE
     else -> TvPlayerKeyAction.NONE

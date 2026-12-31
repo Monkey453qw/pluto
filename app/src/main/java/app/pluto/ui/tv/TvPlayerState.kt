@@ -10,6 +10,7 @@ enum class TvPlayerKeyAction {
     SEEK_BACK,
     SEEK_FORWARD,
     SHOW_CONTROLS,
+    OPEN_PANEL,
     PLAY,
     PAUSE,
     NONE,
@@ -22,6 +23,7 @@ enum class TvPlayerActionEffect {
     SEEK_FORWARD,
     PLAY,
     PAUSE,
+    OPEN_PANEL,
     SHOW_ONLY,
     IGNORE,
 }
@@ -65,6 +67,7 @@ object TvPlayerLogic {
         TvPlayerKeyAction.SEEK_BACK -> if (hasError) TvPlayerActionEffect.SHOW_ONLY else TvPlayerActionEffect.SEEK_BACK
         TvPlayerKeyAction.SEEK_FORWARD -> if (hasError) TvPlayerActionEffect.SHOW_ONLY else TvPlayerActionEffect.SEEK_FORWARD
         TvPlayerKeyAction.SHOW_CONTROLS -> TvPlayerActionEffect.SHOW_ONLY
+        TvPlayerKeyAction.OPEN_PANEL -> if (hasError) TvPlayerActionEffect.SHOW_ONLY else TvPlayerActionEffect.OPEN_PANEL
         TvPlayerKeyAction.PLAY -> if (hasError) TvPlayerActionEffect.RETRY else TvPlayerActionEffect.PLAY
         TvPlayerKeyAction.PAUSE -> if (hasError) TvPlayerActionEffect.SHOW_ONLY else TvPlayerActionEffect.PAUSE
         TvPlayerKeyAction.NONE -> TvPlayerActionEffect.IGNORE

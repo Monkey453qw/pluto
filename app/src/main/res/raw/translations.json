@@ -809,7 +809,11 @@
     "Ended": "Finalizado",
     "Paused": "En pausa",
     "Playback failed.": "Error de reproducción.",
-    "Waiting for network…": "Esperando conexión…"
+    "Waiting for network…": "Esperando conexión…",
+    "Up next": "A continuación",
+    "Related": "Relacionados",
+    "Skipped": "Omitido",
+    "Options": "Opciones"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1621,7 +1625,11 @@
     "Ended": "Terminé",
     "Paused": "En pause",
     "Playback failed.": "Échec de la lecture.",
-    "Waiting for network…": "En attente du réseau…"
+    "Waiting for network…": "En attente du réseau…",
+    "Up next": "À suivre",
+    "Related": "Similaires",
+    "Skipped": "Ignoré",
+    "Options": "Options"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2433,7 +2441,11 @@
     "Ended": "Encerrado",
     "Paused": "Pausado",
     "Playback failed.": "Falha na reprodução.",
-    "Waiting for network…": "Aguardando rede…"
+    "Waiting for network…": "Aguardando rede…",
+    "Up next": "A seguir",
+    "Related": "Relacionados",
+    "Skipped": "Pulado",
+    "Options": "Opções"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3245,7 +3257,11 @@
     "Ended": "Beendet",
     "Paused": "Pausiert",
     "Playback failed.": "Wiedergabe fehlgeschlagen.",
-    "Waiting for network…": "Warte auf Netzwerk…"
+    "Waiting for network…": "Warte auf Netzwerk…",
+    "Up next": "Als Nächstes",
+    "Related": "Ähnlich",
+    "Skipped": "Übersprungen",
+    "Options": "Optionen"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4057,7 +4073,11 @@
     "Ended": "Selesai",
     "Paused": "Dijeda",
     "Playback failed.": "Pemutaran gagal.",
-    "Waiting for network…": "Menunggu jaringan…"
+    "Waiting for network…": "Menunggu jaringan…",
+    "Up next": "Berikutnya",
+    "Related": "Terkait",
+    "Skipped": "Dilewati",
+    "Options": "Opsi"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -4869,7 +4889,11 @@
     "Ended": "Terminato",
     "Paused": "In pausa",
     "Playback failed.": "Riproduzione non riuscita.",
-    "Waiting for network…": "In attesa della rete…"
+    "Waiting for network…": "In attesa della rete…",
+    "Up next": "Successivo",
+    "Related": "Correlati",
+    "Skipped": "Saltato",
+    "Options": "Opzioni"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -5681,6 +5705,10 @@
     "Ended": "Afgelopen",
     "Paused": "Gepauzeerd",
     "Playback failed.": "Afspelen mislukt.",
-    "Waiting for network…": "Wachten op netwerk…"
+    "Waiting for network…": "Wachten op netwerk…",
+    "Up next": "Hierna",
+    "Related": "Gerelateerd",
+    "Skipped": "Overgeslagen",
+    "Options": "Opties"
   }
 }
