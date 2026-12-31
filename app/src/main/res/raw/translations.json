@@ -800,7 +800,9 @@
     "Test the quick models and pick the fastest": "Prueba los modelos rápidos y elige el más rápido",
     "Loading models…": "Cargando modelos…",
     "Could not load the {provider} model list. Check your key and connection.": "No se pudo cargar la lista de modelos de {provider}. Revisa tu clave y conexión.",
-    "Video deleted": "Vídeo eliminado"
+    "Video deleted": "Vídeo eliminado",
+    "TV mode": "Modo TV",
+    "TV mode is not ready yet": "El modo TV aún no está listo."
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1603,7 +1605,9 @@
     "Test the quick models and pick the fastest": "Teste les modèles rapides et choisis le plus rapide",
     "Loading models…": "Chargement des modèles…",
     "Could not load the {provider} model list. Check your key and connection.": "Impossible de charger la liste des modèles de {provider}. Vérifiez votre clé et votre connexion.",
-    "Video deleted": "Vidéo supprimée"
+    "Video deleted": "Vidéo supprimée",
+    "TV mode": "Mode TV",
+    "TV mode is not ready yet": "Le mode TV n'est pas encore prêt."
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2406,7 +2410,9 @@
     "Test the quick models and pick the fastest": "Teste os modelos rápidos e escolha o mais rápido",
     "Loading models…": "Carregando modelos…",
     "Could not load the {provider} model list. Check your key and connection.": "Não foi possível carregar a lista de modelos de {provider}. Verifique sua chave e conexão.",
-    "Video deleted": "Vídeo excluído"
+    "Video deleted": "Vídeo excluído",
+    "TV mode": "Modo TV",
+    "TV mode is not ready yet": "O modo TV ainda não está pronto."
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3209,7 +3215,9 @@
     "Test the quick models and pick the fastest": "Teste die schnellen Modelle und wähle das schnellste",
     "Loading models…": "Modelle werden geladen…",
     "Could not load the {provider} model list. Check your key and connection.": "Die Modellliste von {provider} konnte nicht geladen werden. Prüfe deinen Schlüssel und deine Verbindung.",
-    "Video deleted": "Video gelöscht"
+    "Video deleted": "Video gelöscht",
+    "TV mode": "TV-Modus",
+    "TV mode is not ready yet": "Der TV-Modus ist noch nicht bereit."
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4012,7 +4020,9 @@
     "Test the quick models and pick the fastest": "Uji model cepat dan pilih yang tercepat",
     "Loading models…": "Memuat model…",
     "Could not load the {provider} model list. Check your key and connection.": "Tidak bisa memuat daftar model {provider}. Periksa kunci dan koneksimu.",
-    "Video deleted": "Video dihapus"
+    "Video deleted": "Video dihapus",
+    "TV mode": "Mode TV",
+    "TV mode is not ready yet": "Mode TV belum siap."
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -4815,7 +4825,9 @@
     "Test the quick models and pick the fastest": "Prova i modelli veloci e scegli il più veloce",
     "Loading models…": "Caricamento modelli…",
     "Could not load the {provider} model list. Check your key and connection.": "Impossibile caricare l'elenco dei modelli di {provider}. Controlla chiave e connessione.",
-    "Video deleted": "Video eliminato"
+    "Video deleted": "Video eliminato",
+    "TV mode": "Modalità TV",
+    "TV mode is not ready yet": "La modalità TV non è ancora pronta."
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -5618,6 +5630,8 @@
     "Test the quick models and pick the fastest": "Test de snelle modellen en kies de snelste",
     "Loading models…": "Modellen laden…",
     "Could not load the {provider} model list. Check your key and connection.": "Kan de modellenlijst van {provider} niet laden. Controleer je sleutel en verbinding.",
-    "Video deleted": "Video verwijderd"
+    "Video deleted": "Video verwijderd",
+    "TV mode": "TV-modus",
+    "TV mode is not ready yet": "De tv-modus is nog niet klaar."
   }
 }
