@@ -76,15 +76,13 @@ fun TvStateView(
             modifier = Modifier
                 .clip(cardShape())
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .then(
-                    stateContainerModifier(
-                        hasButton = hasButton,
-                        focusRequester = focusRequester,
-                        focused = containerFocused,
-                        onFocusedChange = { containerFocused = it },
-                        onFocused = onFocused,
-                        onMoveLeft = onMoveLeft,
-                    ),
+                .stateContainer(
+                    hasButton = hasButton,
+                    focusRequester = focusRequester,
+                    focused = containerFocused,
+                    onFocusedChange = { containerFocused = it },
+                    onFocused = onFocused,
+                    onMoveLeft = onMoveLeft,
                 )
                 .padding(horizontal = 36.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -113,7 +111,7 @@ fun TvStateView(
 }
 
 @Composable
-private fun stateContainerModifier(
+private fun Modifier.stateContainer(
     hasButton: Boolean,
     focusRequester: FocusRequester?,
     focused: Boolean,
@@ -122,15 +120,15 @@ private fun stateContainerModifier(
     onMoveLeft: (() -> Unit)?,
 ): Modifier {
     val outline = MaterialTheme.colorScheme.outline
-    if (hasButton) return Modifier.border(1.dp, outline, cardShape())
+    if (hasButton) return border(1.dp, outline, cardShape())
     val ring: Color = accent()
-    return Modifier
+    return this
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .onFocusChanged {
             onFocusedChange(it.isFocused)
             if (it.isFocused) onFocused()
         }
-        .then(leftMoveModifier(onMoveLeft))
+        .leftMove(onMoveLeft)
         .border(
             width = if (focused) 2.dp else 1.dp,
             color = if (focused) ring else outline,
@@ -159,7 +157,7 @@ private fun TvStateGlyph(icon: ImageVector) {
     )
 }
 
-private fun leftMoveModifier(onMoveLeft: (() -> Unit)?): Modifier = Modifier.onPreviewKeyEvent { event ->
+private fun Modifier.leftMove(onMoveLeft: (() -> Unit)?): Modifier = onPreviewKeyEvent { event ->
     if (onMoveLeft != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
         onMoveLeft()
         true
@@ -198,7 +196,7 @@ private fun TvStateButton(
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused()
             }
-            .then(leftMoveModifier(onMoveLeft))
+            .leftMove(onMoveLeft)
             .clip(CircleShape)
             .background(fill)
             .border(if (isFocused) 2.dp else 1.dp, borderColor, CircleShape)

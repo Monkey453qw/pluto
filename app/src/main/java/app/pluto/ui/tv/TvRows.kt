@@ -40,8 +40,8 @@ fun TvRowsPane(
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
-    onPlaylistClick: (TvPlaylistItem) -> Unit = {},
     modifier: Modifier = Modifier,
+    onPlaylistClick: (TvPlaylistItem) -> Unit = {},
 ) {
     val columnState = rememberLazyListState()
     val rowStates = remember { HashMap<String, LazyListState>() }
