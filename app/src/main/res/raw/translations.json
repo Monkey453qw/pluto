@@ -802,7 +802,9 @@
     "Could not load the {provider} model list. Check your key and connection.": "No se pudo cargar la lista de modelos de {provider}. Revisa tu clave y conexión.",
     "Video deleted": "Vídeo eliminado",
     "TV mode": "Modo TV",
-    "TV mode is not ready yet": "El modo TV aún no está listo."
+    "TV mode is not ready yet": "El modo TV aún no está listo.",
+    "Loading…": "Cargando…",
+    "Movies on TV are coming later.": "Las películas en TV llegarán más adelante."
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1607,7 +1609,9 @@
     "Could not load the {provider} model list. Check your key and connection.": "Impossible de charger la liste des modèles de {provider}. Vérifiez votre clé et votre connexion.",
     "Video deleted": "Vidéo supprimée",
     "TV mode": "Mode TV",
-    "TV mode is not ready yet": "Le mode TV n'est pas encore prêt."
+    "TV mode is not ready yet": "Le mode TV n'est pas encore prêt.",
+    "Loading…": "Chargement…",
+    "Movies on TV are coming later.": "Les films sur TV arriveront plus tard."
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2412,7 +2416,9 @@
     "Could not load the {provider} model list. Check your key and connection.": "Não foi possível carregar a lista de modelos de {provider}. Verifique sua chave e conexão.",
     "Video deleted": "Vídeo excluído",
     "TV mode": "Modo TV",
-    "TV mode is not ready yet": "O modo TV ainda não está pronto."
+    "TV mode is not ready yet": "O modo TV ainda não está pronto.",
+    "Loading…": "Carregando…",
+    "Movies on TV are coming later.": "Os filmes na TV chegarão mais tarde."
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3217,7 +3223,9 @@
     "Could not load the {provider} model list. Check your key and connection.": "Die Modellliste von {provider} konnte nicht geladen werden. Prüfe deinen Schlüssel und deine Verbindung.",
     "Video deleted": "Video gelöscht",
     "TV mode": "TV-Modus",
-    "TV mode is not ready yet": "Der TV-Modus ist noch nicht bereit."
+    "TV mode is not ready yet": "Der TV-Modus ist noch nicht bereit.",
+    "Loading…": "Wird geladen…",
+    "Movies on TV are coming later.": "Filme auf dem Fernseher kommen später."
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4022,7 +4030,9 @@
     "Could not load the {provider} model list. Check your key and connection.": "Tidak bisa memuat daftar model {provider}. Periksa kunci dan koneksimu.",
     "Video deleted": "Video dihapus",
     "TV mode": "Mode TV",
-    "TV mode is not ready yet": "Mode TV belum siap."
+    "TV mode is not ready yet": "Mode TV belum siap.",
+    "Loading…": "Memuat…",
+    "Movies on TV are coming later.": "Film di TV akan hadir nanti."
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -4827,7 +4837,9 @@
     "Could not load the {provider} model list. Check your key and connection.": "Impossibile caricare l'elenco dei modelli di {provider}. Controlla chiave e connessione.",
     "Video deleted": "Video eliminato",
     "TV mode": "Modalità TV",
-    "TV mode is not ready yet": "La modalità TV non è ancora pronta."
+    "TV mode is not ready yet": "La modalità TV non è ancora pronta.",
+    "Loading…": "Caricamento…",
+    "Movies on TV are coming later.": "I film su TV arriveranno più tardi."
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -5632,6 +5644,8 @@
     "Could not load the {provider} model list. Check your key and connection.": "Kan de modellenlijst van {provider} niet laden. Controleer je sleutel en verbinding.",
     "Video deleted": "Video verwijderd",
     "TV mode": "TV-modus",
-    "TV mode is not ready yet": "De tv-modus is nog niet klaar."
+    "TV mode is not ready yet": "De tv-modus is nog niet klaar.",
+    "Loading…": "Laden…",
+    "Movies on TV are coming later.": "Films op tv komen later."
   }
 }
