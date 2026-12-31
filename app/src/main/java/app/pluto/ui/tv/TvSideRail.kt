@@ -58,6 +58,11 @@ fun TvSideRail(
     onEnterContent: (TvTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val openUtility = LocalTvUtilityOpener.current
+    val utilityRequesters = LocalTvUtilityRequesters.current
+    val lastTab = TvTab.entries.last()
+    val firstUtility = TvUtilityScreen.entries.first()
+
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -68,16 +73,18 @@ fun TvSideRail(
     ) {
         TvTab.entries.forEach { tab ->
             val requester = focusRequesters.getValue(tab)
-            TvRailItem(
-                tab = tab,
+            val model = TvRailItemModel(
+                label = tab.label,
                 icon = tab.icon(),
                 selected = tab == selectedTab,
                 focusRequester = requester,
                 onClick = { onSelect(tab) },
                 onMoveVertical = { direction ->
-                    val target = TvFocusOrder.nextRailTab(tab, direction)
-                    if (target != tab) {
-                        focusRequesters[target]?.requestFocus()
+                    if (direction == TvFocusDirection.DOWN && tab == lastTab && openUtility != null) {
+                        utilityRequesters[firstUtility]?.requestFocus()
+                    } else {
+                        val target = TvFocusOrder.nextRailTab(tab, direction)
+                        if (target != tab) focusRequesters[target]?.requestFocus()
                     }
                 },
                 onMoveRight = {
@@ -85,53 +92,83 @@ fun TvSideRail(
                     onEnterContent(tab)
                 },
             )
+            TvRailItemView(model = model)
+        }
+        if (openUtility != null) {
+            Spacer(Modifier.heightIn(min = 12.dp))
+            TvUtilityScreen.entries.forEachIndexed { index, utility ->
+                val req = utilityRequesters[utility] ?: FocusRequester()
+                val model = TvRailItemModel(
+                    label = utility.railLabel(),
+                    icon = utility.icon(),
+                    selected = false,
+                    focusRequester = req,
+                    onClick = { openUtility(utility) },
+                    onMoveVertical = { direction ->
+                        val prev = TvUtilityScreen.entries.getOrNull(index - 1)
+                        val next = TvUtilityScreen.entries.getOrNull(index + 1)
+                        when {
+                            direction == TvFocusDirection.UP && prev != null -> utilityRequesters[prev]?.requestFocus()
+                            direction == TvFocusDirection.UP -> focusRequesters[lastTab]?.requestFocus()
+                            direction == TvFocusDirection.DOWN && next != null -> utilityRequesters[next]?.requestFocus()
+                        }
+                    },
+                    onMoveRight = { openUtility(utility) },
+                )
+                TvRailItemView(model = model)
+            }
         }
     }
 }
 
+private data class TvRailItemModel(
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val focusRequester: FocusRequester,
+    val onClick: () -> Unit,
+    val onMoveVertical: (TvFocusDirection) -> Unit,
+    val onMoveRight: () -> Unit,
+)
+
 @Composable
-private fun TvRailItem(
-    tab: TvTab,
-    icon: ImageVector,
-    selected: Boolean,
-    focusRequester: FocusRequester,
-    onClick: () -> Unit,
-    onMoveVertical: (TvFocusDirection) -> Unit,
-    onMoveRight: () -> Unit,
+private fun TvRailItemView(
+    model: TvRailItemModel,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
     val focusRing = accent()
     val container = when {
         isFocused -> MaterialTheme.colorScheme.surfaceContainerHigh
-        selected -> MaterialTheme.colorScheme.surfaceVariant
+        model.selected -> MaterialTheme.colorScheme.surfaceVariant
         else -> MaterialTheme.colorScheme.background
     }
     val tint = when {
         isFocused -> MaterialTheme.colorScheme.onBackground
-        selected -> focusRing
+        model.selected -> focusRing
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val borderColor = if (isFocused) focusRing else container
     val borderWidth = if (isFocused) 2.dp else 1.dp
 
     Row(
-        modifier = Modifier
-            .focusRequester(focusRequester)
+        modifier = modifier
+            .focusRequester(model.focusRequester)
             .onFocusChanged { isFocused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionUp -> {
-                        onMoveVertical(TvFocusDirection.UP)
+                        model.onMoveVertical(TvFocusDirection.UP)
                         true
                     }
                     Key.DirectionDown -> {
-                        onMoveVertical(TvFocusDirection.DOWN)
+                        model.onMoveVertical(TvFocusDirection.DOWN)
                         true
                     }
                     Key.DirectionRight -> {
-                        onMoveRight()
+                        model.onMoveRight()
                         true
                     }
                     Key.DirectionLeft -> true
@@ -147,14 +184,14 @@ private fun TvRailItem(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Tab,
-                onClick = onClick,
+                onClick = model.onClick,
             )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = icon,
-            contentDescription = tab.label,
+            imageVector = model.icon,
+            contentDescription = model.label,
             tint = tint,
             modifier = Modifier.size(RailIconSize),
         )
@@ -166,7 +203,7 @@ private fun TvRailItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = tab.label,
+                    text = model.label,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -181,4 +218,14 @@ private fun TvTab.icon(): ImageVector = when (this) {
     TvTab.Subscriptions -> OrielIcons.Subscriptions
     TvTab.You -> OrielIcons.You
     TvTab.Movies -> OrielIcons.Videos
+}
+
+private fun TvUtilityScreen.railLabel(): String = when (this) {
+    TvUtilityScreen.SEARCH -> "Search"
+    TvUtilityScreen.SETTINGS -> "Settings"
+}
+
+private fun TvUtilityScreen.icon(): ImageVector = when (this) {
+    TvUtilityScreen.SEARCH -> OrielIcons.Search
+    TvUtilityScreen.SETTINGS -> OrielIcons.Settings
 }
