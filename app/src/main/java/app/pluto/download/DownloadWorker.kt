@@ -114,8 +114,8 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         }
         val reportLock = Mutex()
         val safeOnBytes: suspend (Long) -> Unit = { added -> reportLock.withLock { onBytes(added) } }
-        fetchTrack(input, stream, video = false, audioFile, safeOnBytes, done)
-        if (videoFile != null) fetchTrack(input, stream, video = true, videoFile, safeOnBytes, done)
+        fetchTrack(input, stream, TrackJob(video = false, audioFile, safeOnBytes, done))
+        if (videoFile != null) fetchTrack(input, stream, TrackJob(video = true, videoFile, safeOnBytes, done))
         safeForeground(input, AppLocale.text("Saving file"), 99)
         report(downloads, input, DownloadStatus.State.SAVING, 99)
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(140).ifEmpty { videoId }
@@ -159,31 +159,31 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
      * challenge; like the player, a fresh resolve gets a new session and the read
      * carries on from the start of that track.
      */
-    private suspend fun fetchTrack(
-        input: DownloadInput,
-        first: ResolvedStream,
-        video: Boolean,
-        target: File,
-        onBytes: suspend (Long) -> Unit,
-        done: AtomicLong,
-    ) {
+    private data class TrackJob(
+        val video: Boolean,
+        val target: File,
+        val onBytes: suspend (Long) -> Unit,
+        val done: AtomicLong,
+    )
+
+    private suspend fun fetchTrack(input: DownloadInput, first: ResolvedStream, job: TrackJob) {
         var stream = first
         var attempt = 0
         while (true) {
             var transferred = 0L
             val counting: suspend (Long) -> Unit = { added ->
                 transferred += added
-                onBytes(added)
+                job.onBytes(added)
             }
             try {
-                val url = checkNotNull(if (video) stream.video?.url else stream.url)
-                Transfer(input, stream, counting).fetch(video = video, url = url, target = target)
+                val url = checkNotNull(if (job.video) stream.video?.url else stream.url)
+                Transfer(input, stream, counting).fetch(video = job.video, url = url, target = job.target)
                 return
             } catch (e: SabrStreamException) {
                 if (!e.refused || ++attempt > SABR_REFRESH_ATTEMPTS) throw e
-                done.addAndGet(-transferred)
+                job.done.addAndGet(-transferred)
                 val resolver = appContext.graph.resolver
-                runCatching { resolver.onRefused(if (video) checkNotNull(stream.video?.url) else stream.url) }
+                runCatching { resolver.onRefused(if (job.video) checkNotNull(stream.video?.url) else stream.url) }
                 resolver.invalidate(input.videoId)
                 stream = resolveStream(input)
             }
