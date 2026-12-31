@@ -17,6 +17,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import app.pluto.core.stream.ResolvedStream
 import app.pluto.core.stream.SabrReader
+import app.pluto.core.stream.SabrStreamException
 import app.pluto.core.stream.StreamQuality
 import app.pluto.core.stream.StreamRequest
 import app.pluto.graph
@@ -89,10 +90,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         // A video download is merged with the sound, so both must be the same container family:
         // MP4 (AAC) audio for an MP4 picture, WebM (Opus) audio for a WebM picture.
         val audioQuality = if (height != null) StreamQuality.MP4 else input.audioQuality
-        var stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, audioQuality, height))
-        if (height != null && stream.video?.mimeType?.contains("webm", ignoreCase = true) == true) {
-            stream = appContext.graph.resolver.resolveBlocking(StreamRequest(videoId, StreamQuality.AUTO, height))
-        }
+        val stream = resolveStream(input, audioQuality)
         check(!stream.isHls) { "Live streams cannot be downloaded" }
         val videoUrl = stream.video?.url
         if (height != null) checkNotNull(videoUrl) { "No video stream for this video" }
@@ -119,9 +117,8 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         }
         val reportLock = Mutex()
         val safeOnBytes: suspend (Long) -> Unit = { added -> reportLock.withLock { onBytes(added) } }
-        val transfer = Transfer(input, stream, safeOnBytes)
-        transfer.fetch(video = false, url = checkNotNull(stream.url), target = audioFile)
-        if (videoFile != null) transfer.fetch(video = true, url = checkNotNull(videoUrl), target = videoFile)
+        fetchTrack(input, stream, video = false, audioFile, audioQuality, safeOnBytes, done)
+        if (videoFile != null) fetchTrack(input, stream, video = true, videoFile, audioQuality, safeOnBytes, done)
         safeForeground(input, AppLocale.text("Saving file"), 99)
         report(downloads, input, DownloadStatus.State.SAVING, 99)
         val safeName = title.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(140).ifEmpty { videoId }
@@ -143,6 +140,53 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         save(output, "$base.$ext", mime, treeUri)
         runCatching { setProgressAsync(Data.Builder().putInt(PROGRESS, 100).build()) }
         runCatching { postResultNotification(input, AppLocale.text("Download complete"), failed = false) }
+    }
+
+    /** The stream for [input], with the picture and sound in the same container. */
+    private fun resolveStream(input: DownloadInput, audioQuality: StreamQuality): ResolvedStream {
+        val resolver = appContext.graph.resolver
+        val stream = resolver.resolveBlocking(StreamRequest(input.videoId, audioQuality, input.height))
+        if (input.height != null && stream.video?.mimeType?.contains("webm", ignoreCase = true) == true) {
+            return resolver.resolveBlocking(StreamRequest(input.videoId, StreamQuality.AUTO, input.height))
+        }
+        return stream
+    }
+
+    /**
+     * Fetches one track. YouTube can stop a SABR read partway with an attestation
+     * challenge; like the player, a fresh resolve gets a new session and the read
+     * carries on from the start of that track.
+     */
+    private suspend fun fetchTrack(
+        input: DownloadInput,
+        first: ResolvedStream,
+        video: Boolean,
+        target: File,
+        audioQuality: StreamQuality,
+        onBytes: suspend (Long) -> Unit,
+        done: AtomicLong,
+    ) {
+        var stream = first
+        var attempt = 0
+        while (true) {
+            var transferred = 0L
+            val counting: suspend (Long) -> Unit = { added ->
+                transferred += added
+                onBytes(added)
+            }
+            try {
+                val url = checkNotNull(if (video) stream.video?.url else stream.url)
+                Transfer(input, stream, counting).fetch(video = video, url = url, target = target)
+                return
+            } catch (e: SabrStreamException) {
+                if (!e.refused || ++attempt > SABR_REFRESH_ATTEMPTS) throw e
+                done.addAndGet(-transferred)
+                val resolver = appContext.graph.resolver
+                runCatching { resolver.onRefused(if (video) checkNotNull(stream.video?.url) else stream.url) }
+                resolver.invalidate(input.videoId)
+                stream = resolveStream(input, audioQuality)
+            }
+        }
     }
 
     private fun streamBytes(stream: ResolvedStream, video: Boolean): Long {
@@ -490,6 +534,7 @@ internal class DownloadWorker(private val appContext: Context, params: WorkerPar
         private const val CHUNK = 8L * 1024 * 1024
         private const val PARALLEL = 4
         private const val MAX_RETRIES = 4
+        private const val SABR_REFRESH_ATTEMPTS = 3
         private val RETRY_CODES = setOf(403, 429, 500, 502, 503, 504)
     }
 }
