@@ -12,7 +12,7 @@ sealed class TvTab(val id: String, val label: String) {
     data object Movies : TvTab("movies", "Movies")
 
     companion object {
-        val entries: List<TvTab> = listOf(Home, Subscriptions, You, Movies)
+        val entries: List<TvTab> by lazy { listOf(Home, Subscriptions, You, Movies) }
 
         fun fromId(id: String): TvTab = entries.firstOrNull { it.id == id } ?: Home
     }
