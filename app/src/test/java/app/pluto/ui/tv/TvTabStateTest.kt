@@ -1,11 +1,14 @@
 package app.pluto.ui.tv
 
+import app.pluto.core.model.Channel
+import app.pluto.core.model.ChannelRef
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Shelf
 import app.pluto.core.model.ShelfKind
 import app.pluto.core.model.Video
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvTabStateTest {
@@ -86,5 +89,53 @@ class TvTabStateTest {
         assertEquals(3, second.items.size)
         assertEquals("Featured", third.title)
         assertEquals(1, third.items.size)
+    }
+
+    @Test fun sortSubscriptionsByFeedPrioritizesRecentUploadsAndDeduplicates() {
+        val c1 = Channel(id = "c1", title = "Alpha")
+        val c2 = Channel(id = "c2", title = "Beta")
+        val c3 = Channel(id = "c3", title = "Gamma")
+        val feed = Feed(
+            shelves = listOf(
+                Shelf(
+                    items = listOf(
+                        Video(id = "v1", title = "Newest", channel = ChannelRef(name = "Gamma", id = "c3")),
+                        Video(id = "v2", title = "Second", channel = ChannelRef(name = "Alpha", id = "c1")),
+                    ),
+                    kind = ShelfKind.FEED,
+                ),
+            ),
+        )
+        val sorted = sortSubscriptionsByFeed(listOf(c1, c2, c1, c3), feed)
+        assertEquals(listOf("c3", "c1", "c2"), sorted.map { it.id })
+    }
+
+    @Test fun videosToTvRowsDropsShortsDeduplicatesAndChunks() {
+        val videos = (1..14).map { Video(id = "v$it", title = "Video $it") }
+        val dup = Video(id = "v1", title = "Dup")
+        val short = Video(id = "s1", title = "Short", isShort = true)
+        val rows = videosToTvRows(listOf(short) + videos + dup, "pl-1")
+        assertEquals(2, rows.size)
+        assertEquals(12, rows[0].items.size)
+        assertEquals(2, rows[1].items.size)
+        assertEquals("pl-1-row-0", rows[0].key)
+        assertEquals("pl-1-row-1", rows[1].key)
+    }
+
+    @Test fun errorToTvContentStateClassifiesOfflineErrors() {
+        val retry = {}
+        assertTrue(errorToTvContentState("You're offline. Check your connection and try again.", retry) is TvContentState.Offline)
+        assertTrue(errorToTvContentState("Couldn't reach YouTube. Check your connection and try again.", retry) is TvContentState.Offline)
+        assertTrue(errorToTvContentState("YouTube took too long to answer. Try again.", retry) is TvContentState.Error)
+        assertTrue(errorToTvContentState("Something went wrong loading this page.", retry) is TvContentState.Error)
+    }
+
+    @Test fun detailPagesKeepOriginTabForBackRestore() {
+        val channel = Channel(id = "c1", title = "Alpha")
+        val playlist = TvPlaylistItem(id = "local:p1", title = "Favorites", subtitle = null, thumbnail = null, localId = "p1")
+        val chDetail = TvDetailPage.ChannelDetail(channel, fromTab = TvTab.Subscriptions)
+        val plDetail = TvDetailPage.PlaylistDetail(playlist, fromTab = TvTab.You)
+        assertEquals(TvTab.Subscriptions, chDetail.fromTab)
+        assertEquals(TvTab.You, plDetail.fromTab)
     }
 }

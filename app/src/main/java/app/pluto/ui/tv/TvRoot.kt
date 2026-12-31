@@ -1,6 +1,7 @@
 package app.pluto.ui.tv
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pluto.core.YouTube
+import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Video
 import app.pluto.data.HomeComposer
@@ -44,6 +47,7 @@ private val TvPaneGap = 24.dp
 @Composable
 fun TvRoot(
     onVideoClick: ((Video) -> Unit)? = null,
+    onChannelClick: ((Channel) -> Unit)? = null,
     onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -56,17 +60,22 @@ fun TvRoot(
     }
     TvShell(
         onVideoClick = onVideoClick ?: { fallbackClick() },
-        onPlaylistClick = onPlaylistClick ?: { fallbackClick() },
+        onChannelClick = onChannelClick,
+        onPlaylistClick = onPlaylistClick,
     )
 }
 
 @Composable
 fun TvShell(
     onVideoClick: (Video) -> Unit,
-    onPlaylistClick: (TvPlaylistItem) -> Unit = {},
+    onChannelClick: ((Channel) -> Unit)? = null,
+    onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
 ) {
     var focusState by remember { mutableStateOf(TvFocusState()) }
+    var detailPage by remember { mutableStateOf<TvDetailPage?>(null) }
     var pendingEnterTab by remember { mutableStateOf<TvTab?>(null) }
+    var pendingEnterDetail by remember { mutableStateOf(false) }
+    var contentHasFocus by remember { mutableStateOf(false) }
     val railRequesters = remember {
         TvTab.entries.associateWith { FocusRequester() }
     }
@@ -78,10 +87,46 @@ fun TvShell(
 
     val returnToRail: () -> Unit = {
         pendingEnterTab = null
+        pendingEnterDetail = false
+        contentHasFocus = false
         railRequesters[focusState.selectedTab]?.requestFocus()
     }
+    val closeDetail: () -> Unit = {
+        val current = detailPage
+        if (current != null) {
+            detailPage = null
+            pendingEnterDetail = false
+            focusState = focusState.selectTab(current.fromTab)
+            pendingEnterTab = current.fromTab
+        }
+    }
+    BackHandler(enabled = detailPage != null || contentHasFocus) {
+        if (detailPage != null) closeDetail() else returnToRail()
+    }
+
     val rememberFocused: (TvTab, String) -> Unit = { tab, key ->
+        contentHasFocus = true
         focusState = focusState.rememberFocus(tab, key)
+    }
+    val openChannel: (Channel) -> Unit = { channel ->
+        if (onChannelClick != null) {
+            onChannelClick(channel)
+        } else {
+            pendingEnterTab = null
+            pendingEnterDetail = true
+            contentHasFocus = true
+            detailPage = TvDetailPage.ChannelDetail(channel, fromTab = focusState.selectedTab)
+        }
+    }
+    val openPlaylist: (TvPlaylistItem) -> Unit = { item ->
+        if (onPlaylistClick != null) {
+            onPlaylistClick(item)
+        } else {
+            pendingEnterTab = null
+            pendingEnterDetail = true
+            contentHasFocus = true
+            detailPage = TvDetailPage.PlaylistDetail(item, fromTab = focusState.selectedTab)
+        }
     }
 
     Row(
@@ -95,12 +140,23 @@ fun TvShell(
             selectedTab = focusState.selectedTab,
             focusRequesters = railRequesters,
             onSelect = { tab ->
-                if (tab != focusState.selectedTab) pendingEnterTab = null
+                contentHasFocus = false
+                if (detailPage != null || tab != focusState.selectedTab) {
+                    detailPage = null
+                    pendingEnterDetail = false
+                    pendingEnterTab = null
+                }
                 focusState = focusState.selectTab(tab)
             },
             onEnterContent = { tab ->
-                focusState = focusState.selectTab(tab)
-                pendingEnterTab = tab
+                if (detailPage != null && tab == focusState.selectedTab) {
+                    pendingEnterDetail = true
+                } else {
+                    detailPage = null
+                    pendingEnterDetail = false
+                    focusState = focusState.selectTab(tab)
+                    pendingEnterTab = tab
+                }
             },
         )
         Box(
@@ -108,51 +164,105 @@ fun TvShell(
                 .weight(1f)
                 .fillMaxHeight(),
         ) {
-            when (focusState.selectedTab) {
-                TvTab.Home -> TvHomePane(
-                    rememberedKey = focusState.lastFocusFor(TvTab.Home),
-                    shouldEnterContent = pendingEnterTab == TvTab.Home,
-                    onEnterConsumed = { if (pendingEnterTab == TvTab.Home) pendingEnterTab = null },
-                    emptyFocusRequester = emptyFocusRequester,
-                    onItemFocused = { rememberFocused(TvTab.Home, it) },
-                    onMoveLeftToRail = returnToRail,
-                    onVideoClick = onVideoClick,
-                )
-                TvTab.Subscriptions -> TvSubscriptionsPane(
-                    rememberedKey = focusState.lastFocusFor(TvTab.Subscriptions),
-                    shouldEnterContent = pendingEnterTab == TvTab.Subscriptions,
-                    onEnterConsumed = { if (pendingEnterTab == TvTab.Subscriptions) pendingEnterTab = null },
-                    emptyFocusRequester = emptyFocusRequester,
-                    onItemFocused = { rememberFocused(TvTab.Subscriptions, it) },
-                    onMoveLeftToRail = returnToRail,
-                    onVideoClick = onVideoClick,
-                )
-                TvTab.You -> TvYouPane(
-                    rememberedKey = focusState.lastFocusFor(TvTab.You),
-                    shouldEnterContent = pendingEnterTab == TvTab.You,
-                    onEnterConsumed = { if (pendingEnterTab == TvTab.You) pendingEnterTab = null },
-                    emptyFocusRequester = emptyFocusRequester,
-                    onItemFocused = { rememberFocused(TvTab.You, it) },
-                    onMoveLeftToRail = returnToRail,
-                    onVideoClick = onVideoClick,
-                    onPlaylistClick = onPlaylistClick,
-                )
-                TvTab.Movies -> {
-                    val shouldEnter = pendingEnterTab == TvTab.Movies
-                    LaunchedEffect(shouldEnter) {
-                        if (shouldEnter) {
-                            runCatching { emptyFocusRequester.requestFocus() }
-                            pendingEnterTab = null
-                        }
+            val activeDetail = detailPage
+            if (activeDetail != null) {
+                key(activeDetail) {
+                    when (activeDetail) {
+                        is TvDetailPage.ChannelDetail -> TvChannelPane(
+                            initialChannel = activeDetail.channel,
+                            shouldEnterContent = pendingEnterDetail,
+                            onRequestEnter = { pendingEnterDetail = true },
+                            onEnterConsumed = { pendingEnterDetail = false },
+                            onContentFocused = { contentHasFocus = true },
+                            onMoveLeftToRail = returnToRail,
+                            onVideoClick = onVideoClick,
+                        )
+                        is TvDetailPage.PlaylistDetail -> TvPlaylistPane(
+                            item = activeDetail.item,
+                            shouldEnterContent = pendingEnterDetail,
+                            onRequestEnter = { pendingEnterDetail = true },
+                            onEnterConsumed = { pendingEnterDetail = false },
+                            onContentFocused = { contentHasFocus = true },
+                            onMoveLeftToRail = returnToRail,
+                            onVideoClick = onVideoClick,
+                        )
                     }
-                    TvStateView(
-                        state = TvContentState.Empty("Movies on TV are coming later."),
-                        focusRequester = emptyFocusRequester,
-                        onFocused = { rememberFocused(TvTab.Movies, "movies-empty") },
-                        onMoveLeft = returnToRail,
-                    )
+                }
+            } else {
+                TvTabContent(
+                    tab = focusState.selectedTab,
+                    focusState = focusState,
+                    pendingEnterTab = pendingEnterTab,
+                    onEnterConsumed = { tab -> if (pendingEnterTab == tab) pendingEnterTab = null },
+                    emptyFocusRequester = emptyFocusRequester,
+                    onItemFocused = rememberFocused,
+                    onMoveLeftToRail = returnToRail,
+                    onVideoClick = onVideoClick,
+                    onChannelClick = openChannel,
+                    onPlaylistClick = openPlaylist,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvTabContent(
+    tab: TvTab,
+    focusState: TvFocusState,
+    pendingEnterTab: TvTab?,
+    onEnterConsumed: (TvTab) -> Unit,
+    emptyFocusRequester: FocusRequester,
+    onItemFocused: (TvTab, String) -> Unit,
+    onMoveLeftToRail: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+    onChannelClick: (Channel) -> Unit,
+    onPlaylistClick: (TvPlaylistItem) -> Unit,
+) {
+    when (tab) {
+        TvTab.Home -> TvHomePane(
+            rememberedKey = focusState.lastFocusFor(TvTab.Home),
+            shouldEnterContent = pendingEnterTab == TvTab.Home,
+            onEnterConsumed = { onEnterConsumed(TvTab.Home) },
+            emptyFocusRequester = emptyFocusRequester,
+            onItemFocused = { onItemFocused(TvTab.Home, it) },
+            onMoveLeftToRail = onMoveLeftToRail,
+            onVideoClick = onVideoClick,
+        )
+        TvTab.Subscriptions -> TvSubscriptionsPane(
+            rememberedKey = focusState.lastFocusFor(TvTab.Subscriptions),
+            shouldEnterContent = pendingEnterTab == TvTab.Subscriptions,
+            onEnterConsumed = { onEnterConsumed(TvTab.Subscriptions) },
+            emptyFocusRequester = emptyFocusRequester,
+            onItemFocused = { onItemFocused(TvTab.Subscriptions, it) },
+            onMoveLeftToRail = onMoveLeftToRail,
+            onVideoClick = onVideoClick,
+            onChannelClick = onChannelClick,
+        )
+        TvTab.You -> TvYouPane(
+            rememberedKey = focusState.lastFocusFor(TvTab.You),
+            shouldEnterContent = pendingEnterTab == TvTab.You,
+            onEnterConsumed = { onEnterConsumed(TvTab.You) },
+            emptyFocusRequester = emptyFocusRequester,
+            onItemFocused = { onItemFocused(TvTab.You, it) },
+            onMoveLeftToRail = onMoveLeftToRail,
+            onVideoClick = onVideoClick,
+            onPlaylistClick = onPlaylistClick,
+        )
+        TvTab.Movies -> {
+            val shouldEnter = pendingEnterTab == TvTab.Movies
+            LaunchedEffect(shouldEnter) {
+                if (shouldEnter) {
+                    runCatching { emptyFocusRequester.requestFocus() }
+                    onEnterConsumed(TvTab.Movies)
                 }
             }
+            TvStateView(
+                state = TvContentState.Empty("Movies on TV are coming later."),
+                focusRequester = emptyFocusRequester,
+                onFocused = { onItemFocused(TvTab.Movies, "movies-empty") },
+                onMoveLeft = onMoveLeftToRail,
+            )
         }
     }
 }
@@ -232,6 +342,7 @@ private fun TvSubscriptionsPane(
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onChannelClick: (Channel) -> Unit,
 ) {
     val graph = LocalContext.current.graph
     val signedIn by graph.account.signedIn.collectAsState()
@@ -269,20 +380,56 @@ private fun TvSubscriptionsPane(
         )
         return
     }
-    TvFeedPane(
-        keyPrefix = "subs",
-        feed = state.feed?.let(HomeComposer::dropShorts),
-        loading = state.loading,
-        error = state.error,
-        emptyMessage = state.feed?.message ?: "No new videos from your channels.",
-        onRetry = { model.reload(fresh = true) },
+    val shownFeed = remember(state.feed) { state.feed?.let(HomeComposer::dropShorts) }
+    val onRetry: () -> Unit = { model.reload(fresh = true) }
+    if (channels.isEmpty()) {
+        TvFeedPane(
+            keyPrefix = "subs",
+            feed = shownFeed,
+            loading = state.loading,
+            error = state.error,
+            emptyMessage = state.feed?.message ?: "No new videos from your channels.",
+            onRetry = onRetry,
+            rememberedKey = rememberedKey,
+            shouldEnterContent = shouldEnterContent,
+            onEnterConsumed = onEnterConsumed,
+            emptyFocusRequester = emptyFocusRequester,
+            onItemFocused = onItemFocused,
+            onMoveLeftToRail = onMoveLeftToRail,
+            onVideoClick = onVideoClick,
+        )
+        return
+    }
+    val orderedChannels = remember(channels, shownFeed) { sortSubscriptionsByFeed(channels, shownFeed) }
+    val feedRows = remember(shownFeed) { shownFeed?.let { feedToTvRows(it, "subs") }.orEmpty() }
+    val rows = remember(orderedChannels, feedRows) {
+        listOf(TvFeedRow.Channels(key = "subs-channels", title = "Channels", items = orderedChannels)) + feedRows
+    }
+    val footerState = if (feedRows.isEmpty()) {
+        when {
+            state.loading -> TvContentState.Loading
+            state.error != null -> errorToTvContentState(state.error.orEmpty(), onRetry)
+            else -> TvContentState.Empty(
+                state.feed?.message ?: "No new videos from your channels.",
+                actionLabel = "Try again",
+                onAction = onRetry,
+            )
+        }
+    } else {
+        null
+    }
+    TvRowsPane(
+        rows = rows,
         rememberedKey = rememberedKey,
         shouldEnterContent = shouldEnterContent,
         onEnterConsumed = onEnterConsumed,
-        emptyFocusRequester = emptyFocusRequester,
         onItemFocused = onItemFocused,
         onMoveLeftToRail = onMoveLeftToRail,
         onVideoClick = onVideoClick,
+        onChannelClick = onChannelClick,
+        footerState = footerState,
+        footerFocusRequester = emptyFocusRequester,
+        onFooterFocused = { onItemFocused("subs-state") },
     )
 }
 
@@ -365,8 +512,7 @@ private fun TvFeedPane(
     }
     val contentState = when {
         loading -> TvContentState.Loading
-        error != null && error.contains("offline", ignoreCase = true) -> TvContentState.Offline(error, onRetry)
-        error != null -> TvContentState.Error(error, onRetry)
+        error != null -> errorToTvContentState(error, onRetry)
         else -> TvContentState.Empty(emptyMessage, actionLabel = "Try again", onAction = onRetry)
     }
     TvStateView(
@@ -398,6 +544,7 @@ private fun buildYouRows(library: LibraryState): List<TvFeedRow> = buildList {
             title = local.name,
             subtitle = Plurals.count(local.videos.size, "video"),
             thumbnail = local.videos.firstOrNull()?.thumbnail,
+            localId = local.id,
         )
     } + library.savedPlaylists.map { saved ->
         TvPlaylistItem(
