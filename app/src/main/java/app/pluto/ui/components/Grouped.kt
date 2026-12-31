@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.drawBehind
@@ -59,7 +59,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.geometry.Offset
+import app.pluto.data.VisualStyle
+import app.pluto.ui.theme.ExpressiveSpring
 import app.pluto.ui.theme.GlassSpring
+import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.ui.theme.LiquidPill
 import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.motion
@@ -69,12 +72,14 @@ import kotlinx.coroutines.launch
 
 /** The grouped card's corner, for anything that should read as one of these cards. */
 val GROUP_CORNER = 14.dp
-val GroupShape = RoundedCornerShape(GROUP_CORNER)
+val GroupShape: androidx.compose.ui.graphics.Shape @Composable get() =
+    RoundedCornerShape(if (LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) 26.dp else GROUP_CORNER)
 private val GROUP_INSET = 16.dp
 private val ICON_SIZE = 22.dp
 private val TEXT_INSET = 52.dp
 private val GLASS_DISC = 34.dp
-private val GlassGroupShape = RoundedCornerShape(22.dp)
+@Composable
+private fun glassGroupShape() = RoundedCornerShape(if (LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) 30.dp else 22.dp)
 
 /** A titled group card: uppercase header, the rows on surfaceVariant, an optional footer. */
 @Composable
@@ -96,7 +101,7 @@ fun SettingsGroup(
         } else Spacer(Modifier.height(top))
         Column(
             Modifier.padding(horizontal = GROUP_INSET).fillMaxWidth()
-                .then(if (glass) Modifier.glassPane(GlassGroupShape) else Modifier.clip(GroupShape).background(fill ?: MaterialTheme.colorScheme.surfaceVariant)),
+                .then(if (glass) Modifier.glassPane(glassGroupShape()) else Modifier.clip(GroupShape).background(fill ?: MaterialTheme.colorScheme.surfaceVariant)),
             content = content,
         )
         if (footer != null) Text(footer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = GROUP_INSET + 4.dp).padding(top = 8.dp))
@@ -172,7 +177,8 @@ fun SettingsRow(
 @Composable
 fun IosSwitch(checked: Boolean, enabled: Boolean = true, onChange: ((Boolean) -> Unit)? = null) {
     if (LocalLiquidMotion.current) return LiquidSwitch(checked, enabled, onChange)
-    val t by animateFloatAsState(if (checked) 1f else 0f, motion(GlassSpring), label = "switch")
+    val expressive = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU
+    val t by animateFloatAsState(if (checked) 1f else 0f, motion(if (expressive) ExpressiveSpring else GlassSpring), label = "switch")
     val on = MaterialTheme.colorScheme.primary
     val off = MaterialTheme.colorScheme.onSurface.copy(alpha = if (app.pluto.ui.theme.LocalIsDark.current) 0.2f else 0.14f)
     Box(

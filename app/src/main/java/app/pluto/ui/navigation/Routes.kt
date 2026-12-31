@@ -37,6 +37,7 @@ fun shortsAfter(tappedId: String, feed: List<String>, limit: Int = 60): List<Str
 /** Google's sign-in; [reauth] is the profile whose sign-in expired, when it's signing in again. */
 @Serializable data class LoginRoute(val reauth: String? = null)
 @Serializable data object QueueRoute
+/** Watch together: a room hosted from the video in [videoId], or joined by its code. */
 
 enum class Tab { HOME, SHORTS, SUBSCRIPTIONS, YOU }
 

@@ -10,6 +10,7 @@ import app.pluto.core.stream.AudioPreference
 import app.pluto.core.stream.KeyValueStore
 import app.pluto.core.stream.StreamResolver
 import app.pluto.data.AccountManager
+import app.pluto.data.AssistantKeys
 import app.pluto.data.ActiveLibrary
 import app.pluto.data.Ahead
 import app.pluto.data.Connection
@@ -21,6 +22,7 @@ import app.pluto.data.ProfileStore
 import app.pluto.data.SecretBox
 import app.pluto.data.Settings
 import app.pluto.data.Telemetry
+import app.pluto.data.Translate
 import app.pluto.playback.AdaptiveSources
 import app.pluto.playback.MediaCaches
 import app.pluto.playback.StreamDataSources
@@ -91,6 +93,8 @@ class AppGraph(val context: Context) {
     val okHttp: OkHttpClient by okHttpLazy
 
     val settings = Settings(context)
+    val assistantKeys = AssistantKeys(context)
+    val translate by lazy { Translate() }
     val telemetry = Telemetry(settings, scope)
     val network = NetworkMonitor(context)
     val connection = Connection(network, { yt }, scope).also { network.onSwitch = it::onSwitch }

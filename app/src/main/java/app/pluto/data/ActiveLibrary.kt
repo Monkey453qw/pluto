@@ -109,6 +109,7 @@ class ActiveLibrary(
     fun addHistory(video: Video) = store.addHistory(video)
     fun watchedIds(): Set<String> = store.watchedIds()
     fun removeHistory(videoId: String) = store.removeHistory(videoId)
+    fun restoreHistory(entry: WatchEntry, positionMs: Long?) = store.restoreHistory(entry, positionMs)
     fun clearHistory() = store.clearHistory()
     fun position(videoId: String): Long? = store.position(videoId)
     fun savePosition(videoId: String, positionMs: Long, durationMs: Long) = store.savePosition(videoId, positionMs, durationMs)

@@ -373,8 +373,8 @@ class YouTube(
 
     // ---- search --------------------------------------------------------------------------
 
-    suspend fun search(query: String, params: String? = null): SearchPage =
-        cache.get("search:$query:$params", ttlMs = 10 * MINUTE) {
+    suspend fun search(query: String, params: String? = null, fresh: Boolean = false): SearchPage =
+        cache.apply { if (fresh) remove("search:$query:$params") }.get("search:$query:$params", ttlMs = 10 * MINUTE) {
             Pages.search(post("search") { put("query", query); params?.let { put("params", it) } })
         }
 

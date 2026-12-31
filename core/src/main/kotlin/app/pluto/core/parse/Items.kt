@@ -1,6 +1,7 @@
 package app.pluto.core.parse
 
 import app.pluto.core.json.arr
+import app.pluto.core.json.bool
 import app.pluto.core.json.at
 import app.pluto.core.json.findFirst
 import app.pluto.core.json.get
@@ -236,6 +237,9 @@ object Items {
             }
         }
         val author = r.at("authorText", "runs", 0)
+        val likeButton = r.at("actionButtons", "commentActionButtonsRenderer", "likeButton", "toggleButtonRenderer")
+        fun action(button: JsonElement?): String? =
+            button?.get("defaultNavigationEndpoint")?.findFirst("performCommentActionEndpoint")?.get("action").string
         return Post(
             id = id,
             title = r["contentText"].text.orEmpty(),
@@ -248,6 +252,10 @@ object Items {
             images = images.map(Text::absolute),
             video = attachment?.get("videoRenderer")?.let(::video),
             pollChoices = attachment.at("pollRenderer", "choices").arr.mapNotNull { it["text"].text },
+            liked = likeButton?.get("isToggled").bool == true,
+            likeAction = action(likeButton),
+            unlikeAction = likeButton?.get("toggledNavigationEndpoint")?.findFirst("performCommentActionEndpoint")?.get("action").string,
+            commentsParams = r.at("actionButtons", "commentActionButtonsRenderer", "replyButton", "buttonRenderer", "navigationEndpoint", "browseEndpoint", "params").string,
         )
     }
 

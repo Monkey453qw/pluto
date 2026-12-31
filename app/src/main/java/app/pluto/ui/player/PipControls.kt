@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,6 +88,12 @@ internal fun PipControls(app: AppState, onExpand: () -> Unit) {
                 PipButton(if (playing) OrielIcons.Pause else OrielIcons.Play, if (playing) "Pause" else "Play", 15.dp, nudge) {
                     haptics.play(if (playing) Haptic.Pause else Haptic.Resume); connection.togglePlay()
                 }
+            }
+            PipButton(OrielIcons.AudioOnly, "Audio only", 15.dp) {
+                haptics.play(Haptic.Tap)
+                connection.setAudioOnly(true)
+                app.audioWindowHidden = true
+                if (app.activity.isInPictureInPictureMode) app.activity.moveTaskToBack(true) else app.sheet.collapse()
             }
             PipButton(OrielIcons.Xmark, "Close", 11.dp) { haptics.play(Haptic.Tap); connection.stop() }
         }

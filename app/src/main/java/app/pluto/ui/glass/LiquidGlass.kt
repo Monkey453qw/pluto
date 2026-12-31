@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import app.pluto.data.VisualStyle
 import app.pluto.ui.glass.backdrop.Backdrop
 import app.pluto.ui.glass.backdrop.backdrops.emptyBackdrop
 import app.pluto.ui.glass.backdrop.drawBackdrop
@@ -37,6 +38,7 @@ import app.pluto.ui.glass.backdrop.shadow.Shadow
 import app.pluto.ui.theme.LocalIsDark
 import app.pluto.ui.theme.LocalLiquidGlassEnabled
 import app.pluto.ui.theme.LocalReduceBlur
+import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.ui.theme.styleReducesBlur
 
 /** The page content (recorded once per frame) that every glass surface samples. */
@@ -77,7 +79,7 @@ fun glassContentColor(): Color = if (MaterialTheme.colorScheme.surface.luminance
 
 /** What a glass surface falls back to: the theme surface, nearly opaque, plus the edge. */
 @Composable
-fun glassFallbackColor(): Color = MaterialTheme.colorScheme.surface.copy(alpha = if (LocalReduceBlur.current) 1f else 0.94f)
+fun glassFallbackColor(): Color = MaterialTheme.colorScheme.surface.copy(alpha = if (LocalReduceBlur.current || LocalVisualStyle.current == VisualStyle.MATERIAL_YOU) 1f else 0.94f)
 
 /** The frosted material that stands in for glass when it's off: a deep blur under the surface colour, as BitChord's bar has it. */
 private const val FROST_BLUR_DP = 24f
@@ -100,9 +102,15 @@ fun backdropWanted(): Boolean = !styleReducesBlur() && (LocalLiquidGlassEnabled.
  * [lens] places a second, smaller glass inside it, over whatever is chosen; the state it reads moves it without recomposing.
  */
 @Composable
+private fun glassNeedsOpaque(): Boolean {
+    val centered = LocalVisualStyle.current == VisualStyle.MATERIAL_YOU
+    return centered || (!LocalLiquidGlassEnabled.current && LocalReduceBlur.current)
+}
+
+@Composable
 fun Modifier.glassSurface(shape: CornerBasedShape, panel: Boolean = false, lens: (InnerLens.() -> Unit)? = null): Modifier {
     val backdrop = LocalAppBackdrop.current
-    if (backdrop == null || (!LocalLiquidGlassEnabled.current && LocalReduceBlur.current)) {
+    if (backdrop == null || glassNeedsOpaque()) {
         return clip(shape).background(glassFallbackColor(), shape).border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
     }
     if (!LocalLiquidGlassEnabled.current) return frostedSurface(backdrop, shape)

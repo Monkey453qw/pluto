@@ -27,11 +27,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import app.pluto.ui.assistant.AssistantPanel
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -110,6 +111,7 @@ private fun filterRelated(related: List<Item>, filter: WatchQueueFilter, creator
 fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Modifier, split: WatchSplit? = null) {
     val onOpenChapters = LocalOpenChapters.current
     val state by app.watch.state.collectAsState()
+    val settings by app.graph.settings.state.collectAsState()
     val video = state.video ?: return
     // Built over a few frames, top first: all at once, it would hold up the flight it arrives in.
     var built by remember { mutableIntStateOf(0) }
@@ -198,9 +200,11 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
         CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
             Box(
                 primaryModifier.onPlaced {
-                    if (split == null) morph.box = it
+                    if (split == null) {
+                        morph.box = it
+                        chatMorph.box = it
+                    }
                     about.box = it
-                    chatMorph.box = it
                 },
             ) {
                 WatchPrimaryPanels(
@@ -215,9 +219,13 @@ fun WatchContent(app: AppState, palette: ArtworkPalette, modifier: Modifier = Mo
                 )
             }
             if (split != null) {
-                Box(Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it }) {
+                Box(Modifier.fillMaxSize().padding(start = split.primaryWidth).onPlaced { morph.box = it; chatMorph.box = it }) {
                     if (commentsOpen || morph.shown) {
                         CommentsPanel(app, video, commentsOpen, morph) { commentsOpen = false }
+                    }
+                    // On a wide landscape screen the assistant shares the comments' pane beside the video.
+                    if (!video.isLive && settings.aiEnabled) {
+                        if (chatOpen || chatMorph.shown) AssistantPanel(app, video, chatOpen, chatMorph) { chatOpen = false }
                     }
                 }
             }
@@ -238,6 +246,7 @@ private fun BoxScope.WatchPrimaryPanels(
     onCommentsClose: () -> Unit, onAboutClose: () -> Unit, onTranscriptOpen: () -> Unit, onTranscriptClose: () -> Unit,
     onChatOpen: () -> Unit, onChatClose: () -> Unit,
 ) {
+    val settings by app.graph.settings.state.collectAsState()
     if (built > 1) WatchDock(
         app,
         video,
@@ -300,16 +309,12 @@ private fun BoxScope.WatchPrimaryPanels(
             list = transcriptList,
         )
     }
-    state.page?.chatToken?.let { token ->
-        ChatPanel(
-            app = app,
-            video = video,
-            token = token,
-            open = chatOpen,
-            morph = chatMorph,
-        ) {
-            onChatClose()
+    if (video.isLive) {
+        state.page?.chatToken?.let { token ->
+            ChatPanel(app, video, token, chatOpen, chatMorph, onChatClose)
         }
+    } else if (settings.aiEnabled && split == null) {
+        AssistantPanel(app, video, chatOpen, chatMorph, onChatClose)
     }
     if (split == null) CommentsPanel(app, video, commentsOpen, morph, onCommentsClose)
 }
@@ -489,7 +494,7 @@ private fun CommentsPanel(app: AppState, video: Video, open: Boolean, morph: Pan
 
 /** A panel over the page: liquid, out of the card [morph] says and back into it; otherwise up from below. */
 @Composable
-private fun PagePanel(
+internal fun PagePanel(
     title: String, count: String?, open: Boolean, morph: PanelMorph, list: LazyListState, onBack: () -> Unit, onClose: () -> Unit, content: @Composable () -> Unit,
 ) {
     // Not in fullscreen, where the panel is hidden and Back leaves it.

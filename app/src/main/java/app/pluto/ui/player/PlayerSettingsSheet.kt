@@ -27,7 +27,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,7 +93,11 @@ fun PlayerSettingsSheet(app: AppState, onDismiss: () -> Unit, onPip: () -> Unit,
         SheetTitle("Video settings")
         if (!isLive) SpeedDial(app.connection)
         val picture = rememberPicture(app)
-        val tiles = tiles(app, picture) { close { onChapters() } }
+        val tiles = tiles(
+            app, picture,
+            onChapters = { close { onChapters() } },
+            onWatchTogether = { close { app.openWatchTogether(app.connection.current.value?.id) } },
+        )
         val reduce = LocalReduceAnimation.current
         BackHandler(enabled = pane != null) { pane = if (pane == Pane.Translate) Pane.Captions else null }
         AnimatedContent(
@@ -155,7 +159,7 @@ private fun streamInfo(st: ResolvedStream): String = listOfNotNull(
 ).joinToString(" · ")
 
 @Composable
-private fun tiles(app: AppState, picture: Picture, onChapters: () -> Unit): List<Tile> {
+private fun tiles(app: AppState, picture: Picture, onChapters: () -> Unit, onWatchTogether: () -> Unit): List<Tile> {
     val connection = app.connection
     val isLive by connection.isLive.collectAsState()
     val audioOnly by connection.audioOnly.collectAsState()
@@ -181,6 +185,7 @@ private fun tiles(app: AppState, picture: Picture, onChapters: () -> Unit): List
             else -> "Off"
         }))
         add(Tile(null, OrielIcons.Chapters, "Chapters & Ask", if (chapters > 0) "$chapters" else "Timestamps", onClick = onChapters))
+        add(Tile(null, OrielIcons.WatchTogether, "Watch together", "Host or join", onClick = onWatchTogether))
     }
 }
 

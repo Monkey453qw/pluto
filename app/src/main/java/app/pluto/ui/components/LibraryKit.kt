@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -55,6 +55,25 @@ import app.pluto.ui.theme.accent
 
 /** Where a video on this page plays from, when a tap should start the whole list there rather than the video alone. */
 val LocalPlayFrom = compositionLocalOf<((Video) -> Unit)?> { null }
+
+/** Where cards on a page can be taken off it one by one, as in history. Null elsewhere, so no cross shows. */
+val LocalHistoryRemove = compositionLocalOf<((Video) -> Unit)?> { null }
+
+/** The small cross on a history card that takes that video out of the history. */
+@Composable
+fun HistoryRemoveBadge(video: Video, modifier: Modifier = Modifier) {
+    val remove = LocalHistoryRemove.current ?: return
+    val haptics = rememberHaptics()
+    CompositionLocalProvider(LocalIndication provides TilePress) {
+        Box(
+            modifier.padding(6.dp).size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                .clickable(null, TilePress, role = Role.Button) { haptics.play(Haptic.Tap); remove(video) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(OrielIcons.Close, "Remove from history", tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
 
 /** One thing to do with a whole list: a quiet pill, or a [filled] one for what the list is for. */
 class HeadAction(val label: String, val icon: ImageVector, val filled: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)

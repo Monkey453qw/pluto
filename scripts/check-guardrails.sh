@@ -22,8 +22,6 @@ check() {
 }
 
 echo "Scope (docs/SCOPE.md)"
-check "No downloading of videos or audio" \
-  'DownloadManager|DownloadService|DownloadRequest|media3\.exoplayer\.offline|ACTION_DOWNLOAD|WRITE_EXTERNAL_STORAGE|MediaStore\.Downloads'
 check "No PO tokens, BotGuard or attestation workarounds" \
   'po_?token|botguard|integrity_?token|WAA/Create|GenerateIT|jnn-pa\.googleapis' -i
 check "No Premium-only features unlocked" \

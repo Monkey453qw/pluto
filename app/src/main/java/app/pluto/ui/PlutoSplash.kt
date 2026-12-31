@@ -1,6 +1,5 @@
 package app.pluto.ui
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -27,12 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.RenderEffect
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -102,7 +98,8 @@ fun PlutoSplashHost(isReady: Boolean = true, content: @Composable () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Night)) {
-        // The app comes into focus as the splash dissolves: zoom and blur ease together.
+        // The app comes into focus as the splash dissolves: a plain zoom and fade, with no
+        // full-screen blur, which is what made the animation stutter on slower phones.
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val t = clock.value
@@ -110,21 +107,15 @@ fun PlutoSplashHost(isReady: Boolean = true, content: @Composable () -> Unit) {
                     val out = phase(t, HOLD, END, Dissolve)
                     scaleX = 1.05f - 0.05f * out
                     scaleY = scaleX
-                    renderEffect = blurOf(26.dp.toPx() * (1f - out))
                 } else {
                     scaleX = 1f
                     scaleY = 1f
-                    renderEffect = null
                 }
             },
         ) { content() }
         if (!done) PlutoSplash(clock)
     }
 }
-
-// Real blur needs Android 12+. Older phones get the same zoom and fade without it.
-private fun blurOf(px: Float): RenderEffect? =
-    if (Build.VERSION.SDK_INT >= 31 && px > 0.5f) BlurEffect(px, px, TileMode.Clamp) else null
 
 @Composable
 private fun PlutoSplash(clock: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>) {
@@ -138,7 +129,6 @@ private fun PlutoSplash(clock: Animatable<Float, androidx.compose.animation.core
                 alpha = 1f - phase(t, 2420, END, Dissolve)
                 scaleX = 1f + 0.08f * exit
                 scaleY = scaleX
-                renderEffect = blurOf(42.dp.toPx() * exit)
             }
             .pointerInput(Unit) { // block touches to the UI underneath
                 awaitPointerEventScope {

@@ -1,6 +1,8 @@
 package app.pluto.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -12,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pluto.ui.LocalAppState
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
 import app.pluto.core.model.WatchPage
@@ -38,20 +41,22 @@ import app.pluto.ui.components.PAGE_GUTTER
 import app.pluto.ui.components.SkeletonLine
 import app.pluto.ui.components.SubscribePill
 import app.pluto.ui.components.VerifiedBadge
+import app.pluto.ui.assistant.PlutoAssistantGlyph
 import app.pluto.ui.theme.ArtworkPalette
 import app.pluto.ui.theme.CardPress
 import app.pluto.util.Format
 
 @Composable
 internal fun TitleBlock(video: Video, palette: ArtworkPalette) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 16.dp, bottom = 6.dp)) {
+    val app = LocalAppState.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 16.dp, bottom = 6.dp)) {
         if (video.title.isNotEmpty()) {
             Text(
                 video.title, style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading), color = palette.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
         } else {
-            SkeletonLine(0.8f, height = 22.dp)
+            Box(Modifier.weight(1f)) { SkeletonLine(0.8f, height = 22.dp) }
         }
     }
 }
@@ -95,20 +100,21 @@ internal fun WatchDock(
 ) {
     val liked = video.id in app.graph.library.likedIds.collectAsState().value
     val disliked = video.id in app.graph.library.dislikedIds.collectAsState().value
+    val settings by app.graph.settings.state.collectAsState()
     val actions = app.graph.actions
+    val dock = mutableListOf(
+        DockAction(OrielIcons.Like, "Like", state.page?.likeCount ?: state.votes?.likes?.let(Format::compact), liked, OrielIcons.Liked) { actions.toggleLike(video) },
+        DockAction(OrielIcons.Dislike, "Dislike", state.votes?.dislikes?.let(Format::compact), disliked, OrielIcons.Disliked) { actions.toggleDislike(video) },
+    )
+    when {
+        // Live videos keep only their live chat; the assistant never sits beside a live stream.
+        video.isLive -> dock += DockAction(OrielIcons.LiveChat, "Live chat", enabled = state.page?.chatToken != null, onClick = onChat)
+        settings.aiEnabled -> dock += DockAction(PlutoAssistantGlyph, "AI assistant", onClick = onChat)
+    }
+    dock += DockAction(OrielIcons.Save, "Save") { app.saveTarget = video }
+    dock += DockAction(OrielIcons.Share, "Share") { app.share(video) }
     ActionsDock(
-        listOf(
-            DockAction(OrielIcons.Like, "Like", state.page?.likeCount ?: state.votes?.likes?.let(Format::compact), liked, OrielIcons.Liked) { actions.toggleLike(video) },
-            DockAction(OrielIcons.Dislike, "Dislike", state.votes?.dislikes?.let(Format::compact), disliked, OrielIcons.Disliked) { actions.toggleDislike(video) },
-            DockAction(
-                OrielIcons.LiveChat,
-                "Live chat",
-                enabled = state.page?.chatToken != null,
-                onClick = onChat,
-            ),
-            DockAction(OrielIcons.Save, "Save") { app.saveTarget = video },
-            DockAction(OrielIcons.Share, "Share") { app.share(video) },
-        ),
+        dock,
         DockAction(OrielIcons.Comments, "Comments", state.page?.commentsCount, enabled = state.page?.hasComments == true, onClick = onComments),
         modifier,
     )

@@ -8,7 +8,12 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import app.pluto.R
@@ -111,7 +117,7 @@ fun accentColor(accent: Accent, dark: Boolean): Color = when (accent) {
     Accent.GRAPHITE -> if (dark) Color.White else Color.Black
 }
 
-/** Material You and Simple draw flat surfaces, so the glass and its blur are off in them. */
+/** Material 3 Expressive and Simple draw flat surfaces, so the glass and its blur are off in them. */
 @Composable
 fun styleReducesBlur(): Boolean = LocalVisualStyle.current != VisualStyle.LIQUID_GLASS || LocalReduceBlur.current
 
@@ -158,6 +164,14 @@ private fun style(family: FontFamily, weight: Int, size: Int, tracking: Float, l
  * BitChord's scale, titles in Hanken Grotesk and running text in Inter, with
  * explicit line heights, since Inter's native leading is looser than SF's.
  */
+private val ExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 private val OrielTypography: Typography = Typography().let { base ->
     fun TextStyle.inter() = copy(fontFamily = Inter, lineHeightStyle = Trim, platformStyle = PlatformTextStyle(includeFontPadding = false))
     Typography(
@@ -203,7 +217,7 @@ fun OrielTheme(
     SystemBarIcons(dark)
     val base = if (!dark) LightColors else if (trueBlack) DarkColors else DimDarkColors
     val colors = if (visualStyle == VisualStyle.MATERIAL_YOU) materialYouScheme(materialAccent, materialCustomArgb, dark, trueBlack) else base
-    MaterialTheme(colorScheme = colors, typography = OrielTypography) {
+    PlutoMaterialTheme(visualStyle, colors) {
         CompositionLocalProvider(
             LocalVisualStyle provides visualStyle,
             LocalIsDark provides dark,
@@ -223,6 +237,21 @@ fun OrielTheme(
     }
 }
 
+@Composable
+private fun PlutoMaterialTheme(visualStyle: VisualStyle, colors: ColorScheme, content: @Composable () -> Unit) {
+    if (visualStyle == VisualStyle.MATERIAL_YOU) {
+        MaterialExpressiveTheme(
+            colorScheme = colors,
+            motionScheme = MotionScheme.expressive(),
+            shapes = ExpressiveShapes,
+            typography = OrielTypography,
+            content = content,
+        )
+    } else {
+        MaterialTheme(colorScheme = colors, typography = OrielTypography, content = content)
+    }
+}
+
 private fun materialSeed(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean): Int = when (materialAccent) {
     MaterialAccent.ORIEL -> accentColor(Accent.ORIEL, dark).toArgbSeed()
     MaterialAccent.AMBER -> accentColor(Accent.AMBER, dark).toArgbSeed()
@@ -232,13 +261,17 @@ private fun materialSeed(materialAccent: MaterialAccent, customArgb: Int, dark: 
     MaterialAccent.ADAPTIVE -> accentColor(Accent.ORIEL, dark).toArgbSeed()
 }
 
-/** The scheme for Material You: a seed preset or wheel colour, or the wallpaper's colours on Android 12+. */
+/** The scheme for Material 3 Expressive: a seed preset or wheel colour, or the wallpaper's colours on Android 12+. */
 @Composable
-private fun materialYouScheme(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean, trueBlack: Boolean): androidx.compose.material3.ColorScheme {
+private fun materialYouScheme(materialAccent: MaterialAccent, customArgb: Int, dark: Boolean, trueBlack: Boolean): ColorScheme {
     val context = androidx.compose.ui.platform.LocalContext.current
     if (materialAccent == MaterialAccent.ADAPTIVE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dynamic = if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
-        return if (dark && trueBlack) dynamic.copy(background = Color.Black) else dynamic
+        if (!dark || !trueBlack) return dynamic
+        return dynamic.copy(
+            background = Color.Black, surface = Color.Black,
+            surfaceContainerLowest = Color.Black, surfaceDim = Color.Black,
+        )
     }
     return materialYouColors(materialSeed(materialAccent, customArgb, dark), dark, trueBlack)
 }

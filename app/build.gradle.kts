@@ -24,8 +24,8 @@ android {
         applicationId = "app.pluto"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.5.1"
+        versionCode = 40
+        versionName = "1.5.2"
         // Opt-in usage counts (see Telemetry.kt). Empty, the default, builds an app that reports
         // nowhere and never asks: set -PaptabaseKey=A-EU-… or APTABASE_KEY for official releases.
         val aptabaseKey = (project.findProperty("aptabaseKey") as String?) ?: System.getenv("APTABASE_KEY") ?: ""
@@ -48,6 +48,11 @@ android {
                 keyPassword = p.getProperty("keyPassword")
             }
         }
+    }
+
+    bundle {
+        // The in-app language picker changes the locale at runtime, so play bundles keep all languages.
+        language { enableSplit = false }
     }
 
     splits {
@@ -183,6 +188,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.11.0")
     implementation("androidx.navigation:navigation-compose:2.10.2")
 
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
@@ -192,6 +198,8 @@ dependencies {
 
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+
+    implementation("com.squareup.okhttp3:okhttp:5.5.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")

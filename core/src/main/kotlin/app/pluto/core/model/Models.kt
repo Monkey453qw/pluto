@@ -92,6 +92,12 @@ data class Post(
     val images: List<String> = emptyList(),
     val video: Video? = null,
     val pollChoices: List<String> = emptyList(),
+    /** The signed-in account's like state, and the opaque actions that change it. */
+    val liked: Boolean = false,
+    val likeAction: String? = null,
+    val unlikeAction: String? = null,
+    /** The post's own comments page, when YouTube offered one. */
+    val commentsParams: String? = null,
 ) : Item
 
 @Serializable

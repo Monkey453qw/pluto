@@ -20,7 +20,6 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -132,7 +131,8 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) })
 
         scope.launch { graph.library.likedIds.collectLatest { updateButtons() } }
-
+        scope.launch { queue.audioOnly.collectLatest { updateButtons() } }
+        scope.watchSponsorSettings(graph.settings.state, { MediaItems.video(player.currentMediaItem) }, ::loadSegments)
         queue.restore()
         updateButtons()
         graph.account.addSwitchListener(profileSwitch)
@@ -605,11 +605,7 @@ class PlaybackService : MediaLibraryService() {
     private fun updateButtons() {
         if (!::session.isInitialized) return
         val liked = player.currentMediaItem?.mediaId?.let { applicationContext.graph.library.isLiked(it) } == true
-        val like = CommandButton.Builder(if (liked) CommandButton.ICON_THUMB_UP_FILLED else CommandButton.ICON_THUMB_UP_UNFILLED)
-            .setDisplayName(if (liked) "Remove like" else "Like")
-            .setSessionCommand(SessionCommand(ACTION_LIKE, Bundle.EMPTY))
-            .build()
-        session.setMediaButtonPreferences(ImmutableList.of(like))
+        session.setMediaButtonPreferences(NotificationButtons.buttons(liked, queue.audioOnly.value))
     }
 
     // ---- session callback ----------------------------------------------------------------
@@ -619,7 +615,7 @@ class PlaybackService : MediaLibraryService() {
             // Browsing lists the user's history and likes, so only the system's own surfaces get it.
             // Any other app may still control playback, but can't read the library or like for them.
             val commands = if (canBrowse(session, controller)) {
-                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(SessionCommand(ACTION_LIKE, Bundle.EMPTY)).build()
+                NotificationButtons.addTo(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()).build()
             } else {
                 MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS
             }
@@ -628,10 +624,11 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             // Media3 already refuses commands a controller wasn't granted; liking acts on the account, so check again.
-            if (customCommand.customAction == ACTION_LIKE && canBrowse(session, controller)) {
-                toggleLike()
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-            }
+            val action = customCommand.customAction
+            if (canBrowse(session, controller) && action == NotificationButtons.ACTION_LIKE) toggleLike()
+            else if (canBrowse(session, controller) && action == NotificationButtons.ACTION_AUDIO_ONLY) queue.setAudioOnly(!queue.audioOnly.value)
+            else return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
 
@@ -685,7 +682,6 @@ class PlaybackService : MediaLibraryService() {
         .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build())
         .build()
     companion object {
-        const val ACTION_LIKE = "oriel.LIKE"
         private const val NEXT_OPENING_US = 5_000_000L
         private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         /**

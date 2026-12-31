@@ -46,6 +46,7 @@ import app.pluto.ui.screens.ShortsStandby
 import app.pluto.ui.theme.TapOrigin
 import app.pluto.ui.theme.VideoOrigin
 import app.pluto.util.ReportKind
+import app.pluto.watchtogether.WatchRoomState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +81,8 @@ class AppState(
     val sheet = PlayerSheetState(scope)
     val dock = DockState()
     val watch = WatchModel(graph, connection, scope)
+    /** One room for the whole app: closing the Watch together window keeps the room connected. */
+    val watchRoom: WatchRoomState by lazy { WatchRoomState(graph, connection) }
     /** True while the Shorts player is actually playing, so the window can keep the screen on. */
     val shortsPlaying = MutableStateFlow(false)
 
@@ -90,6 +93,8 @@ class AppState(
     /** Items without a captured hold (the ⋮ button) open as an actions sheet instead. */
     var sheetItem by mutableStateOf<Item?>(null)
     var saveTarget by mutableStateOf<Video?>(null)
+    /** True when the floating window is put away so only the sound keeps playing. */
+    var audioWindowHidden by mutableStateOf(false)
     var alert by mutableStateOf<AlertSpec?>(null)
     var report by mutableStateOf<ReportRequest?>(null)
     /** A playlist on this device being renamed from its menu (its id is "local:…"). */
@@ -107,6 +112,10 @@ class AppState(
 
     /** The one-time effect style picker. */
     var stylePick by mutableStateOf(false)
+
+    /** The Watch together popup sheet, and the video it starts with (null uses the playing one). */
+    var watchTogether by mutableStateOf(false)
+    var watchTogetherVideoId by mutableStateOf<String?>(null)
 
     /** The style the person chose to keep until a later restart; the restart question is not asked again for it. */
     var restartDismissed by mutableStateOf<app.pluto.data.VisualStyle?>(null)
@@ -147,6 +156,7 @@ class AppState(
             TapOrigin.record(origin)
             return openShort(video, feed = shortsFeed)
         }
+        audioWindowHidden = false
         watch.load(video, context.playlistId)
         if (expand) handOff(video.id, origin)
         if (expand) sheet.expand()
@@ -327,6 +337,19 @@ class AppState(
      * its library is picked up even if the page doesn't say which account it was.
      */
     fun signIn() = navigate(LoginRoute(reauth = graph.account.active.value.takeIf { !it.isGuest && !it.signedIn }?.id))
+
+    /** Watch together: the room page for the playing video, or the lobby when none is given. */
+    fun openWatchTogether(videoId: String? = null) {
+        watchTogetherVideoId = videoId
+        watchTogether = true
+    }
+
+    /** Closes the Watch together window; an active room keeps running in the background. */
+    fun closeWatchTogether() {
+        if (watchRoom.state.value.inRoom) notice("Watch together stays connected")
+        watchTogether = false
+        watchTogetherVideoId = null
+    }
 
     /**
      * Back to the first page of the tab on top, with the watch page down, and the other tabs'

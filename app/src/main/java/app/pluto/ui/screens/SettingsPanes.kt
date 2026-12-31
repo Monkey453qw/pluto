@@ -1,6 +1,10 @@
 package app.pluto.ui.screens
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.text.format.DateUtils
+import app.pluto.ui.i18n.AppLanguage
+import app.pluto.ui.i18n.AppLocale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -24,7 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,6 +53,7 @@ import app.pluto.data.CaptionColor
 import app.pluto.data.CaptionLook
 import app.pluto.data.CaptionSize
 import app.pluto.data.AudioQuality
+import app.pluto.data.HomeLayout
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.remember
@@ -323,6 +328,19 @@ internal fun CommunitySettings(p: SettingsPage) {
     SheetNote("SponsorBlock is asked by the first 4 characters of a hash of the video's id. Return YouTube Dislike receives the id.")
 }
 
+
+@Composable
+internal fun LanguageSettings(p: SettingsPage) {
+    val context = LocalContext.current
+    val current = AppLanguage.entries.firstOrNull { it.code == p.s.appLanguage } ?: AppLanguage.ENGLISH
+    SheetChoice("Language", AppLanguage.entries, current, { it.nativeName }, detail = "Changes Pluto's menus and labels. Video titles stay in their original language.") { chosen ->
+        AppLocale.remember(context, chosen)
+        p.set { it.copy(appLanguage = chosen.code) }
+        generateSequence(context as android.content.Context?) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>().firstOrNull()?.recreate()
+    }
+}
+
 @Composable
 internal fun AppearanceSettings(p: SettingsPage) {
     val s = p.s
@@ -350,7 +368,12 @@ internal fun AppearanceSettings(p: SettingsPage) {
         detail = if (s.reduceAnimation) "Off with reduced motion" else "Controls stretch and settle like drops", enabled = !s.reduceAnimation,
     )
     SheetSwitch("Highest refresh rate", s.highRefreshRate, { v -> p.set { it.copy(highRefreshRate = v) } })
+    SheetChoice(
+        "Home layout", HomeLayout.entries, s.homeLayout, { it.label },
+        detail = "Pluto keeps its mixed feed. YouTube shows one large card per row in the same Pluto style.",
+    ) { v -> p.set { it.copy(homeLayout = v) } }
     SheetSwitch("Playlists in Home", s.homePlaylists, { v -> p.set { it.copy(homePlaylists = v) } }, detail = "Off hides them from Home suggestions. Search still shows them")
+    SheetSwitch("Shorts on Home", s.homeShorts, { v -> p.set { it.copy(homeShorts = v) } }, detail = "Off hides the Shorts shelf on Home. Search and subscriptions still show them")
 }
 
 /** A theme as a small picture of the app in it: a page, a card and a bar; System is Modifier.weight(1f) of each. */

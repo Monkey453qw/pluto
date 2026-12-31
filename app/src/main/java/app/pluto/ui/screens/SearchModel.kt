@@ -91,7 +91,7 @@ class SearchModel(private val graph: AppGraph, initial: String?, private val sav
         moreJob?.cancel()
         _state.update { it.copy(query = q, submitted = q, params = params, picked = picked, selectedChip = chip, chips = if (it.submitted == q) it.chips else emptyList(), allFilters = if (it.submitted == q) it.allFilters else emptyList(), loading = true, error = null, moreFailed = false, loadingMore = false, suggestions = emptyList(), page = if (it.submitted == q) it.page else null) }
         job = viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { previewPage ?: graph.yt.search(q, params) } }
+            val result = withContext(Dispatchers.IO) { searchWithRetry(q, params) }
             result.onSuccess { page ->
                 _state.update {
                     it.copy(
@@ -111,6 +111,24 @@ class SearchModel(private val graph: AppGraph, initial: String?, private val sav
                 // Never the query itself: a report may be posted publicly.
                 .onFailure { e -> graph.notePageFailure("Searching", e); if (e !is kotlinx.coroutines.CancellationException) _state.update { onFail(it).copy(loading = false, error = friendlyError(e)) } }
         }
+    }
+
+    /** A page with only YouTube's own message ("Something went wrong") is a refused search: ask again with fresh requests. */
+    private suspend fun searchWithRetry(query: String, params: String?): Result<SearchPage> {
+        var attempt = runCatching { previewPage ?: graph.yt.search(query, params) }
+        var tries = 0
+        while (tries < 2 && previewPage == null && attempt.getOrNull()?.let(::youTubeRefused) == true) {
+            delay(if (tries == 0) 600 else 1500)
+            attempt = runCatching { graph.yt.search(query, params, fresh = true) }
+            tries++
+        }
+        return attempt
+    }
+
+    /** Empty results that carry YouTube's message, not the app's own "No results". */
+    private fun youTubeRefused(page: SearchPage): Boolean {
+        val message = page.feed.message
+        return page.feed.isEmpty && message != null && message != "No results"
     }
 
     /** Try again: the search as it stands, filters and chip included. */

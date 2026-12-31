@@ -122,6 +122,7 @@ import app.pluto.ui.theme.LocalReduceAnimation
 import app.pluto.ui.theme.LocalVisualStyle
 import app.pluto.util.CrashLog
 import app.pluto.util.ReportKind
+import app.pluto.watchtogether.WatchTogetherSheet
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -302,7 +303,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
         LocalBackgroundTextMeasurementExecutor provides TextAhead,
     ) {
         if (inPip) {
-            PlayerHost(app, withTabBar = false, hidden = false, inPip = true)
+            PlayerHost(app, withTabBar = false, hidden = app.audioWindowHidden, inPip = true)
             return@CompositionLocalProvider
         }
         val fast by app.graph.settings.state.collectSlice { it.highRefreshRate }
@@ -388,7 +389,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                 }
             }
 
-            PlayerHost(app, withTabBar = showTabBar, hidden = onShorts || onLogin, inPip = false)
+            PlayerHost(app, withTabBar = showTabBar, hidden = onShorts || onLogin || app.audioWindowHidden, inPip = false)
 
             // The player isn't in the backdrop: over it, a sheet dims it, and it and a notice are plain cards.
             val behind = if (record && !app.sheet.expanded) backdrop else null
@@ -406,6 +407,9 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
 
                 if (app.quickTour) QuickTourSheet(app)
                 if (app.stylePick) VisualStyleSheet(app)
+                if (app.watchTogether) {
+                    WatchTogetherSheet(app.watchTogetherVideoId) { app.closeWatchTogether() }
+                }
                 if (app.inbox) InboxSheet(app)
                 if (app.addAccount) AddAccountSheet(app)
                 app.sheetItem?.let { item -> ItemActionsSheet(app, item) { app.sheetItem = null } }

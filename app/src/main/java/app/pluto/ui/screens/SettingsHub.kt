@@ -22,7 +22,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,13 +44,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pluto.core.model.Video
+import app.pluto.ui.i18n.AppLanguage
 import app.pluto.data.Accent
 import app.pluto.data.FeedLayout
 import app.pluto.data.SettingsState
 import app.pluto.data.ThemeMode
-import app.pluto.ui.components.CARD_CORNER
+import app.pluto.ui.components.cardShape
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.OrielIcons
+import app.pluto.ui.components.SearchField
 import app.pluto.ui.components.PictureFan
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.quietInk
@@ -76,7 +82,7 @@ private fun HubTile(name: String, height: Dp, modifier: Modifier = Modifier, onC
     val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier.pressHighlight(source, TilePress).heightIn(min = height).clip(RoundedCornerShape(CARD_CORNER))
+        modifier.pressHighlight(source, TilePress).heightIn(min = height).clip(cardShape())
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (LocalIsDark.current) 0.1f else 0.05f))
             .clickable(source, indication = null, role = Role.Button) { haptics.play(Haptic.Tap); onClick() },
     ) {
@@ -101,8 +107,31 @@ private fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bo
 
 /** Every page of settings, as tiles; [recent] are the last videos watched, to draw them with, and [bells] what notifies, signed in. */
 @Composable
-internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, open: (SettingsSection) -> Unit) {
+internal fun SettingsHub(
+    s: SettingsState,
+    recent: List<Video>,
+    bells: String?,
+    onWatchTogether: () -> Unit = {},
+    open: (SettingsSection) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.padding(horizontal = FEED_GAP), verticalArrangement = Arrangement.spacedBy(FEED_GAP)) {
+        SearchField(
+            query,
+            { query = it },
+            { },
+            Modifier,
+            placeholder = "Search settings",
+            shape = CircleShape,
+            fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+        )
+        if (query.isNotBlank()) {
+            val hits = SettingsIndex.search(query)
+            if (hits.isEmpty()) Quiet("No settings found for \"${query.trim()}\"")
+            hits.forEach { hit ->
+                HubSearchHit(hit) { open(hit.section) }
+            }
+        } else {
         HubTile("Appearance", WIDE_TILE, Modifier.fillMaxWidth(), { open(SettingsSection.APPEARANCE) }) {
             MiniFeed(s.feedLayout, recent, Modifier.align(Alignment.TopEnd).padding(top = 13.dp, end = 13.dp))
             Foot {
@@ -144,12 +173,44 @@ internal fun SettingsHub(s: SettingsState, recent: List<Video>, bells: String?, 
                 Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) { Quiet(it) }
             }
         }
+        HubTile("Language", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.LANGUAGE) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet(AppLanguage.entries.firstOrNull { it.code == s.appLanguage }?.nativeName ?: "English")
+            }
+        }
+        HubTile("Watch together", 48.dp, Modifier.fillMaxWidth(), { onWatchTogether() }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet("Host or join")
+            }
+        }
+        HubTile("AI assistant", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.AI) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet(if (s.aiEnabled) s.aiProvider else "Off")
+            }
+        }
         HubTile("This phone", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.PHONE) }) {
             Row(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Quiet("${cacheLabel(s.streamCacheMb)} kept ready")
                 Level(CACHE_STEPS.count { it <= s.streamCacheMb })
             }
         }
+        }
+    }
+}
+
+/** One search result in the tile list: the setting, then the section it lives in. */
+@Composable
+private fun HubSearchHit(hit: SettingHit, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .clickable(role = Role.Button) { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(hit.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(hit.section.title, style = MaterialTheme.typography.bodySmall, color = quiet(), maxLines = 1)
+        }
+        Icon(OrielIcons.Back, null, tint = quiet(), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -241,7 +302,7 @@ internal fun HubAccount(name: String, detail: String?, action: String?, modifier
     val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     Row(
-        modifier.padding(horizontal = FEED_GAP).fillMaxWidth().pressHighlight(source, TilePress).clip(RoundedCornerShape(CARD_CORNER))
+        modifier.padding(horizontal = FEED_GAP).fillMaxWidth().pressHighlight(source, TilePress).clip(cardShape())
             .clickable(source, indication = null, role = Role.Button) { haptics.play(Haptic.Tap); onClick() }.padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

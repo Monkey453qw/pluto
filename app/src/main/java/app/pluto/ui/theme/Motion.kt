@@ -31,6 +31,9 @@ val EaseOutCubic = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
 val PressSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1_400f, visibilityThreshold = 0.001f)
 val ReleaseSpring = spring<Float>(dampingRatio = 0.62f, stiffness = 520f, visibilityThreshold = 0.001f)
 
+/** Material 3 Expressive controls: a touch quicker and rounder than the glass spring. */
+val ExpressiveSpring = spring<Float>(dampingRatio = 0.64f, stiffness = 380f)
+
 /** [spec], or an instant snap under Reduce motion. */
 @Composable
 @ReadOnlyComposable

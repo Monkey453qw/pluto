@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
 import app.pluto.util.CrashLog
+import app.pluto.ui.i18n.AppLocale
 import app.pluto.util.Thumbnails
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -22,6 +23,7 @@ open class OrielApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        AppLocale.install(this)
         graph = AppGraph(this)
         startGraph(graph)
     }

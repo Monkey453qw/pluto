@@ -4,7 +4,7 @@
 
 Pluto is a YouTube client for Android with a liquid glass interface. It is a fork of [Oriel](https://github.com/khush2003/oriel) by [khush2003](https://github.com/khush2003), with its own name, icon, app ID and features. Pages grow out of what you tap and follow your finger, cards take their colour from their pictures, and videos and Shorts load ahead so they open quickly. It is for watching videos, not music, and it works signed out: signing in is optional and brings in your own home feed, subscriptions, playlists, likes and history.
 
-**Pluto 1.5.1** adds a first-run choice for the pre-installed Movies plugins, a clearer privacy note for muv.io and Nuvio, crash reporting off by default with safer logs, and release tag verification. It installs over 1.5.0 with your data kept.
+**Pluto 1.5.2** adds an optional bring-your-own-key AI assistant, online translation for comments and community posts, post actions, a YouTube-style Home layout, Watch together rooms, a Shorts-on-Home switch, background audio, history delete with undo and 7 new languages. It installs over 1.5.1 with your data kept.
 
 **[Get the latest release](https://github.com/Monkey453qw/pluto/releases/latest)** · Android 10 or newer · Free, GPL-3.0, no ads
 
@@ -29,9 +29,11 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Fast starts.** Playback starts sooner on fast Wi-Fi and fast mobile data, without changing the quality you picked.
 - **No ad breaks.**
 - **Watch page.** Description, chapters you can tap, comments with replies and sorting (signed in, you can write, like and unlike them too), the playlist panel, related videos and Autoplay.
+- **AI assistant.** Off until you turn it on in Settings › Pluto, with your own provider, model and API key. Ask questions about the current video and tap its timestamps. It only answers with text and takes no actions. It reads the video's title, description and transcript; a live stream keeps its live chat instead.
+- **Translation.** Translate a comment or community post online, then switch back to the original. No key, no account and no on-device model.
 - **Shorts.** A vertical pager with comments, sounds and scrubbing. A hidden Shorts page stops its sound.
 - **Search.** Suggestions, recent searches, voice, and all of YouTube's filters.
-- **Home and Following.** YouTube's own feeds when signed in, and feeds that work signed out. Videos you've watched stay out of them. Refresh skips what you already saw and fills Home with fresh similar videos and Shorts, even after an app restart.
+- **Home and Following.** YouTube's own feeds when signed in, and feeds that work signed out. Videos you've watched stay out of them. Refresh skips what you already saw and fills Home with fresh similar videos and Shorts, even after an app restart. Home layout switches between Pluto's mixed feed and YouTube's one-card rows, and Shorts on Home can be hidden, both in Settings › Appearance.
 - **Channels and playlists.** Channel tabs, sorting and About; playlists you can play, shuffle and save; local playlists you can rename and reorder.
 - **Library.** History you can search and pause, Watch later, likes, playlists and a notifications inbox. Changes work offline; signed in, they're mirrored to your account, and what you watch reaches your YouTube history.
 - **Accounts.** A Guest and several signed-in accounts, each with its own library.
@@ -40,7 +42,7 @@ Pluto offers newer versions itself. [Obtainium](https://github.com/ImranR98/Obta
 - **Cache cleanup.** A long video that reaches 95% or ends leaves the cache when the app is closed or removed from recents; Shorts keep only the last five. Pressing Home keeps the cache, and a missed cleanup runs on the next launch.
 - **Movies.** A bundled muv.io (Nuvio) app with its own Home, search, profiles and playback, opened from the Pluto header and closed back to Pluto with its pill. On first launch the app asks whether to use the pre-installed Movies and TV plugins; choosing No leaves them off until you turn them on in Movies addons. Choosing Yes starts with a set of addons and five provider repos on, so titles can play right away; each one can be turned off or removed, and more can be added. Links tied to a personal account or token are not included.
 - **Problem reports.** Preview, share or copy the whole report with one tap.
-- **Community extras.** SponsorBlock and Return YouTube Dislike; both can be turned off.
+- **Community extras.** SponsorBlock and Return YouTube Dislike; both can be turned off. Community posts can be liked, commented on and shared.
 - **Appearance.** Light, dark and true black. Three styles: Liquid glass, Material You and Simple, picked once on first launch and applied after a restart. Each has its accent colours: four presets, a custom colour wheel, or colours from the wallpaper on supported phones. Material You and Simple keep flat surfaces. Liquid glass and liquid motion each have a switch, as do Reduce motion and Solid surfaces.
 
 ## What it doesn't do

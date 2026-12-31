@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,12 +58,15 @@ import app.pluto.ui.components.quietInk
 import app.pluto.ui.components.rowLine
 import app.pluto.ui.navigation.LoginRoute
 import app.pluto.update.Updates
+import app.pluto.ui.assistant.AssistantSettings
 import java.util.Locale
 
 /** Settings' sheets, each opened from its tile. */
 enum class SettingsSection(val title: String) {
     QUALITY("Quality"), PLAYBACK("Playback"), COMMUNITY("Skipping"), APPEARANCE("Appearance"),
-    PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"), LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"), PLAYER_BUTTONS("Player buttons"),
+    LANGUAGE("Language"), PRIVACY("Privacy"), PHONE("This phone"), COUNTRY("Popular in"),
+    LICENCES("Licences"), ABOUT("Pluto"), NEWS("What's new"), NOTIFICATIONS("Notifications"),
+    PLAYER_BUTTONS("Player buttons"), AI("AI assistant"),
 }
 
 @Composable
@@ -99,7 +102,7 @@ fun SettingsSectionScreen(name: String?) {
                 else -> HubAccount("Sign in with Google", "Sync likes, subscriptions and playlists", null, onClick = { app.signIn() }) { GlyphDisc(OrielIcons.You, 54.dp) }
             }
         }
-        item(key = "tiles") { SettingsHub(s, recent, bellSummary(rules).takeIf { signedIn }) { section = it } }
+        item(key = "tiles") { SettingsHub(s, recent, bellSummary(rules).takeIf { signedIn }, onWatchTogether = { app.openWatchTogether() }) { section = it } }
         item(key = "oriel") {
             val links = listOf<Pair<String, () -> Unit>>(
                 "Report a problem" to { app.reportProblem() },
@@ -139,13 +142,15 @@ private fun ColumnScope.SettingsSheet(section: SettingsSection, page: SettingsPa
         SettingsSection.PLAYER_BUTTONS -> PlayerButtonsSettings(page)
         SettingsSection.COMMUNITY -> CommunitySettings(page)
         SettingsSection.APPEARANCE -> AppearanceSettings(page)
+        SettingsSection.LANGUAGE -> LanguageSettings(page)
         SettingsSection.PRIVACY -> PrivacySettings(page)
         SettingsSection.PHONE -> PhoneSettings(page, { go(SettingsSection.NEWS) }) { go(SettingsSection.COUNTRY) }
         SettingsSection.COUNTRY -> Countries(page) { go(SettingsSection.PHONE) }
         SettingsSection.LICENCES -> LICENCES.forEachIndexed { i, l -> LicenceRow(l, line = i > 0) }
-        SettingsSection.ABOUT -> AboutPluto(page.app) { go(SettingsSection.NEWS) }
+        SettingsSection.ABOUT -> AboutPluto(page) { go(SettingsSection.NEWS) }
         SettingsSection.NEWS -> WhatsNew(page.app)
         SettingsSection.NOTIFICATIONS -> NotificationSettings(page)
+        SettingsSection.AI -> AssistantSettings(page)
     }
 }
 
@@ -159,7 +164,8 @@ private fun LicenceRow(l: Licensed, line: Boolean) = Row(Modifier.rowLine(line).
 }
 
 @Composable
-private fun AboutPluto(app: AppState, news: () -> Unit) {
+private fun AboutPluto(page: SettingsPage, news: () -> Unit) {
+    val app = page.app
     Row(Modifier.padding(horizontal = SHEET_GUTTER).padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         AppMark(64.dp)
         Column(Modifier.padding(start = 16.dp)) {

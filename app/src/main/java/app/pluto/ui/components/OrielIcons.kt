@@ -152,4 +152,5 @@ object OrielIcons {
     val Fill = Icons.Rounded.NorthWest
     val Liquid = Icons.Rounded.WaterDrop
     val Person = Icons.Rounded.Person
+    val WatchTogether = Glyphs.LinePeople
 }

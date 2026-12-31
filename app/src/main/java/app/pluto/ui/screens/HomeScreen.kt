@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import app.pluto.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -51,14 +51,16 @@ import app.pluto.core.YouTube
 import app.pluto.core.model.AccountInfo
 import app.pluto.core.model.Chip
 import app.pluto.core.model.Feed
+import app.pluto.data.FeedLayout
 import app.pluto.data.HomeComposer
+import app.pluto.data.HomeLayout
 import app.pluto.data.IncognitoMode
 import app.pluto.ui.LocalAppState
 import app.pluto.ui.LocalWindowLayout
 import app.pluto.ui.PageWidth
 import app.pluto.ui.components.ActionPill
 import app.pluto.ui.components.AppSwitcher
-import app.pluto.ui.components.CARD_CORNER
+import app.pluto.ui.components.cardShape
 import app.pluto.ui.components.FEED_GAP
 import app.pluto.ui.components.LocalAmbient
 import app.pluto.ui.components.MessageState
@@ -127,9 +129,12 @@ fun HomeScreen() {
     var selected by model::selectedChip
     val baseChips = model.baseChips.ifEmpty { state.feed?.takeIf { selected == null }?.chips.orEmpty() }
     val bannerDismissed by graph.settings.state.collectSlice { it.signInBannerDismissed }
-    val shownFeed = homeShownFeed(state.feed)
+    val homeShorts by graph.settings.state.collectSlice { it.homeShorts }
+    val homeLayout by graph.settings.state.collectSlice { it.homeLayout }
+    val shownFeed = homeShownFeed(state.feed, homeShorts)
     val layout = LocalWindowLayout.current
     val columns = layout.masonryColumns(PageWidth.Feed)
+    val gridColumns = layout.columns(PageWidth.Feed).coerceAtMost(4)
     // On a tablet the whole feed is one masonry item, so its footer coming into view is the near-end signal.
     LaunchedEffect(listState, layout.wide, model) {
         if (!layout.wide) return@LaunchedEffect
@@ -160,7 +165,7 @@ fun HomeScreen() {
     }
 
     val feedLayout by graph.settings.state.collectSlice { it.feedLayout }
-    val mosaic = remember(model) { Mosaic(feedLayout) }
+    val mosaic = remember(model, homeLayout, feedLayout) { Mosaic(if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout) }
 
     fun retry() {
         val chip = chips.firstOrNull { it.selected && it.title == selected }
@@ -228,12 +233,17 @@ fun HomeScreen() {
                     MessageState(shownFeed.message ?: "Nothing here yet. Watch something or follow a few channels and Home fills in.", icon = OrielIcons.Home)
                 }
                 shownFeed != null -> {
-                    if (state.loading) cardSkeletons(5, columns, feedLayout) else if (layout.wide) {
+                    if (state.loading) cardSkeletons(5, if (homeLayout == HomeLayout.YOUTUBE) gridColumns else columns, if (homeLayout == HomeLayout.YOUTUBE) FeedLayout.LARGE else feedLayout)
+                    else if (layout.wide && homeLayout == HomeLayout.PLUTO) {
                         // A wide tablet, portrait or landscape: an irregular masonry of videos and posts,
                         // with Shorts kept in their own shelf at the same place as the phone's.
                         tabletHome(shownFeed, keyPrefix = "home", columns = columns.coerceAtLeast(2))
                     } else {
-                        feedShelves(shownFeed, keyPrefix = "home", columns = columns, shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic)
+                        // YouTube's Home is one card after another; Pluto's own keeps its mixed rows.
+                        feedShelves(
+                            shownFeed, keyPrefix = "home", columns = if (homeLayout == HomeLayout.YOUTUBE) gridColumns else columns,
+                            shortColumns = layout.shortColumns(PageWidth.Feed), mosaic = mosaic,
+                        )
                     }
                 }
             }
@@ -281,7 +291,7 @@ fun SignInCard(
     val glow = accent()
     Column(
         Modifier.padding(horizontal = if (glass) PAGE_GUTTER else FEED_GAP, vertical = 4.dp).widthIn(max = 640.dp).fillMaxWidth()
-            .then(if (glass) Modifier.glassPane() else Modifier.clip(RoundedCornerShape(CARD_CORNER)).background(MaterialTheme.colorScheme.surfaceVariant))
+            .then(if (glass) Modifier.glassPane() else Modifier.clip(cardShape()).background(MaterialTheme.colorScheme.surfaceVariant))
             // The accent, faintly, from the corner the icon sits in: the one card on the page that asks for something.
             .drawBehind { drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.22f), Color.Transparent), center = Offset.Zero, radius = size.width * 0.8f)) }
             .padding(16.dp),
@@ -317,7 +327,12 @@ private fun IncognitoBadge() {
 
 /** Home's feed without playlists when the setting is off; the setting changes it at once. */
 @Composable
-private fun homeShownFeed(feed: Feed?): Feed? {
+private fun homeShownFeed(feed: Feed?, showShorts: Boolean): Feed? {
     val showPlaylists by LocalAppState.current.graph.settings.state.collectSlice { it.homePlaylists }
-    return remember(feed, showPlaylists) { if (feed == null || showPlaylists) feed else HomeComposer.dropPlaylists(feed) }
+    return remember(feed, showPlaylists, showShorts) {
+        if (feed == null) return@remember feed
+        var shown = if (showPlaylists) feed else HomeComposer.dropPlaylists(feed)
+        if (!showShorts) shown = HomeComposer.dropShorts(shown)
+        shown
+    }
 }

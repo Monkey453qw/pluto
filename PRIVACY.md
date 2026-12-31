@@ -94,3 +94,7 @@ stack traces, error messages or problem reports, or anything else that could ide
 ## Contact
 
 Questions or requests: open an issue on the project's GitHub repository.
+
+## AI assistant and translation
+
+The AI assistant is off by default. When you turn it on and add a provider key, only the current video's title, description, chapters and transcript are sent to the provider you picked, together with your messages. The key is sealed with the Android Keystore and is never sent to YouTube. Translation sends only the comment or post text you tap Translate on to Google's public translate endpoint; no account, key or identifier is attached.
