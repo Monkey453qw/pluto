@@ -885,7 +885,15 @@
     "Artist": "Artista",
     "Owner": "Propietario",
     "Couldn't load replies": "No se pudieron cargar las respuestas",
-    "No replies": "Sin respuestas"
+    "No replies": "Sin respuestas",
+    "Sign in to vote in polls.": "Inicia sesión para votar en las encuestas.",
+    "Couldn't vote right now.": "No se pudo votar ahora mismo.",
+    "Couldn't save your vote.": "No se pudo guardar tu voto.",
+    "Sign in to like posts.": "Inicia sesión para dar me gusta a las publicaciones.",
+    "Couldn't update like.": "No se pudo actualizar el me gusta.",
+    "Link copied": "Enlace copiado",
+    "Poll": "Encuesta",
+    "Posts": "Publicaciones"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1773,7 +1781,15 @@
     "Artist": "Artiste",
     "Owner": "Propriétaire",
     "Couldn't load replies": "Impossible de charger les réponses",
-    "No replies": "Aucune réponse"
+    "No replies": "Aucune réponse",
+    "Sign in to vote in polls.": "Connectez-vous pour voter aux sondages.",
+    "Couldn't vote right now.": "Impossible de voter pour le moment.",
+    "Couldn't save your vote.": "Impossible d'enregistrer votre vote.",
+    "Sign in to like posts.": "Connectez-vous pour aimer les publications.",
+    "Couldn't update like.": "Impossible de mettre à jour le J'aime.",
+    "Link copied": "Lien copié",
+    "Poll": "Sondage",
+    "Posts": "Publications"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2661,7 +2677,15 @@
     "Artist": "Artista",
     "Owner": "Proprietário",
     "Couldn't load replies": "Não foi possível carregar as respostas",
-    "No replies": "Sem respostas"
+    "No replies": "Sem respostas",
+    "Sign in to vote in polls.": "Faça login para votar nas enquetes.",
+    "Couldn't vote right now.": "Não foi possível votar agora.",
+    "Couldn't save your vote.": "Não foi possível salvar seu voto.",
+    "Sign in to like posts.": "Faça login para curtir publicações.",
+    "Couldn't update like.": "Não foi possível atualizar a curtida.",
+    "Link copied": "Link copiado",
+    "Poll": "Enquete",
+    "Posts": "Publicações"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3549,7 +3573,15 @@
     "Artist": "Künstler",
     "Owner": "Inhaber",
     "Couldn't load replies": "Antworten konnten nicht geladen werden",
-    "No replies": "Keine Antworten"
+    "No replies": "Keine Antworten",
+    "Sign in to vote in polls.": "Melde dich an, um bei Umfragen abzustimmen.",
+    "Couldn't vote right now.": "Abstimmung ist gerade nicht möglich.",
+    "Couldn't save your vote.": "Deine Stimme konnte nicht gespeichert werden.",
+    "Sign in to like posts.": "Melde dich an, um Beiträge zu liken.",
+    "Couldn't update like.": "Like konnte nicht aktualisiert werden.",
+    "Link copied": "Link kopiert",
+    "Poll": "Umfrage",
+    "Posts": "Beiträge"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4437,7 +4469,15 @@
     "Artist": "Artis",
     "Owner": "Pemilik",
     "Couldn't load replies": "Gagal memuat balasan",
-    "No replies": "Tidak ada balasan"
+    "No replies": "Tidak ada balasan",
+    "Sign in to vote in polls.": "Masuk untuk memilih dalam jajak pendapat.",
+    "Couldn't vote right now.": "Tidak dapat memilih saat ini.",
+    "Couldn't save your vote.": "Tidak dapat menyimpan suara Anda.",
+    "Sign in to like posts.": "Masuk untuk menyukai postingan.",
+    "Couldn't update like.": "Tidak dapat memperbarui suka.",
+    "Link copied": "Tautan disalin",
+    "Poll": "Jajak pendapat",
+    "Posts": "Postingan"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5325,7 +5365,15 @@
     "Artist": "Artista",
     "Owner": "Proprietario",
     "Couldn't load replies": "Impossibile caricare le risposte",
-    "No replies": "Nessuna risposta"
+    "No replies": "Nessuna risposta",
+    "Sign in to vote in polls.": "Accedi per votare nei sondaggi.",
+    "Couldn't vote right now.": "Impossibile votare in questo momento.",
+    "Couldn't save your vote.": "Impossibile salvare il tuo voto.",
+    "Sign in to like posts.": "Accedi per mettere Mi piace ai post.",
+    "Couldn't update like.": "Impossibile aggiornare il Mi piace.",
+    "Link copied": "Link copiato",
+    "Poll": "Sondaggio",
+    "Posts": "Post"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6213,6 +6261,14 @@
     "Artist": "Artiest",
     "Owner": "Eigenaar",
     "Couldn't load replies": "Kan reacties niet laden",
-    "No replies": "Geen reacties"
+    "No replies": "Geen reacties",
+    "Sign in to vote in polls.": "Log in om te stemmen in peilingen.",
+    "Couldn't vote right now.": "Kan nu niet stemmen.",
+    "Couldn't save your vote.": "Kan je stem niet opslaan.",
+    "Sign in to like posts.": "Log in om berichten te liken.",
+    "Couldn't update like.": "Kan like niet bijwerken.",
+    "Link copied": "Link gekopieerd",
+    "Poll": "Peiling",
+    "Posts": "Berichten"
   }
 }

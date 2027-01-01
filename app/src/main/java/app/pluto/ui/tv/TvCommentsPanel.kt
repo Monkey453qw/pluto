@@ -39,6 +39,7 @@ import app.pluto.ui.components.ActivityIndicator
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.player.CommentsModel
 import app.pluto.ui.player.CommentsState
 import app.pluto.ui.player.WatchModel
 import app.pluto.ui.theme.TilePress
@@ -77,13 +78,13 @@ internal fun TvCommentsPanel(
 
     TvCommentsList(
         state = state,
-        watchModel = watchModel,
+        talk = watchModel.talk,
         firstRequester = firstRequester,
         modifier = modifier,
     )
 }
 
-private fun commentsStateFor(
+internal fun commentsStateFor(
     state: CommentsState,
     pageLoading: Boolean,
     onRetry: () -> Unit,
@@ -96,9 +97,9 @@ private fun commentsStateFor(
 }
 
 @Composable
-private fun TvCommentsList(
+internal fun TvCommentsList(
     state: CommentsState,
-    watchModel: WatchModel,
+    talk: CommentsModel,
     firstRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
@@ -114,17 +115,17 @@ private fun TvCommentsList(
                     comment = comment,
                     repliesOpen = repliesOpen,
                     onToggleReplies = {
-                        if (repliesOpen) watchModel.talk.closeReplies() else watchModel.talk.openReplies(comment)
+                        if (repliesOpen) talk.closeReplies() else talk.openReplies(comment)
                     },
-                    onToggleLike = { watchModel.talk.toggleLike(comment) },
+                    onToggleLike = { talk.toggleLike(comment) },
                     modifier = mod,
                 )
                 if (repliesOpen) {
                     TvCommentRepliesBlock(
                         state = state,
-                        onToggleLike = { watchModel.talk.toggleLike(it) },
-                        onLoadMore = { watchModel.talk.loadMoreReplies() },
-                        onRetry = { watchModel.talk.openReplies(comment) },
+                        onToggleLike = { talk.toggleLike(it) },
+                        onLoadMore = { talk.loadMoreReplies() },
+                        onRetry = { talk.openReplies(comment) },
                     )
                 }
             }
@@ -134,7 +135,7 @@ private fun TvCommentsList(
                 TvCommentsFooter(
                     loading = state.loadingMore,
                     failed = state.moreFailed,
-                    onLoadMore = { watchModel.talk.loadMore() },
+                    onLoadMore = { talk.loadMore() },
                 )
             }
         }

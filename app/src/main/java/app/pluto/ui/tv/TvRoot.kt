@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -19,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pluto.core.YouTube
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
+import app.pluto.core.model.Post
 import app.pluto.core.model.Video
 import app.pluto.data.HomeComposer
 import app.pluto.graph
@@ -28,6 +30,8 @@ import app.pluto.ui.screens.accountOwner
 import app.pluto.ui.screens.collectSlice
 import app.pluto.ui.screens.freshHome
 import app.pluto.ui.screens.localSubscriptionFeed
+
+internal val LocalTvPostOpener = staticCompositionLocalOf<((Post) -> Unit)?> { null }
 
 @Composable
 fun TvRoot(

@@ -1,9 +1,16 @@
 package app.pluto.core
 
+import app.pluto.core.json.findAll
+import app.pluto.core.json.findFirst
+import app.pluto.core.json.get
+import app.pluto.core.json.string
 import app.pluto.core.model.Comment
+import app.pluto.core.model.CommentsPage
+import app.pluto.core.model.Poll
 import app.pluto.core.model.Post
 import app.pluto.core.parse.CommentPages
 import app.pluto.core.parse.CommentRefused
+import app.pluto.core.parse.Items
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -74,7 +81,6 @@ suspend fun YouTube.likeComment(comment: Comment, liked: Boolean) {
     )
 }
 
-
 /** Likes or unlikes a community [post] as the signed-in account. */
 suspend fun YouTube.likePost(post: Post, liked: Boolean) {
     val token = (if (liked) post.likeAction else post.unlikeAction) ?: throw CommentRefused(null)
@@ -86,4 +92,35 @@ suspend fun YouTube.likePost(post: Post, liked: Boolean) {
             }
         },
     )
+}
+
+/** Votes (or clears a selected vote) on [choiceIndex] in [poll] and returns the updated poll state. */
+suspend fun YouTube.votePoll(poll: Poll, choiceIndex: Int): Poll {
+    val target = poll.choices.getOrNull(choiceIndex) ?: throw CommentRefused(null)
+    val token = (if (target.selected) target.deselectToken else target.selectToken) ?: throw CommentRefused(null)
+    val response = raw("comment/perform_comment_action") {
+        putJsonArray("actions") {
+            add(token)
+        }
+    }
+    CommentPages.checkTaken(response)
+    val serverPoll = response.findFirst("pollRenderer")?.let(Items::poll)?.takeIf { it.choices.isNotEmpty() }
+    return serverPoll ?: Items.applyLocalPollVote(poll, choiceIndex)
+}
+
+/** Loads the first comments page for a community [post] via its browse endpoint continuation. */
+suspend fun YouTube.postComments(post: Post): CommentsPage {
+    val params = post.commentsParams ?: return CommentsPage(disabledReason = "Comments are turned off")
+    val browseId = post.commentsBrowseId ?: "FEcomment_details"
+    val root = raw("browse") {
+        put("browseId", browseId)
+        put("params", params)
+    }
+    val direct = CommentPages.comments(root)
+    if (direct.comments.isNotEmpty() || direct.disabledReason != null || direct.continuation != null) {
+        return direct
+    }
+    val continuation = root.findAll("continuationCommand").firstNotNullOfOrNull { it["token"].string }
+        ?: return direct
+    return comments(continuation)
 }

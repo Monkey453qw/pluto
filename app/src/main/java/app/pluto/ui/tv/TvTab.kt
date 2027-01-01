@@ -3,6 +3,7 @@ package app.pluto.ui.tv
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Playlist
+import app.pluto.core.model.Post
 import app.pluto.core.model.ShelfKind
 import app.pluto.core.model.Video
 
@@ -29,6 +30,11 @@ sealed interface TvDetailPage {
 
     data class PlaylistDetail(
         val item: TvPlaylistItem,
+        override val fromTab: TvTab,
+    ) : TvDetailPage
+
+    data class PostDetail(
+        val post: Post,
         override val fromTab: TvTab,
     ) : TvDetailPage
 }
@@ -132,6 +138,12 @@ sealed interface TvFeedRow {
         override val title: String?,
         val items: List<Video>,
     ) : TvFeedRow
+
+    data class Posts(
+        override val key: String,
+        override val title: String?,
+        val items: List<Post>,
+    ) : TvFeedRow
 }
 
 data class TvPlaylistItem(
@@ -148,6 +160,14 @@ private const val MAX_ROW_VIDEOS = 12
 fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
     val rows = ArrayList<TvFeedRow>()
     feed.shelves.forEachIndexed { shelfIndex, shelf ->
+        val posts = shelf.items.filterIsInstance<Post>()
+        if (posts.isNotEmpty()) {
+            rows += TvFeedRow.Posts(
+                key = "$keyPrefix-posts-$shelfIndex",
+                title = shelf.title?.takeIf { it.isNotBlank() } ?: "Posts",
+                items = posts,
+            )
+        }
         if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) {
             val shorts = shelf.items.filterIsInstance<Video>().filter { it.isShort }.distinctBy { it.id }.take(MAX_ROW_VIDEOS)
             if (shorts.isNotEmpty()) {

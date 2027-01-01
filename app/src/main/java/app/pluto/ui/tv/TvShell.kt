@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Channel
+import app.pluto.core.model.Post
 import app.pluto.core.model.Video
 import app.pluto.ui.glass.LocalAppBackdrop
 import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
@@ -131,7 +132,14 @@ fun TvShell(
     val glass = backdropWanted()
     val backdrop = rememberLayerBackdrop()
     val tabTransition = TvStyle.pageTransition()
-    Row(
+    val openPost: (Post) -> Unit = { post ->
+        nav.detail = TvDetailPage.PostDetail(post, nav.focus.selectedTab)
+        nav.pendingDetail = true
+        nav.pendingTab = null
+        nav.contentFocused = true
+    }
+    CompositionLocalProvider(LocalTvPostOpener provides openPost) {
+        Row(
         modifier = Modifier
             .fillMaxSize()
             .tvPageBackdrop()
@@ -188,6 +196,7 @@ fun TvShell(
                 }
             }
         }
+        }
     }
 }
 
@@ -232,6 +241,14 @@ private fun TvDetailHost(
                 item = page.item,
                 shouldEnterContent = pendingEnter,
                 onRequestEnter = onRequestEnter,
+                onEnterConsumed = onEnterConsumed,
+                onContentFocused = onContentFocused,
+                onMoveLeftToRail = onMoveLeftToRail,
+                onVideoClick = onVideoClick,
+            )
+            is TvDetailPage.PostDetail -> TvPostPane(
+                post = page.post,
+                shouldEnterContent = pendingEnter,
                 onEnterConsumed = onEnterConsumed,
                 onContentFocused = onContentFocused,
                 onMoveLeftToRail = onMoveLeftToRail,

@@ -26,18 +26,17 @@ object TvLibraryLogic {
             val items = library.history
                 .asSequence()
                 .map { it.video.resumed(library.positions[it.video.id]) }
-                .filter { !it.isShort }
                 .distinctBy { it.id }
                 .take(MAX_LIBRARY_ITEMS)
                 .toList()
             videosToTvRows(items, "lib-history")
         }
         TvLibrarySection.WATCH_LATER -> {
-            val items = library.watchLater.filter { !it.isShort }.distinctBy { it.id }.take(MAX_LIBRARY_ITEMS)
+            val items = library.watchLater.distinctBy { it.id }.take(MAX_LIBRARY_ITEMS)
             videosToTvRows(items, "lib-later")
         }
         TvLibrarySection.LIKED -> {
-            val items = library.liked.filter { !it.isShort }.distinctBy { it.id }.take(MAX_LIBRARY_ITEMS)
+            val items = library.liked.distinctBy { it.id }.take(MAX_LIBRARY_ITEMS)
             videosToTvRows(items, "lib-liked")
         }
         TvLibrarySection.PLAYLISTS -> {

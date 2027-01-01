@@ -14,9 +14,13 @@ import app.pluto.core.model.Channel
 import app.pluto.core.model.ChannelRef
 import app.pluto.core.model.Item
 import app.pluto.core.model.Playlist
+import app.pluto.core.model.Poll
+import app.pluto.core.model.PollChoice
 import app.pluto.core.model.Post
 import app.pluto.core.model.Video
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 /**
  * One parser per item format YouTube uses, all producing [Item]s.
@@ -240,6 +244,8 @@ object Items {
         val likeButton = r.at("actionButtons", "commentActionButtonsRenderer", "likeButton", "toggleButtonRenderer")
         fun action(button: JsonElement?): String? =
             button?.get("defaultNavigationEndpoint")?.findFirst("performCommentActionEndpoint")?.get("action").string
+        val replyEndpoint = r.at("actionButtons", "commentActionButtonsRenderer", "replyButton", "buttonRenderer", "navigationEndpoint", "browseEndpoint")
+        val parsedPoll = poll(attachment?.get("pollRenderer"))
         return Post(
             id = id,
             title = r["contentText"].text.orEmpty(),
@@ -251,11 +257,58 @@ object Items {
             commentsText = r.at("actionButtons", "commentActionButtonsRenderer", "replyButton", "buttonRenderer", "text").text,
             images = images.map(Text::absolute),
             video = attachment?.get("videoRenderer")?.let(::video),
-            pollChoices = attachment.at("pollRenderer", "choices").arr.mapNotNull { it["text"].text },
+            pollChoices = parsedPoll?.choices?.map { it.text }.orEmpty(),
+            poll = parsedPoll,
             liked = likeButton?.get("isToggled").bool == true,
             likeAction = action(likeButton),
             unlikeAction = likeButton?.get("toggledNavigationEndpoint")?.findFirst("performCommentActionEndpoint")?.get("action").string,
-            commentsParams = r.at("actionButtons", "commentActionButtonsRenderer", "replyButton", "buttonRenderer", "navigationEndpoint", "browseEndpoint", "params").string,
+            commentsParams = replyEndpoint?.get("params").string,
+            commentsBrowseId = replyEndpoint?.get("browseId").string,
+        )
+    }
+
+    /** Parses a `pollRenderer` into structured choices with vote tokens, percentages, and totals. */
+    fun poll(r: JsonElement?): Poll? {
+        if (r == null) return null
+        val choices = r["choices"].arr.mapNotNull(::pollChoice)
+        if (choices.isEmpty()) return null
+        return Poll(
+            choices = choices,
+            totalVotesText = r["totalVotes"].text,
+        )
+    }
+
+    /** Updates local selection state immediately while a poll vote request is in flight. */
+    fun applyLocalPollVote(poll: Poll, choiceIndex: Int): Poll {
+        val target = poll.choices.getOrNull(choiceIndex) ?: return poll
+        val nextSelected = !target.selected
+        return poll.copy(
+            choices = poll.choices.mapIndexed { index, choice ->
+                choice.copy(selected = index == choiceIndex && nextSelected)
+            },
+        )
+    }
+
+    private fun pollChoice(c: JsonElement?): PollChoice? {
+        if (c == null) return null
+        val text = c["text"].text ?: return null
+        val selectToken = c.at("selectServiceEndpoint", "performCommentActionEndpoint", "action").string
+            ?: c.at("serviceEndpoint", "performCommentActionEndpoint", "action").string
+            ?: c["voteParams"].string
+        val deselectToken = c.at("deselectServiceEndpoint", "performCommentActionEndpoint", "action").string
+        val ratioElement = c["voteRatio"] ?: c["voteRatioIfSelected"] ?: c["voteRatioIfNotSelected"]
+        val ratio = (ratioElement as? JsonPrimitive)?.doubleOrNull?.toFloat()?.coerceIn(0f, 1f)
+        val percentage = c["votePercentage"].text
+            ?: c["votePercentageIfSelected"].text
+            ?: c["votePercentageIfNotSelected"].text
+        return PollChoice(
+            text = text,
+            voteRatio = ratio,
+            votePercentage = percentage,
+            selected = c["selected"].bool == true,
+            selectToken = selectToken,
+            deselectToken = deselectToken,
+            image = c.at("image", "thumbnails").arr.lastOrNull()?.get("url").string?.let(Text::absolute),
         )
     }
 
