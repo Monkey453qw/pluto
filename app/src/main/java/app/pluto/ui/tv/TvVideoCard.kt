@@ -295,7 +295,7 @@ fun TvShortCard(
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) TvCardFocusScale else 1f,
+        targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
         animationSpec = TvStyle.focusScaleSpec(),
         label = "tvShortScale",
     )

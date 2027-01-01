@@ -108,6 +108,7 @@ fun TvRowsPane(
                         onItemFocused = onItemFocused,
                         onMoveLeftToRail = onMoveLeftToRail,
                         onVideoClick = onVideoClick,
+                        shortsStyle = row.isShorts,
                     )
                     is TvFeedRow.Shorts -> TvVideoRow(
                         rowKey = row.key,
@@ -118,6 +119,7 @@ fun TvRowsPane(
                         onMoveLeftToRail = onMoveLeftToRail,
                         onVideoClick = onVideoClick,
                         onShortClick = openShort,
+                        shortsStyle = true,
                     )
                     is TvFeedRow.Playlists -> TvPlaylistRow(
                         row = row,
@@ -170,6 +172,7 @@ private fun TvVideoRow(
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
+    shortsStyle: Boolean = false,
 ) {
     val rowShorts = remember(items) { shortQueue(items) }
     LazyRow(
@@ -186,7 +189,7 @@ private fun TvVideoRow(
             val onClick: () -> Unit = {
                 if (video.isShort && onShortClick != null) onShortClick(video, rowShorts) else onVideoClick(video)
             }
-            if (row.isShorts) {
+            if (shortsStyle) {
                 TvShortCard(
                     video = video,
                     onClick = onClick,
