@@ -50,6 +50,8 @@ data class CommentsState(
     val answering: Comment? = null,
     /** The account's own comment currently being edited. */
     val editing: Comment? = null,
+    /** Comments marked disliked on this device; YouTube has no comment dislike to send. */
+    val disliked: Set<String> = emptySet(),
     val sending: Boolean = false,
 )
 
@@ -149,11 +151,22 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
         if ((if (target) comment.likeToken else comment.unlikeToken) == null) return
         if (!likePending.add(comment.id)) return
         updateComment(comment.id) { it.copy(liked = target, likes = stepLikes(it.likes, target)) }
+        if (target) _state.update { s -> s.copy(disliked = s.disliked - comment.id) }
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { yt.likeComment(comment, target) }.isSuccess }
             likePending.remove(comment.id)
             if (!ok) updateComment(comment.id) { it.copy(liked = comment.liked, likes = comment.likes) }
         }
+    }
+
+    /**
+     * Marks [comment] disliked on this device, or clears it. YouTube has no comment dislike for
+     * the app to send, so the mark stays here; liking the comment takes the mark back.
+     */
+    fun toggleDislike(comment: Comment) {
+        val on = comment.id !in _state.value.disliked
+        _state.update { s -> s.copy(disliked = if (on) s.disliked + comment.id else s.disliked - comment.id) }
+        if (on && comment.liked) toggleLike(comment)
     }
 
     private fun updateComment(id: String, change: (Comment) -> Comment) {
