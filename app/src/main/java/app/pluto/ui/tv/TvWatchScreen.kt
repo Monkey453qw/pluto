@@ -80,6 +80,7 @@ private class TvWatchSession(
     var activeSettingsPane by mutableStateOf<TvSettingsSubPane?>(null)
     var searchKeyboardOpen by mutableStateOf(false)
     var controlsVisible by mutableStateOf(true)
+    var locked by mutableStateOf(false)
     var hideSignal by mutableIntStateOf(0)
 
     fun showControls() {
@@ -97,6 +98,7 @@ private class TvWatchSession(
         activeSettingsPane = null
         rightOverlayOpen = false
         searchKeyboardOpen = false
+        locked = false
         if (next.isShort) {
             connection.pause()
             activeShort = next to shortQueue(related.filterIsInstance<Video>())
@@ -108,6 +110,11 @@ private class TvWatchSession(
     }
 
     fun handleBack(hasError: Boolean, onExit: () -> Unit) {
+        if (locked) {
+            locked = false
+            showControls()
+            return
+        }
         val action = TvWatchLogic.resolveBack(
             TvWatchBackInput(
                 sheetOpen = activeSettingsPane != null,
@@ -190,7 +197,13 @@ private fun TvWatchScreenContent(
     val audioOnly by session.connection.audioOnly.collectAsState()
     val skipped by session.connection.skipped.collectAsState()
     val videoSize by session.connection.videoSize.collectAsState()
+    val repeat by session.connection.repeat.collectAsState()
+    val metered by session.graph.network.metered.collectAsState()
     val adaptiveHeight = rememberTvAdaptiveHeight(session.graph, session.connection, activeVideo.id, chosenHeight, videoSize)
+    val adaptingText = TvWatchLogic.adaptingStatusLine(
+        adaptive = session.connection.currentAdaptive() && !audioOnly,
+        maxHeight = session.graph.settings.videoHeight(metered),
+    )
 
     var positionMs by remember(activeVideo.id) { mutableLongStateOf(initialPos) }
     var bufferedMs by remember(activeVideo.id) { mutableLongStateOf(initialPos) }
@@ -207,28 +220,20 @@ private fun TvWatchScreenContent(
             captionsOn = captions.selected != null,
             fullscreen = session.fullscreen,
         ),
+        repeatOn = repeat == Player.REPEAT_MODE_ONE,
+        locked = session.locked,
+        adaptingText = adaptingText,
     )
 
     TvKeepScreenOn(active = TvPlayerLogic.shouldKeepScreenOn(overlay.playWhenReady, overlay.ended, overlay.error != null))
-    LaunchedEffect(session.connection, activeVideo.id, playback.matchingCurrent) {
-        if (!playback.matchingCurrent) return@LaunchedEffect
-        while (true) {
-            positionMs = session.connection.position().coerceAtLeast(0L)
-            bufferedMs = session.connection.bufferedPosition().coerceAtLeast(positionMs)
-            delay(POSITION_POLL_MS)
-        }
-    }
-    LaunchedEffect(overlay.ended, hasRelated) {
-        if (overlay.ended && hasRelated) {
-            session.rightTab = TvWatchRightTab.NEXT
-            session.showControls()
-            session.fullscreen = false
-            runCatching { session.rightPanelRequester.requestFocus() }
-        }
-    }
-    TvAutoHideEffect(session.controlsVisible, session.fullscreen, session.activeSettingsPane != null, session.hideSignal, overlay) {
-        session.controlsVisible = false
-    }
+    TvWatchPlaybackEffects(
+        session = session,
+        activeVideoId = activeVideo.id,
+        matchingCurrent = playback.matchingCurrent,
+        hasRelated = hasRelated,
+        overlay = overlay,
+        onPosition = { pos, buf -> positionMs = pos; bufferedMs = buf },
+    )
     BackHandler(enabled = session.activeShort == null) {
         session.handleBack(hasError = overlay.error != null, onExit = onBack)
     }
@@ -239,6 +244,7 @@ private fun TvWatchScreenContent(
         session.connection.seekBy(deltaMs)
     }
     val onRetry: () -> Unit = { session.showControls(); session.connection.retry() }
+    val ctx = LocalContext.current
 
     DarkIsland {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -247,31 +253,23 @@ private fun TvWatchScreenContent(
             }
             val wide = TvWatchLogic.isWideWatchLayout(maxWidth.value.toInt(), maxHeight.value.toInt())
             val blocked = session.activeShort != null || session.activeSettingsPane != null || session.rightOverlayOpen
+            val onPip: () -> Unit = {
+                val act = ctx.unwrapWatchActivity()
+                if (act != null) app.pluto.ui.player.enterPip(act, videoSize)
+            }
             val playerBox: @Composable (Modifier) -> Unit = { mod ->
                 TvWatchVideoBox(
                     overlay = overlay,
                     surfacePlayer = playback.surfacePlayer,
                     cueText = cueText,
                     skipped = skipped,
-                    chipActions = buildChipActions(session, hasLiveChat),
+                    chipActions = buildChipActions(session, hasLiveChat, onPip),
                     playerRequester = session.playerRequester,
                     blocked = blocked,
                     onTogglePlay = { session.showControls(); session.connection.togglePlay() },
                     onRetry = onRetry,
                     onUndoSkip = { session.showControls(); session.connection.undoSkip() },
-                    onKeyEvent = { key ->
-                        val effect = TvPlayerLogic.resolveAction(mapTvPlayerKey(key), overlay.error != null)
-                        dispatchTvPlayerEffect(
-                            effect = effect,
-                            connection = session.connection,
-                            actions = TvPlayerEffectActions(
-                                showControls = session::showControls,
-                                seekBy = seekBy,
-                                onRetry = onRetry,
-                                onOpenPanel = { session.openSettings(TvSettingsSubPane.HOME) },
-                            ),
-                        )
-                    },
+                    onKeyEvent = { key -> handleWatchKey(session, key, overlay.error != null, seekBy, onRetry) },
                     modifier = mod,
                 )
             }
@@ -285,19 +283,91 @@ private fun TvWatchScreenContent(
     }
 }
 
-private fun buildChipActions(session: TvWatchSession, hasLiveChat: Boolean): TvOverlayChipActions = TvOverlayChipActions(
+@Composable
+private fun TvWatchPlaybackEffects(
+    session: TvWatchSession,
+    activeVideoId: String,
+    matchingCurrent: Boolean,
+    hasRelated: Boolean,
+    overlay: TvOverlayState,
+    onPosition: (Long, Long) -> Unit,
+) {
+    LaunchedEffect(session.connection, activeVideoId, matchingCurrent) {
+        if (!matchingCurrent) return@LaunchedEffect
+        while (true) {
+            val pos = session.connection.position().coerceAtLeast(0L)
+            val buf = session.connection.bufferedPosition().coerceAtLeast(pos)
+            onPosition(pos, buf)
+            delay(POSITION_POLL_MS)
+        }
+    }
+    LaunchedEffect(overlay.ended, hasRelated) {
+        if (overlay.ended && hasRelated) {
+            session.rightTab = TvWatchRightTab.NEXT
+            session.showControls()
+            session.fullscreen = false
+            session.locked = false
+            runCatching { session.rightPanelRequester.requestFocus() }
+        }
+    }
+    TvAutoHideEffect(session.controlsVisible, session.fullscreen, session.activeSettingsPane != null || session.locked, session.hideSignal, overlay) {
+        session.controlsVisible = false
+    }
+}
+
+private fun handleWatchKey(
+    session: TvWatchSession,
+    key: Key,
+    hasError: Boolean,
+    seekBy: (Long) -> Unit,
+    onRetry: () -> Unit,
+): Boolean {
+    if (session.locked) return false
+    val effect = TvPlayerLogic.resolveAction(mapTvPlayerKey(key), hasError)
+    return dispatchTvPlayerEffect(
+        effect = effect,
+        connection = session.connection,
+        actions = TvPlayerEffectActions(
+            showControls = session::showControls,
+            seekBy = seekBy,
+            onRetry = onRetry,
+            onOpenPanel = { session.openSettings(TvSettingsSubPane.HOME) },
+        ),
+    )
+}
+
+private fun buildChipActions(
+    session: TvWatchSession,
+    hasLiveChat: Boolean,
+    onPip: () -> Unit,
+): TvOverlayChipActions = TvOverlayChipActions(
     onOpenSpeed = { session.openSettings(TvSettingsSubPane.SPEED) },
     onOpenQuality = { session.openSettings(TvSettingsSubPane.QUALITY) },
     onOpenCaptions = { session.openSettings(TvSettingsSubPane.CAPTIONS) },
-    onToggleFullscreen = { session.fullscreen = !session.fullscreen; session.showControls() },
+    onToggleFullscreen = {
+        session.fullscreen = !session.fullscreen
+        if (!session.fullscreen) session.locked = false
+        session.showControls()
+    },
     onOpenSettings = { session.openSettings(TvSettingsSubPane.HOME) },
     onOpenComments = if (session.fullscreen) {
-        { session.fullscreen = false; session.rightTab = TvWatchRightTab.COMMENTS; session.rightOverlayOpen = true }
+        { session.fullscreen = false; session.locked = false; session.rightTab = TvWatchRightTab.COMMENTS; session.rightOverlayOpen = true }
     } else null,
     onOpenChat = if (session.fullscreen && hasLiveChat) {
-        { session.fullscreen = false; session.rightTab = TvWatchRightTab.CHAT; session.rightOverlayOpen = true }
+        { session.fullscreen = false; session.locked = false; session.rightTab = TvWatchRightTab.CHAT; session.rightOverlayOpen = true }
     } else null,
+    onPrevious = if (session.fullscreen) { { session.showControls(); session.connection.previous() } } else null,
+    onNext = if (session.fullscreen) { { session.showControls(); session.connection.next() } } else null,
+    onToggleRepeat = if (session.fullscreen) { { session.showControls(); session.connection.toggleLoop() } } else null,
+    onPip = if (session.fullscreen) onPip else null,
+    onToggleLock = if (session.fullscreen) { { session.locked = !session.locked; session.showControls() } } else null,
 )
+
+private tailrec fun android.content.Context.unwrapWatchActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.unwrapWatchActivity()
+    else -> null
+}
 
 @Composable
 private fun TvWatchInlineLayout(

@@ -262,7 +262,7 @@ private fun TvSettingsHomeList(
             }
         }
         item(key = "set-chapters") {
-            TvSettingsNavRow(OrielIcons.Chapters, "Chapters", if (chapterCount > 0) "$chapterCount" else "None") {
+            TvSettingsNavRow(OrielIcons.Chapters, "Chapters & Ask", if (chapterCount > 0) "$chapterCount" else "Timestamps") {
                 onSelectPane(TvSettingsSubPane.CHAPTERS)
             }
         }
@@ -297,7 +297,12 @@ private fun TvSettingsHomeList(
             }
         }
         item(key = "set-ambient") {
-            TvSettingsToggleRow(OrielIcons.Liquid, "Ambient light", settings.ambientLight) {
+            TvSettingsToggleRow(
+                icon = OrielIcons.Liquid,
+                label = "Ambient light",
+                checked = settings.ambientLight,
+                detail = "Soft glow around the video in landscape",
+            ) {
                 graph.settings.update { it.copy(ambientLight = !it.ambientLight) }
             }
         }
@@ -463,6 +468,7 @@ private fun TvSettingsToggleRow(
     label: String,
     checked: Boolean,
     modifier: Modifier = Modifier,
+    detail: String? = null,
     onToggle: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -480,7 +486,18 @@ private fun TvSettingsToggleRow(
     ) {
         Icon(icon, contentDescription = null, tint = if (checked && !focused) accent() else fg, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = fg, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = fg)
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (focused) fg else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Text(
             text = if (checked) "On" else "Off",
             style = MaterialTheme.typography.labelMedium,

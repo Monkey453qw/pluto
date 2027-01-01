@@ -140,6 +140,9 @@ object TvWatchLogic {
         else -> "Off"
     }
 
+    fun adaptingStatusLine(adaptive: Boolean, maxHeight: Int): String? =
+        if (adaptive && maxHeight > 0) "Adapting to your connection · up to ${maxHeight}p" else null
+
     fun watchUrl(videoId: String): String = "https://youtube.com/watch?v=$videoId"
 
     fun resolveBack(input: TvWatchBackInput): TvWatchBackMode = when {
