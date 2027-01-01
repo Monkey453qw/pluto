@@ -31,7 +31,7 @@ class TvSet6StateTest {
         assertEquals("ab 1", TvKeyboardLogic.applyKey(text, TV_KEY_SUBMIT))
     }
 
-    @Test fun splitSearchSectionsSeparatesTypesAndDropsShortsAndMixes() {
+    @Test fun splitSearchSectionsSeparatesTypesKeepsShortsAndDropsMixes() {
         val page = SearchPage(
             feed = Feed(
                 shelves = listOf(
@@ -49,7 +49,7 @@ class TvSet6StateTest {
             ),
         )
         val sections = splitSearchSections(page)
-        assertEquals(listOf("v1"), sections.videos.map { it.id })
+        assertEquals(listOf("v1", "s1"), sections.videos.map { it.id })
         assertEquals(listOf("c1"), sections.channels.map { it.id })
         assertEquals(listOf("p1"), sections.playlists.map { it.id })
         assertFalse(sections.isEmpty)

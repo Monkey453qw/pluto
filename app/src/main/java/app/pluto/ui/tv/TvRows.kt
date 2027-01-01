@@ -52,6 +52,7 @@ fun TvRowsPane(
     onFooterFocused: () -> Unit = {},
 ) {
     val openPost = onPostClick ?: LocalTvPostOpener.current ?: {}
+    val openShort = onShortClick ?: LocalTvShortOpener.current
     val columnState = rememberLazyListState()
     val rowStates = remember { HashMap<String, LazyListState>() }
     val itemRequesters = remember { HashMap<String, FocusRequester>() }
@@ -109,7 +110,7 @@ fun TvRowsPane(
                         onItemFocused = onItemFocused,
                         onMoveLeftToRail = onMoveLeftToRail,
                         onVideoClick = onVideoClick,
-                        onShortClick = onShortClick,
+                        onShortClick = openShort,
                     )
                     is TvFeedRow.Playlists -> TvPlaylistRow(
                         row = row,

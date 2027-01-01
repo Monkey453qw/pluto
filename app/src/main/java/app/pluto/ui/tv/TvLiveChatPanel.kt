@@ -48,14 +48,22 @@ internal fun TvLiveChatPanel(
     isLive: Boolean,
     chatToken: String?,
     firstRequester: FocusRequester,
+    ended: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val chatState by watchModel.chat.state.collectAsState()
-    val polling = TvLiveChatLogic.shouldPoll(panelOpen = true, isLive = isLive, chatToken = chatToken)
+    val polling = TvLiveChatLogic.shouldPoll(
+        panelOpen = true,
+        isLive = isLive,
+        chatToken = chatToken,
+        ended = ended,
+    )
 
-    DisposableEffect(watchModel, videoId, isLive, chatToken) {
+    DisposableEffect(watchModel, videoId, isLive, chatToken, ended) {
         if (polling && chatToken != null) {
             watchModel.chat.start(videoId, chatToken)
+        } else {
+            watchModel.chat.stop()
         }
         onDispose { watchModel.chat.stop() }
     }
@@ -65,6 +73,7 @@ internal fun TvLiveChatPanel(
         chatToken = chatToken,
         state = chatState,
         onRetry = { watchModel.chat.retry() },
+        ended = ended,
     )
     if (statusState != null) {
         TvStateView(

@@ -893,7 +893,8 @@
     "Couldn't update like.": "No se pudo actualizar el me gusta.",
     "Link copied": "Enlace copiado",
     "Poll": "Encuesta",
-    "Posts": "Publicaciones"
+    "Posts": "Publicaciones",
+    "Submit": "Enviar"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1789,7 +1790,8 @@
     "Couldn't update like.": "Impossible de mettre à jour le J'aime.",
     "Link copied": "Lien copié",
     "Poll": "Sondage",
-    "Posts": "Publications"
+    "Posts": "Publications",
+    "Submit": "Valider"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2685,7 +2687,8 @@
     "Couldn't update like.": "Não foi possível atualizar a curtida.",
     "Link copied": "Link copiado",
     "Poll": "Enquete",
-    "Posts": "Publicações"
+    "Posts": "Publicações",
+    "Submit": "Enviar"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3581,7 +3584,8 @@
     "Couldn't update like.": "Like konnte nicht aktualisiert werden.",
     "Link copied": "Link kopiert",
     "Poll": "Umfrage",
-    "Posts": "Beiträge"
+    "Posts": "Beiträge",
+    "Submit": "Absenden"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4477,7 +4481,8 @@
     "Couldn't update like.": "Tidak dapat memperbarui suka.",
     "Link copied": "Tautan disalin",
     "Poll": "Jajak pendapat",
-    "Posts": "Postingan"
+    "Posts": "Postingan",
+    "Submit": "Kirim"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5373,7 +5378,8 @@
     "Couldn't update like.": "Impossibile aggiornare il Mi piace.",
     "Link copied": "Link copiato",
     "Poll": "Sondaggio",
-    "Posts": "Post"
+    "Posts": "Post",
+    "Submit": "Invia"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6269,6 +6275,7 @@
     "Couldn't update like.": "Kan like niet bijwerken.",
     "Link copied": "Link gekopieerd",
     "Poll": "Peiling",
-    "Posts": "Berichten"
+    "Posts": "Berichten",
+    "Submit": "Verzenden"
   }
 }

@@ -46,6 +46,7 @@ fun TvRoot(
     val activeShort = watchingShort
     val handleVideoClick: (Video) -> Unit = onVideoClick ?: { video ->
         if (video.isShort) watchingShort = video to listOf(video) else watching = video
+internal val LocalTvShortOpener = staticCompositionLocalOf<((Video, List<Video>) -> Unit)?> { null }
     }
     val handleShortClick: (Video, List<Video>) -> Unit = { video, queue -> watchingShort = video to queue }
     val covered = activeVideo != null || activeShort != null
@@ -53,13 +54,15 @@ fun TvRoot(
         Box(
             modifier = Modifier.fillMaxSize().let { if (covered) it.focusProperties { canFocus = false } else it },
         ) {
-            TvShell(
-                onVideoClick = handleVideoClick,
-                onChannelClick = onChannelClick,
-                onPlaylistClick = onPlaylistClick,
-                restoreFocus = restoreFocus,
-                onShortClick = handleShortClick,
-            )
+            CompositionLocalProvider(LocalTvShortOpener provides handleShortClick) {
+                TvShell(
+                    onVideoClick = handleVideoClick,
+                    onChannelClick = onChannelClick,
+                    onPlaylistClick = onPlaylistClick,
+                    restoreFocus = restoreFocus,
+                    onShortClick = handleShortClick,
+                )
+            }
         }
         if (activeVideo != null) {
             TvWatchScreen(
