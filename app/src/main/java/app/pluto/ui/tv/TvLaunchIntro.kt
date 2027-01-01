@@ -121,7 +121,7 @@ private fun TvIntroGreeting(reveal: Float, exit: Float, textColor: Color) {
                 scaleY = shrink
                 translationY = -INTRO_RISE_PX.toPx() * exit
             }
-            .blur((1f - reveal) * INTRO_BLUR_MAX),
+            .blur(INTRO_BLUR_MAX * (1f - reveal)),
     ) {
         Icon(
             imageVector = Icons.Rounded.AutoAwesome,
