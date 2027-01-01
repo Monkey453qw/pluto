@@ -63,7 +63,7 @@ class TvChannelSearchTest {
         val live = Video(id = "l1", title = "Live", isLive = true)
         val playlist = Playlist(id = "pl1", title = "List")
         val mix = Playlist(id = "RD1", title = "Mix", isMix = true)
-        val post = Post(id = "p1", text = "Hello")
+        val post = Post(id = "p1", title = "Hello")
         val feed = Feed(
             shelves = listOf(
                 Shelf(kind = ShelfKind.FEED, items = listOf(video, short, live, playlist, mix, post)),
