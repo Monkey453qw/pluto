@@ -7,7 +7,7 @@ import org.junit.Test
 class TvContentStateTest {
     @Test fun transitionsFromLoadingToEmptyErrorAndOfflinePreserveActions() {
         var retries = 0
-        val retry = { retries++ }
+        val retry: () -> Unit = { retries++ }
 
         val loading: TvContentState = TvContentState.Loading
         assertTrue(loading is TvContentState.Loading)
