@@ -178,7 +178,6 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
 
 fun videosToTvRows(videos: List<Video>, keyPrefix: String): List<TvFeedRow.Videos> =
     videos
-        .filter { !it.isShort }
         .distinctBy { it.id }
         .chunked(MAX_ROW_VIDEOS)
         .mapIndexed { index, chunk ->

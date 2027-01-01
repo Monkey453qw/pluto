@@ -63,6 +63,8 @@ internal fun TvPlayerOverlay(
     onTogglePlay: () -> Unit,
     onRetry: () -> Unit,
     onOpenOptions: (() -> Unit)? = null,
+    onOpenComments: (() -> Unit)? = null,
+    onOpenChat: (() -> Unit)? = null,
 ) {
     val error = state.error
     val showChrome = state.controlsVisible || error != null
@@ -75,7 +77,13 @@ internal fun TvPlayerOverlay(
             exit = fadeOut(fade(fadeMs)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            TvPlayerScrims(state = state, onTogglePlay = onTogglePlay, onOpenOptions = onOpenOptions)
+            TvPlayerScrims(
+                state = state,
+                onTogglePlay = onTogglePlay,
+                onOpenOptions = onOpenOptions,
+                onOpenComments = onOpenComments,
+                onOpenChat = onOpenChat,
+            )
         }
         TvPlayerCenterState(
             state = state,
@@ -139,6 +147,8 @@ private fun TvPlayerScrims(
     state: TvOverlayState,
     onTogglePlay: () -> Unit,
     onOpenOptions: (() -> Unit)?,
+    onOpenComments: (() -> Unit)?,
+    onOpenChat: (() -> Unit)?,
 ) {
     val scrim = MaterialTheme.colorScheme.scrim
     Column(
@@ -156,7 +166,13 @@ private fun TvPlayerScrims(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         TvPlayerTopBar(video = state.video)
-        TvPlayerBottomBar(state = state, onTogglePlay = onTogglePlay, onOpenOptions = onOpenOptions)
+        TvPlayerBottomBar(
+            state = state,
+            onTogglePlay = onTogglePlay,
+            onOpenOptions = onOpenOptions,
+            onOpenComments = onOpenComments,
+            onOpenChat = onOpenChat,
+        )
     }
 }
 
@@ -188,6 +204,8 @@ private fun TvPlayerBottomBar(
     state: TvOverlayState,
     onTogglePlay: () -> Unit,
     onOpenOptions: (() -> Unit)?,
+    onOpenComments: (() -> Unit)?,
+    onOpenChat: (() -> Unit)?,
 ) {
     val statusLabel = statusLabelFor(state)
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -210,6 +228,20 @@ private fun TvPlayerBottomBar(
                         label = statusLabel,
                         highlighted = state.isLive,
                         onClick = onTogglePlay,
+                    )
+                }
+                if (onOpenChat != null) {
+                    TvOverlayPill(
+                        label = "Live chat",
+                        highlighted = false,
+                        onClick = onOpenChat,
+                    )
+                }
+                if (onOpenComments != null) {
+                    TvOverlayPill(
+                        label = "Comments",
+                        highlighted = false,
+                        onClick = onOpenComments,
                     )
                 }
                 if (onOpenOptions != null) {
