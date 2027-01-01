@@ -130,7 +130,7 @@ object TvWatchLogic {
 
     fun viewsAndDateLine(page: WatchPage?, video: Video): String? {
         val views = page?.viewCount ?: page?.viewCountShort ?: video.viewsText
-        val date = page?.date ?: page?.relativeDate ?: video.published
+        val date = page?.date ?: page?.relativeDate ?: video.publishedText
         return listOfNotNull(views, date).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
     }
 

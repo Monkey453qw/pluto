@@ -924,7 +924,17 @@
     "Suggestions": "Sugerencias",
     "result": "resultado",
     "results": "resultados",
-    "Couldn't load feed.": "No se pudo cargar el feed."
+    "Couldn't load feed.": "No se pudo cargar el feed.",
+    "Device": "Dispositivo",
+    "Follow device": "Seguir al dispositivo",
+    "Pluto. Made by Vishesh": "Pluto. Hecho por Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Software libre bajo GNU GPL v3. No afiliado a YouTube.",
+    "Search settings": "Buscar ajustes",
+    "No settings found": "No se encontraron ajustes",
+    "Recently liked": "Me gusta recientes",
+    "min left": "min restantes",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV incluye Inicio, Shorts, Ver, Canal, Buscar, Ajustes, Tú y Suscripciones.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Usa las flechas para moverte, OK para seleccionar y Atrás para volver."
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1851,7 +1861,17 @@
     "Suggestions": "Suggestions",
     "result": "résultat",
     "results": "résultats",
-    "Couldn't load feed.": "Impossible de charger le flux."
+    "Couldn't load feed.": "Impossible de charger le flux.",
+    "Device": "Appareil",
+    "Follow device": "Suivre l’appareil",
+    "Pluto. Made by Vishesh": "Pluto. Créé par Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Logiciel libre sous GNU GPL v3. Non affilié à YouTube.",
+    "Search settings": "Rechercher dans les paramètres",
+    "No settings found": "Aucun paramètre trouvé",
+    "Recently liked": "Aimés récemment",
+    "min left": "min restantes",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV inclut Accueil, Shorts, Lecture, Chaîne, Recherche, Paramètres, Vous et Abonnements.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Utilisez les flèches pour naviguer, OK pour valider et Retour pour revenir."
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2778,7 +2798,17 @@
     "Suggestions": "Sugestões",
     "result": "resultado",
     "results": "resultados",
-    "Couldn't load feed.": "Não foi possível carregar o feed."
+    "Couldn't load feed.": "Não foi possível carregar o feed.",
+    "Device": "Dispositivo",
+    "Follow device": "Seguir dispositivo",
+    "Pluto. Made by Vishesh": "Pluto. Feito por Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Software livre sob GNU GPL v3. Não afiliado ao YouTube.",
+    "Search settings": "Pesquisar configurações",
+    "No settings found": "Nenhuma configuração encontrada",
+    "Recently liked": "Curtidos recentemente",
+    "min left": "min restantes",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV inclui Início, Shorts, Assistir, Canal, Busca, Configurações, Você e Inscrições.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Use as setas para navegar, OK para selecionar e Voltar para retornar."
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3705,7 +3735,17 @@
     "Suggestions": "Vorschläge",
     "result": "Ergebnis",
     "results": "Ergebnisse",
-    "Couldn't load feed.": "Feed konnte nicht geladen werden."
+    "Couldn't load feed.": "Feed konnte nicht geladen werden.",
+    "Device": "Gerät",
+    "Follow device": "Gerät folgen",
+    "Pluto. Made by Vishesh": "Pluto. Entwickelt von Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Freie Software unter GNU GPL v3. Nicht mit YouTube verbunden.",
+    "Search settings": "Einstellungen suchen",
+    "No settings found": "Keine Einstellungen gefunden",
+    "Recently liked": "Kürzlich geliked",
+    "min left": "Min. übrig",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV enthält Start, Shorts, Wiedergabe, Kanal, Suche, Einstellungen, Du und Abos.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Nutze die Pfeiltasten zum Bewegen, OK zum Auswählen und Zurück zum Verlassen."
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4632,7 +4672,17 @@
     "Suggestions": "Saran",
     "result": "hasil",
     "results": "hasil",
-    "Couldn't load feed.": "Tidak dapat memuat feed."
+    "Couldn't load feed.": "Tidak dapat memuat feed.",
+    "Device": "Perangkat",
+    "Follow device": "Ikuti perangkat",
+    "Pluto. Made by Vishesh": "Pluto. Dibuat oleh Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Perangkat lunak bebas di bawah GNU GPL v3. Tidak berafiliasi dengan YouTube.",
+    "Search settings": "Cari setelan",
+    "No settings found": "Setelan tidak ditemukan",
+    "Recently liked": "Baru disukai",
+    "min left": "mnt tersisa",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV mencakup Beranda, Shorts, Tonton, Channel, Cari, Setelan, Anda, dan Subscription.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Gunakan panah untuk berpindah, OK untuk memilih, dan Kembali untuk kembali."
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5559,7 +5609,17 @@
     "Suggestions": "Suggerimenti",
     "result": "risultato",
     "results": "risultati",
-    "Couldn't load feed.": "Impossibile caricare il feed."
+    "Couldn't load feed.": "Impossibile caricare il feed.",
+    "Device": "Dispositivo",
+    "Follow device": "Segui dispositivo",
+    "Pluto. Made by Vishesh": "Pluto. Creato da Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Software libero sotto GNU GPL v3. Non affiliato a YouTube.",
+    "Search settings": "Cerca impostazioni",
+    "No settings found": "Nessuna impostazione trovata",
+    "Recently liked": "Piaciuti di recente",
+    "min left": "min rimasti",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV include Home, Shorts, Guarda, Canale, Cerca, Impostazioni, Tu e Iscrizioni.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Usa le frecce per muoverti, OK per selezionare e Indietro per tornare."
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6486,6 +6546,16 @@
     "Suggestions": "Suggesties",
     "result": "resultaat",
     "results": "resultaten",
-    "Couldn't load feed.": "Kan feed niet laden."
+    "Couldn't load feed.": "Kan feed niet laden.",
+    "Device": "Apparaat",
+    "Follow device": "Apparaat volgen",
+    "Pluto. Made by Vishesh": "Pluto. Gemaakt door Vishesh",
+    "Free software under the GNU GPL v3. Not affiliated with YouTube.": "Vrije software onder GNU GPL v3. Niet gelieerd aan YouTube.",
+    "Search settings": "Instellingen zoeken",
+    "No settings found": "Geen instellingen gevonden",
+    "Recently liked": "Onlangs geliket",
+    "min left": "min over",
+    "Pluto TV includes Home, Shorts, Watch, Channel, Search, Settings, You, and Subscriptions.": "Pluto TV bevat Home, Shorts, Kijken, Kanaal, Zoeken, Instellingen, Jij en Abonnementen.",
+    "Use D-pad arrows to move, OK to select, and Back to return.": "Gebruik de pijlen om te bewegen, OK om te kiezen en Terug om terug te gaan."
   }
 }

@@ -86,7 +86,7 @@ class TvWatchLogicTest {
         assertEquals("4K", TvWatchLogic.qualityChipLabel(null, 2160, audioOnly = false, isLive = false))
         assertEquals("Auto", TvWatchLogic.qualityChipLabel(null, null, audioOnly = false, isLive = false))
 
-        val video = Video(id = "v1", title = "Demo", viewsText = "10 views", published = "1 day ago")
+        val video = Video(id = "v1", title = "Demo", viewsText = "10 views", publishedText = "1 day ago")
         val page = WatchPage(video = video, viewCount = "1,234 views", relativeDate = "Today")
         assertEquals("1,234 views · Today", TvWatchLogic.viewsAndDateLine(page, video))
         assertEquals("10 views · 1 day ago", TvWatchLogic.viewsAndDateLine(null, video))
