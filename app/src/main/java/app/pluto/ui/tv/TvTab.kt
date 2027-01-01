@@ -162,6 +162,7 @@ private const val MAX_ROW_VIDEOS = 12
 fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
     val rows = ArrayList<TvFeedRow>()
     feed.shelves.forEachIndexed { shelfIndex, shelf ->
+        val isShortsShelf = shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID
         val posts = shelf.items.filterIsInstance<Post>()
         val channels = shelf.items.filterIsInstance<Channel>()
         if (channels.isNotEmpty()) {
