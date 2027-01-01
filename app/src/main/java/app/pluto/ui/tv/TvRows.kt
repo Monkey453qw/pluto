@@ -297,6 +297,9 @@ private fun buildRowItemRefs(rows: List<TvFeedRow>): List<RowItemRef> = buildLis
             is TvFeedRow.Playlists -> row.items.forEachIndexed { itemIndex, playlist ->
                 add(RowItemRef(rowIndex, itemIndex, "${row.key}:${playlist.id}"))
             }
+            is TvFeedRow.Shorts -> row.items.forEachIndexed { itemIndex, video ->
+                add(RowItemRef(rowIndex, itemIndex, "${row.key}:${video.id}"))
+            }
             is TvFeedRow.Channels -> row.items.forEachIndexed { itemIndex, channel ->
                 add(RowItemRef(rowIndex, itemIndex, "${row.key}:${channel.id}"))
             }

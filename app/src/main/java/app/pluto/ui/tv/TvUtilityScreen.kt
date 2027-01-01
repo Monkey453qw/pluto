@@ -195,6 +195,14 @@ private fun TvSearchDetailBody(
             onMoveLeftToRail = onClose,
             onVideoClick = onVideoClick,
         )
+        is TvDetailPage.PostDetail -> TvPostPane(
+            post = detailPage.post,
+            shouldEnterContent = shouldEnterContent,
+            onEnterConsumed = onEnterConsumed,
+            onContentFocused = {},
+            onMoveLeftToRail = onClose,
+            onVideoClick = onVideoClick,
+        )
         is TvDetailPage.PlaylistDetail -> TvPlaylistPane(
             item = detailPage.item,
             shouldEnterContent = shouldEnterContent,
