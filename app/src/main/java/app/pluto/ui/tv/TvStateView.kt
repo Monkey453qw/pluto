@@ -1,7 +1,6 @@
 package app.pluto.ui.tv
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -41,7 +39,11 @@ import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.ActivityIndicator
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.cardShape
+import app.pluto.ui.components.shimmer
+import app.pluto.data.VisualStyle
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.LocalVisualStyle
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 
 private data class TvStatePresentation(
@@ -68,7 +70,20 @@ fun TvStateView(
 ) {
     val presentation = state.presentation()
     val hasButton = presentation.actionLabel != null && presentation.onAction != null
+    val shape = cardShape()
     var containerFocused by remember { mutableStateOf(false) }
+    val containerFocusModifier = if (hasButton) {
+        Modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                containerFocused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .leftMove(onMoveLeft)
+            .focusable()
+    } else {
+        Modifier
+    }
     val boxModifier = if (fillMaxSize) {
         modifier.fillMaxSize()
     } else {
@@ -76,6 +91,7 @@ fun TvStateView(
             .fillMaxWidth()
             .padding(vertical = 24.dp)
     }
+    val useShimmer = state is TvContentState.Loading && LocalVisualStyle.current != VisualStyle.SIMPLE
 
     Box(
         modifier = boxModifier,
@@ -83,16 +99,9 @@ fun TvStateView(
     ) {
         Column(
             modifier = Modifier
-                .clip(cardShape())
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .stateContainer(
-                    hasButton = hasButton,
-                    focusRequester = focusRequester,
-                    focused = containerFocused,
-                    onFocusedChange = { containerFocused = it },
-                    onFocused = onFocused,
-                    onMoveLeft = onMoveLeft,
-                )
+                .then(containerFocusModifier)
+                .tvCardSurface(shape = shape, focused = containerFocused)
+                .then(if (useShimmer) Modifier.clip(shape).shimmer() else Modifier)
                 .padding(horizontal = 36.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -120,36 +129,9 @@ fun TvStateView(
 }
 
 @Composable
-private fun Modifier.stateContainer(
-    hasButton: Boolean,
-    focusRequester: FocusRequester?,
-    focused: Boolean,
-    onFocusedChange: (Boolean) -> Unit,
-    onFocused: () -> Unit,
-    onMoveLeft: (() -> Unit)?,
-): Modifier {
-    val outline = MaterialTheme.colorScheme.outline
-    if (hasButton) return border(1.dp, outline, cardShape())
-    val ring: Color = accent()
-    return this
-        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-        .onFocusChanged {
-            onFocusedChange(it.isFocused)
-            if (it.isFocused) onFocused()
-        }
-        .leftMove(onMoveLeft)
-        .border(
-            width = if (focused) 2.dp else 1.dp,
-            color = if (focused) ring else outline,
-            shape = cardShape(),
-        )
-        .focusable()
-}
-
-@Composable
 private fun TvStateIcon(state: TvContentState) {
     when (state) {
-        TvContentState.Loading -> ActivityIndicator(size = 28.dp)
+        TvContentState.Loading -> ActivityIndicator(size = 28.dp, color = accent())
         is TvContentState.Offline -> TvStateGlyph(OrielIcons.Offline)
         is TvContentState.Error -> TvStateGlyph(OrielIcons.Info)
         is TvContentState.Empty -> Unit
@@ -185,18 +167,8 @@ private fun TvStateButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
-    val focusRing = accent()
-    val fill = if (isFocused) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val content = if (isFocused) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val borderColor = if (isFocused) focusRing else MaterialTheme.colorScheme.outline
+    val targetContent = if (isFocused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val content by animateColorAsState(targetContent, TvStyle.colorSpec(), label = "tvStateBtnInk")
 
     Box(
         modifier = Modifier
@@ -206,12 +178,10 @@ private fun TvStateButton(
                 if (it.isFocused) onFocused()
             }
             .leftMove(onMoveLeft)
-            .clip(CircleShape)
-            .background(fill)
-            .border(if (isFocused) 2.dp else 1.dp, borderColor, CircleShape)
+            .tvChipSurface(shape = CircleShape, focused = isFocused, selected = false)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TilePress,
                 role = Role.Button,
                 onClick = onClick,
             )

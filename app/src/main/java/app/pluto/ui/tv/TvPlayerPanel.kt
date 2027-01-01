@@ -1,7 +1,7 @@
 package app.pluto.ui.tv
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,10 +48,10 @@ import app.pluto.core.extras.Segment
 import app.pluto.core.extras.SponsorBlock
 import app.pluto.core.model.Video
 import app.pluto.playback.PlayerConnection
-import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.player.WatchModel
 import app.pluto.ui.player.segmentColor
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 
 private val PanelWidth = 380.dp
@@ -88,6 +88,7 @@ internal fun TvSidePanel(
         modifier = modifier
             .width(PanelWidth)
             .fillMaxHeight()
+            .tvPanelArrival()
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     onUserActivity()
@@ -98,9 +99,7 @@ internal fun TvSidePanel(
                 }
                 false
             }
-            .clip(cardShape())
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-            .border(1.dp, MaterialTheme.colorScheme.outline, cardShape())
+            .tvPanelSurface(shape = TvStyle.panelShape(), overVideo = true)
             .padding(16.dp),
     ) {
         TvPanelHeader(title = activePanel.label, onClose = onClose)
@@ -204,6 +203,18 @@ private fun TvPanelBody(
         TvPlayerPanel.RELATED -> TvRelatedList(related, firstItemRequester) { selected ->
             onPlayRelated(selected)
         }
+        TvPlayerPanel.COMMENTS -> TvCommentsPanel(
+            watchModel = watchModel,
+            videoId = currentVideo.id,
+            firstRequester = firstItemRequester,
+        )
+        TvPlayerPanel.CHAT -> TvLiveChatPanel(
+            watchModel = watchModel,
+            videoId = currentVideo.id,
+            isLive = currentVideo.isLive || watchState.page?.chatToken != null,
+            chatToken = watchState.page?.chatToken,
+            firstRequester = firstItemRequester,
+        )
     }
 }
 
@@ -216,13 +227,8 @@ private fun TvPanelChip(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = when {
-        focused -> MaterialTheme.colorScheme.primary
-        selected -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    val textColor = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val borderColor = if (focused || selected) accent() else MaterialTheme.colorScheme.outline
+    val targetText = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val textColor by animateColorAsState(targetText, TvStyle.colorSpec(), label = "tvPanelChipFg")
 
     Text(
         text = label,
@@ -231,10 +237,8 @@ private fun TvPanelChip(
         maxLines = 1,
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .clip(CircleShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, borderColor, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .tvChipSurface(shape = CircleShape, focused = focused, selected = selected)
+            .clickable(interactionSource = interaction, indication = TilePress, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
@@ -247,8 +251,7 @@ internal fun TvCaptionLine(
     if (text.isNullOrBlank()) return
     Box(
         modifier = modifier
-            .clip(CaptionPillShape)
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.78f))
+            .tvOverlayPillSurface(shape = CaptionPillShape, focused = false, alpha = 0.72f)
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(
@@ -268,15 +271,12 @@ internal fun TvSponsorSkippedPill(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val borderColor = if (focused) accent() else MaterialTheme.colorScheme.outline
 
     Row(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f))
-            .border(if (focused) 2.dp else 1.dp, borderColor, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onUndo)
+            .tvOverlayPillSurface(shape = CircleShape, focused = focused, alpha = 0.78f)
+            .clickable(interactionSource = interaction, indication = TilePress, role = Role.Button, onClick = onUndo)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

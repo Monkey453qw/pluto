@@ -80,7 +80,7 @@ fun TvWatchScreen(
 
     val initialPos = remember(activeVideo.id) { graph.library.position(activeVideo.id) ?: 0L }
     val overlayState = collectTvOverlayState(connection, activeVideo, initialPos)
-    val extras = collectTvExtras(connection, watchModel)
+    val extras = collectTvExtras(connection, watchModel, overlayState.isLive)
     var positionMs by remember(activeVideo.id) { mutableLongStateOf(initialPos) }
     var bufferedMs by remember(activeVideo.id) { mutableLongStateOf(initialPos) }
     var controlsVisible by remember(activeVideo.id) { mutableStateOf(true) }
@@ -89,6 +89,9 @@ fun TvWatchScreen(
     var hideSignal by remember(activeVideo.id) { mutableIntStateOf(0) }
     val overlay = overlayState.toOverlay(positionMs, bufferedMs, controlsVisible)
     TvKeepScreenOn(active = TvPlayerLogic.shouldKeepScreenOn(overlay.playWhenReady, overlay.ended, overlay.error != null))
+    DisposableEffect(watchModel) {
+        onDispose { watchModel.chat.stop() }
+    }
 
     LaunchedEffect(connection, activeVideo.id, overlayState.matchingCurrent) {
         if (!overlayState.matchingCurrent) return@LaunchedEffect
@@ -105,7 +108,7 @@ fun TvWatchScreen(
             activePanel = TvPlayerPanel.RELATED
         }
     }
-    TvAutoHideEffect(controlsVisible, activePanel != null, hideSignal, overlay) {
+    TvAutoHideEffect(controlsVisible, activePanel, hideSignal, overlay) {
         val hadPanel = activePanel != null
         activePanel = null
         controlsVisible = false
@@ -163,7 +166,7 @@ fun TvWatchScreen(
                 onTogglePlay = { showControls(); connection.togglePlay() },
                 onRetry = onRetry,
                 onUndoSkip = { showControls(); connection.undoSkip() },
-                onOpenPanel = { openPanel(extras.panels.first()) },
+                onOpenPanel = openPanel,
                 onSelectPanel = { selected -> showControls(); focusFirstPanelItem = false; activePanel = selected },
                 onClosePanel = closePanel,
                 onUserActivity = { hideSignal++ },
@@ -189,7 +192,7 @@ private fun BoxScope.TvWatchOverlayHost(
     onTogglePlay: () -> Unit,
     onRetry: () -> Unit,
     onUndoSkip: () -> Unit,
-    onOpenPanel: () -> Unit,
+    onOpenPanel: (TvPlayerPanel) -> Unit,
     onSelectPanel: (TvPlayerPanel) -> Unit,
     onClosePanel: () -> Unit,
     onUserActivity: () -> Unit,
@@ -204,7 +207,9 @@ private fun BoxScope.TvWatchOverlayHost(
         state = overlay,
         onTogglePlay = onTogglePlay,
         onRetry = onRetry,
-        onOpenOptions = if (activePanel == null) onOpenPanel else null,
+        onOpenOptions = if (activePanel == null) { { onOpenPanel(panels.first()) } } else null,
+        onOpenComments = if (activePanel == null) { { onOpenPanel(TvPlayerPanel.COMMENTS) } } else null,
+        onOpenChat = if (activePanel == null && TvPlayerPanel.CHAT in panels) { { onOpenPanel(TvPlayerPanel.CHAT) } } else null,
     )
     TvCaptionLine(
         text = cueText,
@@ -260,6 +265,7 @@ private data class TvExtrasSnapshot(
 private fun collectTvExtras(
     connection: PlayerConnection,
     watchModel: WatchModel,
+    isLive: Boolean,
 ): TvExtrasSnapshot {
     val captions by watchModel.captions.collectAsState()
     val watchState by watchModel.state.collectAsState()
@@ -267,8 +273,15 @@ private fun collectTvExtras(
     val skipped by connection.skipped.collectAsState()
     val hasChapters = remember(watchState.page?.chapters) { watchState.page?.chapters.orEmpty().isNotEmpty() }
     val hasRelated = remember(watchState.related) { TvPlayerExtrasLogic.filterRelatedVideos(watchState.related).isNotEmpty() }
-    val panels = remember(audioTracks.size, hasChapters, hasRelated) {
-        TvPlayerExtrasLogic.availablePanels(audioTracks.size > 1, hasChapters, hasRelated)
+    val hasLiveChat = isLive || watchState.page?.chatToken != null
+    val panels = remember(audioTracks.size, hasChapters, hasRelated, hasLiveChat) {
+        TvPlayerExtrasLogic.availablePanels(
+            hasAudioChoices = audioTracks.size > 1,
+            hasChapters = hasChapters,
+            hasRelated = hasRelated,
+            hasComments = true,
+            hasLiveChat = hasLiveChat,
+        )
     }
     return TvExtrasSnapshot(panels, hasRelated, skipped, captions.cues, captions.selected != null)
 }
@@ -276,12 +289,14 @@ private fun collectTvExtras(
 @Composable
 private fun TvAutoHideEffect(
     controlsVisible: Boolean,
-    panelOpen: Boolean,
+    activePanel: TvPlayerPanel?,
     hideSignal: Int,
     overlay: TvOverlayState,
     onHide: () -> Unit,
 ) {
-    LaunchedEffect(controlsVisible, panelOpen, hideSignal, overlay.playWhenReady, overlay.buffering, overlay.ended, overlay.error) {
+    LaunchedEffect(controlsVisible, activePanel, hideSignal, overlay.playWhenReady, overlay.buffering, overlay.ended, overlay.error) {
+        if (activePanel?.staysOpen == true) return@LaunchedEffect
+        val panelOpen = activePanel != null
         val playback = TvPlaybackConditions(
             playWhenReady = overlay.playWhenReady,
             buffering = overlay.buffering,

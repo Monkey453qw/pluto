@@ -1,7 +1,6 @@
 package app.pluto.ui.tv
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,7 +49,6 @@ import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
 import kotlin.math.abs
 
-private val PanelRowShape = RoundedCornerShape(12.dp)
 private val RelatedThumbWidth = 104.dp
 
 @Composable
@@ -246,17 +242,13 @@ private fun TvRelatedVideoRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant
-    val borderColor = if (focused) accent() else MaterialTheme.colorScheme.outline
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
-            .clip(PanelRowShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, borderColor, PanelRowShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .tvCardSurface(shape = TvStyle.rowShape(), focused = focused)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -301,21 +293,13 @@ private fun TvPanelOptionRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = when {
-        focused -> MaterialTheme.colorScheme.surfaceContainerHigh
-        selected -> MaterialTheme.colorScheme.surfaceVariant
-        else -> Color.Transparent
-    }
-    val borderColor = if (focused) accent() else if (selected) MaterialTheme.colorScheme.outline else Color.Transparent
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
-            .clip(PanelRowShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, borderColor, PanelRowShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick)
+            .tvCardSurface(shape = TvStyle.rowShape(), focused = focused, selected = selected)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

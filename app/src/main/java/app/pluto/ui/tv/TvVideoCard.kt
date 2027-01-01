@@ -1,9 +1,7 @@
 package app.pluto.ui.tv
 
-import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -24,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -42,26 +39,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
-import app.pluto.data.VisualStyle
 import app.pluto.ui.components.Avatar
 import app.pluto.ui.components.DurationBadge
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
-import app.pluto.ui.theme.ExpressiveSpring
-import app.pluto.ui.theme.GlassSpring
-import app.pluto.ui.theme.LocalLiquidMotion
-import app.pluto.ui.theme.LocalVisualStyle
-import app.pluto.ui.theme.Sp
-import app.pluto.ui.theme.accent
-import app.pluto.ui.theme.motion
+import app.pluto.ui.theme.CardPress
 import app.pluto.util.Thumbnails
 
 val TvCardWidth = 260.dp
 val TvChannelCardWidth = 148.dp
 private const val TV_CARD_FOCUS_SCALE = 1.04f
-private val TvCardBorderFocused = 2.dp
-private val TvCardBorderUnfocused = 1.dp
 private val TvThumbShape = RoundedCornerShape(10.dp)
 
 @Composable
@@ -134,23 +122,12 @@ private fun TvCardFrame(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
-        animationSpec = tvFocusScaleSpec(),
+        animationSpec = TvStyle.focusScaleSpec(),
         label = "tvCardScale",
     )
     val shape = cardShape()
-    val focusRing = accent()
-    val container = if (isFocused) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val borderColor = if (isFocused) focusRing else MaterialTheme.colorScheme.outline
-    val borderWidth = if (isFocused) TvCardBorderFocused else TvCardBorderUnfocused
-    val titleColor = if (isFocused) {
-        MaterialTheme.colorScheme.onBackground
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val targetTitle = if (isFocused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface
+    val titleColor by animateColorAsState(targetTitle, TvStyle.colorSpec(), label = "tvCardTitle")
     val cardDescription = listOfNotNull(title, subtitle?.takeIf(String::isNotBlank)).joinToString(", ")
 
     Column(
@@ -173,12 +150,10 @@ private fun TvCardFrame(
                     false
                 }
             }
-            .clip(shape)
-            .background(container)
-            .border(borderWidth, borderColor, shape)
+            .tvCardSurface(shape = shape, focused = isFocused)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = CardPress,
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -231,23 +206,12 @@ fun TvChannelCard(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
-        animationSpec = tvFocusScaleSpec(),
+        animationSpec = TvStyle.focusScaleSpec(),
         label = "tvChannelCardScale",
     )
     val shape = cardShape()
-    val focusRing = accent()
-    val container = if (isFocused) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val borderColor = if (isFocused) focusRing else MaterialTheme.colorScheme.outline
-    val borderWidth = if (isFocused) TvCardBorderFocused else TvCardBorderUnfocused
-    val titleColor = if (isFocused) {
-        MaterialTheme.colorScheme.onBackground
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val targetTitle = if (isFocused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface
+    val titleColor by animateColorAsState(targetTitle, TvStyle.colorSpec(), label = "tvChannelTitle")
     val channelMeta = (channel.subscribersText ?: channel.handle)?.takeIf(String::isNotBlank)
     val cardDescription = listOfNotNull(channel.title, channelMeta).joinToString(", ")
 
@@ -271,12 +235,10 @@ fun TvChannelCard(
                     false
                 }
             }
-            .clip(shape)
-            .background(container)
-            .border(borderWidth, borderColor, shape)
+            .tvCardSurface(shape = shape, focused = isFocused)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = CardPress,
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -312,16 +274,4 @@ fun TvChannelCard(
             )
         }
     }
-}
-
-@Composable
-private fun tvFocusScaleSpec(): FiniteAnimationSpec<Float> {
-    val style = LocalVisualStyle.current
-    val liquid = LocalLiquidMotion.current
-    val spec: FiniteAnimationSpec<Float> = when {
-        style == VisualStyle.MATERIAL_YOU -> ExpressiveSpring
-        liquid -> Sp.Snappy.unit
-        else -> GlassSpring
-    }
-    return motion(spec)
 }

@@ -1,7 +1,7 @@
 package app.pluto.ui.tv
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -42,7 +41,7 @@ import app.pluto.core.model.Video
 import app.pluto.graph
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.screens.collectSlice
-import app.pluto.ui.theme.accent
+import app.pluto.ui.theme.TilePress
 
 data class TvLibraryPaneConfig(
     val rememberedKey: String?,
@@ -67,11 +66,11 @@ fun TvLibraryPane(
     val section = TvLibrarySection.entries.firstOrNull { it.name == sectionName } ?: TvLibrarySection.HISTORY
     var sectionFocusKeys by remember { mutableStateOf(emptyMap<TvLibrarySection, String>()) }
     val activeTabRequester = remember { FocusRequester() }
-    val rows = remember(library, section) { TvLibraryLogic.rowsFor(library, section) }
-    val rememberedForSection = sectionFocusKeys[section] ?: config.rememberedKey
+    val transition = TvStyle.pageTransition()
+    val rowsForSection = remember(library, section) { TvLibraryLogic.rowsFor(library, section) }
 
-    LaunchedEffect(config.shouldEnterContent, rows.isEmpty()) {
-        if (config.shouldEnterContent && rows.isEmpty()) {
+    LaunchedEffect(config.shouldEnterContent, rowsForSection.isEmpty()) {
+        if (config.shouldEnterContent && rowsForSection.isEmpty()) {
             withFrameNanos { }
             runCatching { config.emptyFocusRequester.requestFocus() }
             config.onEnterConsumed()
@@ -96,28 +95,37 @@ fun TvLibraryPane(
             onMoveLeft = config.onMoveLeftToRail,
         )
         Spacer(Modifier.height(14.dp))
-        if (rows.isEmpty()) {
-            TvStateView(
-                state = TvContentState.Empty(TvLibraryLogic.emptyMessageFor(section)),
-                focusRequester = config.emptyFocusRequester,
-                onFocused = { config.onItemFocused("lib-empty-${section.name}") },
-                onMoveLeft = config.onMoveLeftToRail,
-            )
-        } else {
-            TvRowsPane(
-                rows = rows,
-                rememberedKey = rememberedForSection,
-                shouldEnterContent = config.shouldEnterContent,
-                onEnterConsumed = config.onEnterConsumed,
-                onItemFocused = { key ->
-                    sectionFocusKeys = sectionFocusKeys + (section to key)
-                    config.onItemFocused(key)
-                },
-                onMoveLeftToRail = config.onMoveLeftToRail,
-                onVideoClick = config.onVideoClick,
-                onPlaylistClick = config.onPlaylistClick,
-                onChannelClick = config.onChannelClick,
-            )
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = { transition },
+            label = "tvLibrarySection",
+            modifier = Modifier.fillMaxSize(),
+        ) { activeSection ->
+            val sectionRows = remember(library, activeSection) { TvLibraryLogic.rowsFor(library, activeSection) }
+            val rememberedForSection = sectionFocusKeys[activeSection] ?: config.rememberedKey
+            if (sectionRows.isEmpty()) {
+                TvStateView(
+                    state = TvContentState.Empty(TvLibraryLogic.emptyMessageFor(activeSection)),
+                    focusRequester = config.emptyFocusRequester,
+                    onFocused = { config.onItemFocused("lib-empty-${activeSection.name}") },
+                    onMoveLeft = config.onMoveLeftToRail,
+                )
+            } else {
+                TvRowsPane(
+                    rows = sectionRows,
+                    rememberedKey = rememberedForSection,
+                    shouldEnterContent = config.shouldEnterContent,
+                    onEnterConsumed = config.onEnterConsumed,
+                    onItemFocused = { key ->
+                        sectionFocusKeys = sectionFocusKeys + (activeSection to key)
+                        config.onItemFocused(key)
+                    },
+                    onMoveLeftToRail = config.onMoveLeftToRail,
+                    onVideoClick = config.onVideoClick,
+                    onPlaylistClick = config.onPlaylistClick,
+                    onChannelClick = config.onChannelClick,
+                )
+            }
         }
     }
 }
@@ -158,13 +166,8 @@ private fun TvLibraryTabChip(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = when {
-        focused -> MaterialTheme.colorScheme.primary
-        selected -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    val fg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val border = if (focused || selected) accent() else MaterialTheme.colorScheme.outline
+    val targetFg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val fg by animateColorAsState(targetFg, TvStyle.colorSpec(), label = "tvLibChipFg")
 
     Text(
         text = label,
@@ -181,10 +184,8 @@ private fun TvLibraryTabChip(
                     false
                 }
             }
-            .clip(CircleShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, border, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .tvChipSurface(shape = CircleShape, focused = focused, selected = selected)
+            .clickable(interactionSource = interaction, indication = TilePress, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }

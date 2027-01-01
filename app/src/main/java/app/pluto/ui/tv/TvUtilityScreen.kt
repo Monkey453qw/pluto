@@ -1,11 +1,9 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +40,7 @@ fun TvRootHost(modifier: Modifier = Modifier) {
     val lastUtility = lastUtilityName?.let { name -> TvUtilityScreen.entries.firstOrNull { it.name == name } }
     var searchDetail by remember { mutableStateOf<TvDetailPage?>(null) }
     var searchVideo by remember { mutableStateOf<Video?>(null) }
+    var searchShort by remember { mutableStateOf<Pair<Video, List<Video>>?>(null) }
     var restoreSearch by remember { mutableIntStateOf(0) }
     var restoreRail by remember { mutableIntStateOf(0) }
     val utilityRequesters = remember { TvUtilityScreen.entries.associateWith { FocusRequester() } }
@@ -60,12 +59,15 @@ fun TvRootHost(modifier: Modifier = Modifier) {
         utilityName = null
         searchDetail = null
         searchVideo = null
+        searchShort = null
         restoreRail++
     }
     val searchCallbacks = remember {
         TvSearchCallbacks(
             onBack = closeUtility,
-            onVideoClick = { video -> if (!video.isShort) searchVideo = video },
+            onVideoClick = { video ->
+                if (video.isShort) searchShort = video to listOf(video) else searchVideo = video
+            },
             onChannelClick = { ch -> searchDetail = TvDetailPage.ChannelDetail(ch, TvTab.Home) },
             onPlaylistClick = { pl -> searchDetail = TvDetailPage.PlaylistDetail(pl, TvTab.Home) },
         )
@@ -87,12 +89,14 @@ fun TvRootHost(modifier: Modifier = Modifier) {
                     state = TvSearchHostState(
                         detailPage = searchDetail,
                         activeVideo = searchVideo,
+                        activeShort = searchShort,
                         restoreSearch = restoreSearch,
                     ),
                     callbacks = searchCallbacks,
                     onCloseDetail = { searchDetail = null; restoreSearch++ },
                     onCloseVideo = {
                         searchVideo = null
+                        searchShort = null
                         if (searchDetail == null) restoreSearch++
                     },
                 )
@@ -106,6 +110,7 @@ fun TvRootHost(modifier: Modifier = Modifier) {
 private data class TvSearchHostState(
     val detailPage: TvDetailPage?,
     val activeVideo: Video?,
+    val activeShort: Pair<Video, List<Video>>?,
     val restoreSearch: Int,
 )
 
@@ -119,8 +124,10 @@ private fun TvSearchHost(
 ) {
     val detailPage = state.detailPage
     val activeVideo = state.activeVideo
+    val activeShort = state.activeShort
+    val playerOpen = activeVideo != null || activeShort != null
     var enterDetail by remember(detailPage) { mutableStateOf(detailPage != null) }
-    val covered = detailPage != null || activeVideo != null
+    val covered = detailPage != null || playerOpen
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = if (covered) Modifier.fillMaxSize().focusProperties { canFocus = false }
@@ -129,16 +136,15 @@ private fun TvSearchHost(
             TvSearchScreen(callbacks = callbacks, restoreFocus = state.restoreSearch)
         }
         if (detailPage != null) {
-            val detailCovered = activeVideo != null
-            if (!detailCovered) {
+            if (!playerOpen) {
                 BackHandler(enabled = true, onBack = onCloseDetail)
             }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .tvPageBackdrop()
                     .padding(horizontal = DetailHorizontalMargin, vertical = DetailVerticalMargin)
-                    .let { if (detailCovered) it.focusProperties { canFocus = false } else it },
+                    .let { if (playerOpen) it.focusProperties { canFocus = false } else it },
             ) {
                 TvSearchDetailBody(
                     detailPage = detailPage,
@@ -152,6 +158,16 @@ private fun TvSearchHost(
         if (activeVideo != null) {
             TvWatchScreen(
                 video = activeVideo,
+                onBack = {
+                    if (detailPage != null) enterDetail = true
+                    onCloseVideo()
+                },
+            )
+        }
+        if (activeShort != null) {
+            TvShortsPlayerScreen(
+                queue = TvShortsLogic.buildQueueFromStart(activeShort.first, activeShort.second),
+                startId = activeShort.first.id,
                 onBack = {
                     if (detailPage != null) enterDetail = true
                     onCloseVideo()
@@ -174,6 +190,14 @@ private fun TvSearchDetailBody(
             initialChannel = detailPage.channel,
             shouldEnterContent = shouldEnterContent,
             onRequestEnter = {},
+            onEnterConsumed = onEnterConsumed,
+            onContentFocused = {},
+            onMoveLeftToRail = onClose,
+            onVideoClick = onVideoClick,
+        )
+        is TvDetailPage.PostDetail -> TvPostPane(
+            post = detailPage.post,
+            shouldEnterContent = shouldEnterContent,
             onEnterConsumed = onEnterConsumed,
             onContentFocused = {},
             onMoveLeftToRail = onClose,

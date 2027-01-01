@@ -1,8 +1,8 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,11 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -55,12 +54,15 @@ import app.pluto.ui.i18n.Text
 import app.pluto.ui.screens.SearchModel
 import app.pluto.ui.screens.SearchState
 import app.pluto.ui.screens.collectSlice
+import app.pluto.ui.theme.LocalReduceAnimation
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
+import kotlinx.coroutines.delay
 
 private val SearchHorizontalMargin = 48.dp
 private val SearchVerticalMargin = 27.dp
 private val SearchPaneWidth = 420.dp
-private val QueryShape = RoundedCornerShape(12.dp)
+private const val CURSOR_BLINK_MS = 530L
 
 data class TvSearchCallbacks(
     val onBack: () -> Unit,
@@ -97,7 +99,7 @@ fun TvSearchScreen(
     Row(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .tvPageBackdrop()
             .padding(horizontal = SearchHorizontalMargin, vertical = SearchVerticalMargin),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
@@ -182,6 +184,34 @@ private fun TvSearchInputColumn(
     }
 }
 
+private fun handleTvSearchKey(
+    event: KeyEvent,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    return when (event.key) {
+        Key.Backspace -> {
+            onQueryChange(TvKeyboardLogic.applyKey(query, TV_KEY_BACKSPACE))
+            true
+        }
+        Key.Enter, Key.NumPadEnter -> {
+            onSubmit()
+            true
+        }
+        else -> {
+            val code = event.nativeKeyEvent.unicodeChar
+            if (code in 32..126) {
+                onQueryChange(query + code.toChar())
+                true
+            } else {
+                false
+            }
+        }
+    }
+}
+
 @Composable
 private fun TvSearchQueryBox(
     query: String,
@@ -190,41 +220,53 @@ private fun TvSearchQueryBox(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val border = if (focused) accent() else MaterialTheme.colorScheme.outline
+    val reduce = LocalReduceAnimation.current
+    var cursorVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(focused, reduce) {
+        cursorVisible = true
+        if (!focused || reduce) return@LaunchedEffect
+        while (true) {
+            delay(CURSOR_BLINK_MS)
+            cursorVisible = !cursorVisible
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.Backspace -> { onQueryChange(TvKeyboardLogic.applyKey(query, TV_KEY_BACKSPACE)); true }
-                    Key.Enter, Key.NumPadEnter -> { onSubmit(); true }
-                    else -> {
-                        val code = event.nativeKeyEvent.unicodeChar
-                        if (code in 32..126) {
-                            onQueryChange(query + code.toChar())
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                }
-            }
-            .clip(QueryShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(if (focused) 2.dp else 1.dp, border, QueryShape)
+            .onPreviewKeyEvent { event -> handleTvSearchKey(event, query, onQueryChange, onSubmit) }
+            .tvCardSurface(shape = TvStyle.rowShape(), focused = focused)
             .focusable()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            text = query.ifEmpty { "Search" },
-            style = MaterialTheme.typography.titleMedium,
-            color = if (query.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (query.isEmpty() && focused && cursorVisible) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(18.dp)
+                        .background(accent()),
+                )
+                Spacer(Modifier.width(2.dp))
+            }
+            Text(
+                text = query.ifEmpty { "Search" },
+                style = MaterialTheme.typography.titleMedium,
+                color = if (query.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (query.isNotEmpty() && focused && cursorVisible) {
+                Spacer(Modifier.width(2.dp))
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(18.dp)
+                        .background(accent()),
+                )
+            }
+        }
     }
 }
 
@@ -241,8 +283,8 @@ private fun TvRecentSearchesRow(
         itemsIndexed(history, key = { i, term -> "$i-$term" }) { _, term ->
             val interaction = remember { MutableInteractionSource() }
             var focused by remember { mutableStateOf(false) }
-            val bg = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-            val fg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            val targetFg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            val fg by animateColorAsState(targetFg, TvStyle.colorSpec(), label = "tvRecentChipFg")
             Text(
                 text = term,
                 style = MaterialTheme.typography.labelMedium,
@@ -250,10 +292,8 @@ private fun TvRecentSearchesRow(
                 maxLines = 1,
                 modifier = Modifier
                     .onFocusChanged { focused = it.isFocused }
-                    .clip(CircleShape)
-                    .background(bg)
-                    .border(if (focused) 2.dp else 1.dp, if (focused) accent() else MaterialTheme.colorScheme.outline, CircleShape)
-                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onSelect(term) }
+                    .tvChipSurface(shape = CircleShape, focused = focused, selected = false)
+                    .clickable(interactionSource = interaction, indication = TilePress, role = Role.Button) { onSelect(term) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }

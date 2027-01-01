@@ -80,6 +80,27 @@ data class Playlist(
 ) : Item
 
 @Serializable
+data class PollChoice(
+    val text: String,
+    val voteRatio: Float? = null,
+    val votePercentage: String? = null,
+    val selected: Boolean = false,
+    /** Opaque `performCommentActionEndpoint.action` token posted to vote for this choice. */
+    val selectToken: String? = null,
+    /** Opaque token posted to clear the vote on this choice, when YouTube supplies one. */
+    val deselectToken: String? = null,
+    val image: String? = null,
+)
+
+@Serializable
+data class Poll(
+    val choices: List<PollChoice> = emptyList(),
+    val totalVotesText: String? = null,
+) {
+    val hasVoted: Boolean get() = choices.any { it.selected }
+}
+
+@Serializable
 @SerialName("post")
 data class Post(
     override val id: String,
@@ -92,12 +113,16 @@ data class Post(
     val images: List<String> = emptyList(),
     val video: Video? = null,
     val pollChoices: List<String> = emptyList(),
+    /** Structured poll state including tokens, vote percentages, and total votes. */
+    val poll: Poll? = null,
     /** The signed-in account's like state, and the opaque actions that change it. */
     val liked: Boolean = false,
     val likeAction: String? = null,
     val unlikeAction: String? = null,
     /** The post's own comments page, when YouTube offered one. */
     val commentsParams: String? = null,
+    /** Browse ID accompanying [commentsParams] when supplied by YouTube. */
+    val commentsBrowseId: String? = null,
 ) : Item
 
 @Serializable

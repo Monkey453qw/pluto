@@ -1,7 +1,7 @@
 package app.pluto.ui.tv
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -21,11 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -38,12 +38,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.RemoteImage
+import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.CardPress
 import app.pluto.ui.theme.accent
 
 private val MovieCardWidth = 176.dp
 private val MovieWideCardWidth = 280.dp
-private val MovieCardShape = RoundedCornerShape(12.dp)
+private const val MOVIE_FOCUS_SCALE = 1.04f
 private const val POSTER_ASPECT = 2f / 3f
 private const val LANDSCAPE_ASPECT = 16f / 9f
 
@@ -58,6 +60,12 @@ fun TvMovieCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focused) MOVIE_FOCUS_SCALE else 1f,
+        animationSpec = TvStyle.focusScaleSpec(),
+        label = "tvMovieCardScale",
+    )
+    val shape = cardShape()
     val width = if (item.isLandscape) MovieWideCardWidth else MovieCardWidth
     val aspect = if (item.isLandscape) LANDSCAPE_ASPECT else POSTER_ASPECT
     val imageUrl = if (item.isLandscape) item.backdrop ?: item.poster else item.poster ?: item.backdrop
@@ -68,7 +76,12 @@ fun TvMovieCard(
         modifier = baseModifier
             .width(width)
             .semantics { contentDescription = cardDescription }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .movieCardSurface(
+                shape = shape,
                 focused = focused,
                 interaction = interaction,
                 onFocusedChange = { isFocused -> focused = isFocused },
@@ -92,6 +105,7 @@ fun TvMovieCard(
 
 @Composable
 private fun Modifier.movieCardSurface(
+    shape: Shape,
     focused: Boolean,
     interaction: MutableInteractionSource,
     onFocusedChange: (Boolean) -> Unit,
@@ -99,8 +113,6 @@ private fun Modifier.movieCardSurface(
     onMoveLeft: (() -> Unit)?,
     onClick: () -> Unit,
 ): Modifier {
-    val borderColor = if (focused) accent() else Color.Transparent
-    val bgColor = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
     return this
         .onFocusChanged { state ->
             onFocusedChange(state.isFocused)
@@ -114,12 +126,10 @@ private fun Modifier.movieCardSurface(
                 false
             }
         }
-        .clip(MovieCardShape)
-        .background(bgColor)
-        .border(width = if (focused) 2.5.dp else 1.dp, color = borderColor, shape = MovieCardShape)
+        .tvCardSurface(shape = shape, focused = focused)
         .clickable(
             interactionSource = interaction,
-            indication = null,
+            indication = CardPress,
             role = Role.Button,
             onClick = onClick,
         )
