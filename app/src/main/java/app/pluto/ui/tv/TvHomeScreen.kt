@@ -42,8 +42,8 @@ internal fun TvHomeScreen(
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
-    onShortClick: ((Video, List<Video>) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val graph = context.graph
