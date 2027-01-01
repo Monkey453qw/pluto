@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import app.pluto.ui.i18n.Text
 import coil3.compose.AsyncImage
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -100,8 +101,14 @@ internal class CommentTaps(
     val onReplies: (Comment) -> Unit,
     val onAnswer: (Comment) -> Unit,
     val onOwn: (Comment) -> Unit,
-    val onLike: (Comment) -> Unit,
+    val onVote: (Comment, CommentVote) -> Unit,
 )
+
+/** Which of a comment's two tap states was tapped. */
+internal enum class CommentVote { LIKE, DISLIKE }
+
+/** Comments marked disliked on this device: YouTube has no comment dislike for the app to send. */
+internal val LocalDislikedComments = androidx.compose.runtime.compositionLocalOf { emptySet<String>() }
 
 /**
  * The comments under a video or a Short: their order, then each beside its author's face. Replies open in place, under their comment. [clock] adds Timed: the comments
@@ -136,13 +143,15 @@ internal fun CommentList(app: AppState, model: CommentsModel, list: LazyListStat
             },
             onAnswer = model::answer,
             onOwn = { comment -> changeOwn(app, model, comment) },
-            onLike = model::toggleLike,
+            onVote = { comment, vote -> if (vote == CommentVote.LIKE) model.toggleLike(comment) else model.toggleDislike(comment) },
         )
     }
-    Column(Modifier.fillMaxSize()) {
-        CommentHeader(c, timed, showTimed, clock, query, { query = it }, list, onTimed = { byTime = true }) { byTime = false; if (!it.selected) model.sort(it) }
-        CommentThreads(c, shown, showTimed, creator, taps, model, list)
-        CommentWriter(app, model) { byTime = false; list.animateScrollToItem(0) }
+    CompositionLocalProvider(LocalDislikedComments provides c.disliked) {
+        Column(Modifier.fillMaxSize()) {
+            CommentHeader(c, timed, showTimed, clock, query, { query = it }, list, onTimed = { byTime = true }) { byTime = false; if (!it.selected) model.sort(it) }
+            CommentThreads(c, shown, showTimed, creator, taps, model, list)
+            CommentWriter(app, model) { byTime = false; list.animateScrollToItem(0) }
+        }
     }
 }
 
@@ -381,16 +390,11 @@ private fun Author(comment: Comment, taps: CommentTaps) {
 /** How it went down: its likes, the creator's heart, and its replies. */
 @Composable
 private fun Reception(comment: Comment, creator: String?, open: Boolean, taps: CommentTaps) {
-    val quiet = quietInk()
     val replies = comment.replyCount > 0 && comment.repliesToken != null
     val answerable = comment.replyToken != null
     val own = comment.editToken != null
     val likeable = comment.likeToken != null || comment.unlikeToken != null
-    val received = comment.likes != null || comment.hearted || likeable
-    val tappable = replies || answerable || own || likeable
-
-    if (!received && !tappable) return Spacer(Modifier.height(10.dp))
-    ReceptionRow(comment, creator, open, taps, tappable)
+    ReceptionRow(comment, creator, open, taps, replies || answerable || own || likeable)
 }
 
 @Composable
@@ -405,6 +409,7 @@ private fun ReceptionRow(comment: Comment, creator: String?, open: Boolean, taps
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (comment.likes != null || likeable) LikeButton(comment, likeable, quiet, taps)
+        DislikeButton(comment, quiet, taps)
         if (comment.hearted) Icon(OrielIcons.Heart, "${creator ?: "The creator"} liked this", tint = HeartRed, modifier = Modifier.padding(end = 18.dp).size(15.dp))
         if (answerable) AnswerButton(comment) { taps.onAnswer(comment) }
         if (replies) RepliesButton(comment, open) { taps.onReplies(comment) }
@@ -421,7 +426,7 @@ private fun LikeButton(comment: Comment, likeable: Boolean, quiet: Color, taps: 
             .heightIn(min = 44.dp)
             .clickable(enabled = likeable, role = Role.Button, onClickLabel = label) {
                 haptics.play(Haptic.Tap)
-                taps.onLike(comment)
+                taps.onVote(comment, CommentVote.LIKE)
             }
             .padding(end = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -430,6 +435,26 @@ private fun LikeButton(comment: Comment, likeable: Boolean, quiet: Color, taps: 
         comment.likes?.let {
             Text(it, style = MaterialTheme.typography.labelLarge, color = quiet, modifier = Modifier.padding(start = 6.dp))
         }
+    }
+}
+
+/** Marks a comment disliked on this device, or takes it back. It shows no number: only likes are counted. */
+@Composable
+private fun DislikeButton(comment: Comment, quiet: Color, taps: CommentTaps) {
+    val haptics = rememberHaptics()
+    val disliked = comment.id in LocalDislikedComments.current
+    val label = if (disliked) "Remove dislike" else "Dislike comment"
+    Box(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClickLabel = label) {
+                haptics.play(Haptic.Tap)
+                taps.onVote(comment, CommentVote.DISLIKE)
+            }
+            .padding(end = 18.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Icon(if (disliked) OrielIcons.Disliked else OrielIcons.Dislike, label, tint = quiet, modifier = Modifier.size(16.dp))
     }
 }
 
