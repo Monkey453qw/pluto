@@ -171,7 +171,7 @@ private fun TvVideoRow(
     onVideoClick: (Video) -> Unit,
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
-    val rowShorts = remember(row.items) { shortQueue(row.items) }
+    val rowShorts = remember(items) { shortQueue(items) }
     LazyRow(
         state = rowState,
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
