@@ -915,7 +915,16 @@
     "30 minutes": "30 minutos",
     "45 minutes": "45 minutos",
     "60 minutes": "60 minutos",
-    "90 minutes": "90 minutos"
+    "90 minutes": "90 minutos",
+    "Popular videos": "Vídeos populares",
+    "Latest": "Más recientes",
+    "Trending on Pluto": "Tendencias en Pluto",
+    "Search this channel": "Buscar en este canal",
+    "Grid": "Cuadrícula",
+    "Suggestions": "Sugerencias",
+    "result": "resultado",
+    "results": "resultados",
+    "Couldn't load feed.": "No se pudo cargar el feed."
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1833,7 +1842,16 @@
     "30 minutes": "30 minutes",
     "45 minutes": "45 minutes",
     "60 minutes": "60 minutes",
-    "90 minutes": "90 minutes"
+    "90 minutes": "90 minutes",
+    "Popular videos": "Vidéos populaires",
+    "Latest": "Plus récentes",
+    "Trending on Pluto": "Tendances sur Pluto",
+    "Search this channel": "Rechercher sur cette chaîne",
+    "Grid": "Grille",
+    "Suggestions": "Suggestions",
+    "result": "résultat",
+    "results": "résultats",
+    "Couldn't load feed.": "Impossible de charger le flux."
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2751,7 +2769,16 @@
     "30 minutes": "30 minutos",
     "45 minutes": "45 minutos",
     "60 minutes": "60 minutos",
-    "90 minutes": "90 minutos"
+    "90 minutes": "90 minutos",
+    "Popular videos": "Vídeos populares",
+    "Latest": "Mais recentes",
+    "Trending on Pluto": "Em alta no Pluto",
+    "Search this channel": "Pesquisar neste canal",
+    "Grid": "Grade",
+    "Suggestions": "Sugestões",
+    "result": "resultado",
+    "results": "resultados",
+    "Couldn't load feed.": "Não foi possível carregar o feed."
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3669,7 +3696,16 @@
     "30 minutes": "30 Minuten",
     "45 minutes": "45 Minuten",
     "60 minutes": "60 Minuten",
-    "90 minutes": "90 Minuten"
+    "90 minutes": "90 Minuten",
+    "Popular videos": "Beliebte Videos",
+    "Latest": "Neueste",
+    "Trending on Pluto": "Angesagt auf Pluto",
+    "Search this channel": "In diesem Kanal suchen",
+    "Grid": "Raster",
+    "Suggestions": "Vorschläge",
+    "result": "Ergebnis",
+    "results": "Ergebnisse",
+    "Couldn't load feed.": "Feed konnte nicht geladen werden."
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4587,7 +4623,16 @@
     "30 minutes": "30 menit",
     "45 minutes": "45 menit",
     "60 minutes": "60 menit",
-    "90 minutes": "90 menit"
+    "90 minutes": "90 menit",
+    "Popular videos": "Video populer",
+    "Latest": "Terbaru",
+    "Trending on Pluto": "Trending di Pluto",
+    "Search this channel": "Cari di channel ini",
+    "Grid": "Kisi",
+    "Suggestions": "Saran",
+    "result": "hasil",
+    "results": "hasil",
+    "Couldn't load feed.": "Tidak dapat memuat feed."
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5505,7 +5550,16 @@
     "30 minutes": "30 minuti",
     "45 minutes": "45 minuti",
     "60 minutes": "60 minuti",
-    "90 minutes": "90 minuti"
+    "90 minutes": "90 minuti",
+    "Popular videos": "Video popolari",
+    "Latest": "Più recenti",
+    "Trending on Pluto": "Tendenze su Pluto",
+    "Search this channel": "Cerca in questo canale",
+    "Grid": "Griglia",
+    "Suggestions": "Suggerimenti",
+    "result": "risultato",
+    "results": "risultati",
+    "Couldn't load feed.": "Impossibile caricare il feed."
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6423,6 +6477,15 @@
     "30 minutes": "30 minuten",
     "45 minutes": "45 minuten",
     "60 minutes": "60 minuten",
-    "90 minutes": "90 minuten"
+    "90 minutes": "90 minuten",
+    "Popular videos": "Populaire video’s",
+    "Latest": "Nieuwste",
+    "Trending on Pluto": "Trending op Pluto",
+    "Search this channel": "Zoeken in dit kanaal",
+    "Grid": "Raster",
+    "Suggestions": "Suggesties",
+    "result": "resultaat",
+    "results": "resultaten",
+    "Couldn't load feed.": "Kan feed niet laden."
   }
 }
