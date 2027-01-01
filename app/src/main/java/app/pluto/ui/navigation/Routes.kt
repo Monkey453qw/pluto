@@ -31,6 +31,8 @@ fun shortsAfter(tappedId: String, feed: List<String>, limit: Int = 60): List<Str
 @Serializable data object LikedRoute
 @Serializable data object ChannelsRoute
 @Serializable data object PlaylistsRoute
+/** A community post's own page: its [postId], and [payload], the tapped post encoded. */
+@Serializable data class PostRoute(val postId: String, val payload: String = "")
 @Serializable data object SettingsRoute
 /** One of Settings' pages, by its [app.pluto.ui.screens.SettingsSection] name. */
 @Serializable data class SettingsSectionRoute(val section: String)
@@ -82,6 +84,7 @@ fun NavBackStackEntry.isRoute(route: Any): Boolean {
         is PlaylistRoute -> toRoute<PlaylistRoute>() == route
         is LocalPlaylistRoute -> toRoute<LocalPlaylistRoute>() == route
         is TopicRoute -> toRoute<TopicRoute>() == route
+        is PostRoute -> toRoute<PostRoute>().postId == route.postId
         is SettingsSectionRoute -> toRoute<SettingsSectionRoute>() == route
         else -> true
     }

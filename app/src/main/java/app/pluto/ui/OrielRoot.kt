@@ -74,6 +74,7 @@ import app.pluto.ui.navigation.LikedRoute
 import app.pluto.ui.navigation.LocalPlaylistRoute
 import app.pluto.ui.navigation.LoginRoute
 import app.pluto.ui.navigation.PlaylistRoute
+import app.pluto.ui.navigation.PostRoute
 import app.pluto.ui.navigation.PlaylistsRoute
 import app.pluto.ui.navigation.QueueRoute
 import app.pluto.ui.navigation.SearchRoute
@@ -101,6 +102,7 @@ import app.pluto.ui.screens.LocalPlaylistScreen
 import app.pluto.ui.screens.LocalTabBarVisible
 import app.pluto.ui.screens.LoginScreen
 import app.pluto.ui.screens.PlaylistScreen
+import app.pluto.ui.screens.PostScreen
 import app.pluto.ui.screens.QuickTourSheet
 import app.pluto.ui.screens.PlaylistsScreen
 import app.pluto.ui.screens.QueueScreen
@@ -352,6 +354,9 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                     }
                     composable<ChannelRoute> { LiquidPage(backSwipe) { val r = it.toRoute<ChannelRoute>(); ChannelScreen(r.id, r.params) } }
                     composable<PlaylistRoute> { LiquidPage(backSwipe) { PlaylistScreen(it.toRoute<PlaylistRoute>().id) } }
+                    composable<PostRoute> {
+                        LiquidPage(backSwipe) { val r = it.toRoute<PostRoute>(); PostScreen(r.postId, r.payload) }
+                    }
                     composable<LocalPlaylistRoute> { LiquidPage(backSwipe) { LocalPlaylistScreen(it.toRoute<LocalPlaylistRoute>().id) } }
                     composable<TopicRoute> { LiquidPage(backSwipe) { TopicScreen(it.toRoute<TopicRoute>().topic) } }
                     composable<HistoryRoute> { LiquidPage(backSwipe) { HistoryScreen() } }
