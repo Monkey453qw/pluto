@@ -182,7 +182,11 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
         if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) {
             val shorts = shelf.items.filterIsInstance<Video>().filter { it.isShort }.distinctBy { it.id }.take(MAX_ROW_VIDEOS)
             if (shorts.isNotEmpty()) {
-                rows += TvFeedRow.Shorts(key = "$keyPrefix-shorts-$shelfIndex", title = shelf.title, items = shorts)
+                rows += TvFeedRow.Shorts(
+                    key = "$keyPrefix-shorts-$shelfIndex",
+                    title = shelf.title?.takeIf { it.isNotBlank() } ?: "Shorts",
+                    items = shorts,
+                )
             }
             return@forEachIndexed
         }
