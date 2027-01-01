@@ -178,6 +178,11 @@ internal fun SettingsHub(
                 Quiet(AppLanguage.entries.firstOrNull { it.code == s.appLanguage }?.nativeName ?: "English")
             }
         }
+        HubTile("Downloads", 48.dp, Modifier.fillMaxWidth(), { open(SettingsSection.DOWNLOADS) }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
+                Quiet(s.downloadFolderName.ifBlank { "Downloads/Pluto" })
+            }
+        }
         HubTile("Watch together", 48.dp, Modifier.fillMaxWidth(), { onWatchTogether() }) {
             Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
                 Quiet("Host or join")
