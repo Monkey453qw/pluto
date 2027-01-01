@@ -184,7 +184,7 @@ fun TvWatchScreen(
                     focusFirstPanelItem = false
                     routeRelated(
                         next = next,
-                        related = watchModel.state.value.related,
+                        related = watchModel.state.value.related.filterIsInstance<Video>(),
                         onVideo = { activeVideo = it },
                         onShort = { target -> connection.pause(); activeShort = target },
                     )
