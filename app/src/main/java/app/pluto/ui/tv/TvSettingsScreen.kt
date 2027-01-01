@@ -368,6 +368,7 @@ private fun settingsHubIcon(id: TvSettingsHubId): ImageVector = when (id) {
     TvSettingsHubId.WATCH_TOGETHER -> OrielIcons.WatchTogether
     TvSettingsHubId.LANGUAGE -> OrielIcons.Language
     TvSettingsHubId.DEVICE -> OrielIcons.Videos
+    TvSettingsHubId.PHONE_REMOTE -> OrielIcons.Tune
     TvSettingsHubId.REPORT -> OrielIcons.Report
     TvSettingsHubId.LICENCES -> OrielIcons.Info
 }

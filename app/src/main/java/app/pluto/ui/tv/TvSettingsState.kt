@@ -29,6 +29,7 @@ enum class TvSettingsHubId(val title: String) {
     WATCH_TOGETHER("Watch together"),
     LANGUAGE("Language"),
     DEVICE("Device"),
+    PHONE_REMOTE("Phone remote"),
     REPORT("Report a problem"),
     LICENCES("Licences"),
 }
@@ -155,6 +156,11 @@ object TvSettingsLogic {
             id = TvSettingsHubId.DEVICE,
             title = TvSettingsHubId.DEVICE.title,
             value = cacheSizeLabel(settings.streamCacheMb),
+        ),
+        TvSettingsHubRow(
+            id = TvSettingsHubId.PHONE_REMOTE,
+            title = TvSettingsHubId.PHONE_REMOTE.title,
+            value = "",
         ),
         TvSettingsHubRow(
             id = TvSettingsHubId.REPORT,
