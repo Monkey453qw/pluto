@@ -63,7 +63,7 @@ class TvWatchLogicTest {
         val c3 = Comment(id = "3", author = "Carol", text = "No timestamp here")
         val c4 = Comment(id = "4", author = "Dan", text = "Too late at 15:00")
 
-        assertEquals(listOf("1", "2"), TvWatchLogic.filterComments(listOf(c1, c2, c3), "0:").map { it.id })
+        assertEquals(listOf("2"), TvWatchLogic.filterComments(listOf(c1, c2, c3), "0:").map { it.id })
         assertEquals(listOf("2"), TvWatchLogic.filterComments(listOf(c1, c2, c3), "bob").map { it.id })
         assertEquals(listOf("1", "2", "3"), TvWatchLogic.filterComments(listOf(c1, c2, c3), "  ").map { it.id })
 

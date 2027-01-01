@@ -1,5 +1,9 @@
 package app.pluto.ui.tv
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -356,6 +361,7 @@ private fun TvLanguageSheet(
     firstRequester: FocusRequester,
     onClose: () -> Unit,
 ) {
+    val context = LocalContext.current
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(AppLanguage.entries, key = { _, l -> l.code }) { idx, lang ->
             TvSheetOptionRow(
@@ -363,9 +369,11 @@ private fun TvLanguageSheet(
                 selected = settings.appLanguage == lang.code,
                 modifier = if (idx == 0) Modifier.focusRequester(firstRequester) else Modifier,
                 onClick = {
+                    AppLocale.remember(context, lang)
                     graph.settings.update { it.copy(appLanguage = lang.code) }
-                    AppLocale.apply(lang.code)
                     onClose()
+                    generateSequence(context as Context?, { (it as? ContextWrapper)?.baseContext })
+                        .filterIsInstance<Activity>().firstOrNull()?.recreate()
                 },
             )
         }
