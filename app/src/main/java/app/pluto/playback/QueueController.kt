@@ -132,7 +132,12 @@ class QueueController(
     private fun capAdaptive(height: Int = _heightOverride.value ?: graph.settings.videoHeight(graph.network.metered.value)) {
         // Both sides at the long edge of [height]p, so a portrait video's ladder is capped the same.
         val long = (height * 16 + 8) / 9
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setMaxVideoSize(long, long).build()
+        val pinned = _heightOverride.value
+        val params = player.trackSelectionParameters.buildUpon().setMaxVideoSize(long, long)
+        // A picked quality stays on that rung: the floor equals the ceiling, so the ladder cannot drop
+        // below it when the line slows. Auto has no floor and keeps adapting.
+        if (pinned != null) params.setMinVideoSize(pinned, pinned) else params.setMinVideoSize(0, 0)
+        player.trackSelectionParameters = params.build()
     }
 
     private fun startPosition(video: Video): Long = when {
