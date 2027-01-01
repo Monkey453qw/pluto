@@ -30,7 +30,7 @@ object TvHomeLogic {
         val otherRows = ArrayList<TvFeedRow>()
         for (row in rawRows) {
             when {
-                row is TvFeedRow.Videos && row.isShorts -> shortsRows += row
+                row is TvFeedRow.Shorts || (row is TvFeedRow.Videos && row.isShorts) -> shortsRows += row
                 row is TvFeedRow.Videos -> videoRows += row
                 else -> otherRows += row
             }
