@@ -362,6 +362,20 @@ internal fun TvChannelGrid(
                         }
                     }
                 }
+                is TvFeedRow.Shorts -> {
+                    val chunks = row.items.chunked(SHORT_GRID_COLUMNS)
+                    itemsIndexed(chunks, key = { i, _ -> "${row.key}-sg-$i" }) { _, chunk ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            chunk.forEachIndexed { colIndex, video ->
+                                TvShortCard(
+                                    video = video,
+                                    onClick = { onShortClick(video, row.items) },
+                                    onMoveLeft = if (colIndex == 0) onMoveLeft else null,
+                                )
+                            }
+                        }
+                    }
+                }
                 is TvFeedRow.Playlists -> {
                     val chunks = row.items.chunked(VIDEO_GRID_COLUMNS)
                     itemsIndexed(chunks, key = { i, _ -> "${row.key}-pg-$i" }) { _, chunk ->
