@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -34,7 +33,6 @@ import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.theme.accent
 
-private val TvBackground = Color(0xFF0B0B0D)
 private val TvSideMargin = 48.dp
 private val TvVerticalMargin = 27.dp
 
@@ -53,20 +51,24 @@ fun TvPlaceholder() {
     val buttonFill = if (isFocused) {
         focusAccent.copy(alpha = 0.24f)
     } else {
-        Color.White.copy(alpha = 0.08f)
+        MaterialTheme.colorScheme.surfaceVariant
     }
     val buttonBorder = if (isFocused) {
         focusAccent
     } else {
-        Color.White.copy(alpha = 0.16f)
+        MaterialTheme.colorScheme.outline
     }
     val buttonBorderWidth = if (isFocused) 2.dp else 1.dp
-    val buttonLabelColor = if (isFocused) Color.White else Color.White.copy(alpha = 0.72f)
+    val buttonLabelColor = if (isFocused) {
+        MaterialTheme.colorScheme.onBackground
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(TvBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = TvSideMargin, vertical = TvVerticalMargin),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -74,7 +76,7 @@ fun TvPlaceholder() {
         Text(
             text = "Pluto",
             style = MaterialTheme.typography.displaySmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(modifier = Modifier.height(24.dp))
         Box(

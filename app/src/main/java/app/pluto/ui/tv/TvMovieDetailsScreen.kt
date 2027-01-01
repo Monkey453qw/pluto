@@ -38,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -406,7 +405,7 @@ private fun TvMovieSourcesPanel(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f))
             .padding(horizontal = 48.dp, vertical = 27.dp),
         contentAlignment = Alignment.CenterEnd,
     ) {

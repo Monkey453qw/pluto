@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +39,7 @@ import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.theme.accent
+import app.pluto.ui.theme.fade
 
 private val PlayerHorizontalMargin = 48.dp
 private val PlayerVerticalMargin = 27.dp
@@ -71,8 +71,8 @@ internal fun TvPlayerOverlay(
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = showChrome,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(fade()),
+            exit = fadeOut(fade()),
             modifier = Modifier.fillMaxSize(),
         ) {
             TvPlayerScrims(state = state, onTogglePlay = onTogglePlay, onOpenOptions = onOpenOptions)
@@ -128,7 +128,7 @@ private fun TvBufferingState(
             Text(
                 text = "Buffering…",
                 style = MaterialTheme.typography.titleSmall,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
     }
@@ -140,15 +140,16 @@ private fun TvPlayerScrims(
     onTogglePlay: () -> Unit,
     onOpenOptions: (() -> Unit)?,
 ) {
+    val scrim = MaterialTheme.colorScheme.scrim
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.72f),
-                    0.35f to Color.Transparent,
-                    0.62f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.82f),
+                    0f to scrim.copy(alpha = 0.72f),
+                    0.35f to scrim.copy(alpha = 0f),
+                    0.62f to scrim.copy(alpha = 0f),
+                    1f to scrim.copy(alpha = 0.82f),
                 ),
             )
             .padding(horizontal = PlayerHorizontalMargin, vertical = PlayerVerticalMargin),
@@ -165,7 +166,7 @@ private fun TvPlayerTopBar(video: Video) {
         Text(
             text = video.title,
             style = MaterialTheme.typography.headlineSmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -174,7 +175,7 @@ private fun TvPlayerTopBar(video: Video) {
             Text(
                 text = channelName,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.78f),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -234,7 +235,7 @@ private fun TvOverlayPill(
     Text(
         text = label,
         style = MaterialTheme.typography.labelLarge,
-        color = if (highlighted) accent() else Color.White.copy(alpha = 0.85f),
+        color = if (highlighted) accent() else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
         modifier = Modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
@@ -261,13 +262,13 @@ private fun TvTimeReadout(
         Text(
             text = TvPlayerLogic.formatTime(positionMs),
             style = MaterialTheme.typography.labelLarge,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         if (!isLive && durationMs > 0L) {
             Text(
                 text = "/ ${TvPlayerLogic.formatTime(durationMs)}",
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
             )
         }
     }
@@ -276,6 +277,7 @@ private fun TvTimeReadout(
 @Composable
 private fun TvPlayerSeekBar(progress: TvPlayerProgress) {
     val accentColor = accent()
+    val trackInk = MaterialTheme.colorScheme.onBackground
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -287,14 +289,14 @@ private fun TvPlayerSeekBar(progress: TvPlayerProgress) {
                 .fillMaxWidth()
                 .height(SeekBarTrackHeight)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.25f)),
+                .background(trackInk.copy(alpha = 0.25f)),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(progress.bufferedFraction)
                     .height(SeekBarTrackHeight)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.55f)),
+                    .background(trackInk.copy(alpha = 0.55f)),
             )
             Box(
                 modifier = Modifier

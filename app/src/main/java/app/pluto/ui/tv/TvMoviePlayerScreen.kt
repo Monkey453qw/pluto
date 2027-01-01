@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import app.pluto.core.model.Video
+import app.pluto.ui.theme.DarkIsland
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -76,8 +77,10 @@ fun TvMoviePlayerScreen(
     val url = request.stream.playableDirectUrl
     if (url == null) {
         BackHandler(enabled = true, onBack = onBack)
-        Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-            TvStateView(state = TvContentState.Error("Unable to play this stream.", onRetry = onBack))
+        DarkIsland {
+            Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                TvStateView(state = TvContentState.Error("Unable to play this stream.", onRetry = onBack))
+            }
         }
         return
     }
@@ -144,23 +147,25 @@ private fun TvDirectMoviePlayer(
         controlsVisible = playbackState.controlsVisible,
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .focusRequester(rootRequester)
-            .focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val action = mapMovieKey(event.key)
-                if (action == TvPlayerKeyAction.NONE) return@onPreviewKeyEvent false
-                playbackState.showControls()
-                applyMovieKeyEffect(TvPlayerLogic.resolveAction(action, playbackState.error != null), togglePlay, retry, seekBy)
-                true
-            },
-    ) {
-        ContentFrame(player = player, surfaceType = SURFACE_TYPE_TEXTURE_VIEW, modifier = Modifier.fillMaxSize())
-        TvPlayerOverlay(state = overlayState, onTogglePlay = togglePlay, onRetry = retry)
+    DarkIsland {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .focusRequester(rootRequester)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val action = mapMovieKey(event.key)
+                    if (action == TvPlayerKeyAction.NONE) return@onPreviewKeyEvent false
+                    playbackState.showControls()
+                    applyMovieKeyEffect(TvPlayerLogic.resolveAction(action, playbackState.error != null), togglePlay, retry, seekBy)
+                    true
+                },
+        ) {
+            ContentFrame(player = player, surfaceType = SURFACE_TYPE_TEXTURE_VIEW, modifier = Modifier.fillMaxSize())
+            TvPlayerOverlay(state = overlayState, onTogglePlay = togglePlay, onRetry = retry)
+        }
     }
 }
 

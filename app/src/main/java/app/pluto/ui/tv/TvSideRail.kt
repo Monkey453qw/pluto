@@ -1,6 +1,7 @@
 package app.pluto.ui.tv
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,10 +41,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.LocalLiquidMotion
+import app.pluto.ui.theme.LocalReduceAnimation
+import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.accent
+import app.pluto.ui.theme.fade
 
 private val RailItemShape = RoundedCornerShape(14.dp)
 private val RailMinItemWidth = 52.dp
@@ -195,10 +201,12 @@ private fun TvRailItemView(
             tint = tint,
             modifier = Modifier.size(RailIconSize),
         )
+        val reduceMotion = LocalReduceAnimation.current
+        val expandSpec = tvRailExpandSpec()
         AnimatedVisibility(
             visible = isFocused,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally(),
+            enter = if (reduceMotion) fadeIn(fade(180)) else fadeIn(fade(180)) + expandHorizontally(expandSpec),
+            exit = if (reduceMotion) fadeOut(fade(160)) else fadeOut(fade(160)) + shrinkHorizontally(expandSpec),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(12.dp))
@@ -212,6 +220,10 @@ private fun TvRailItemView(
         }
     }
 }
+
+@Composable
+private fun tvRailExpandSpec(): FiniteAnimationSpec<IntSize> =
+    if (LocalLiquidMotion.current) Sp.Snappy.spec() else Sp.Page.spec()
 
 private fun TvTab.icon(): ImageVector = when (this) {
     TvTab.Home -> OrielIcons.Home
