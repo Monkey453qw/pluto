@@ -56,7 +56,7 @@ class TvSet6StateTest {
         assertEquals(3, sections.toRows().size)
     }
 
-    @Test fun librarySectionsReadRealListsAndDropShorts() {
+    @Test fun librarySectionsReadRealListsAndKeepShorts() {
         val v1 = Video(id = "v1", title = "One", durationSec = 100)
         val short = Video(id = "s1", title = "Short", isShort = true)
         val ch = Channel(id = "c1", title = "Chan")
@@ -71,10 +71,10 @@ class TvSet6StateTest {
             savedPlaylists = listOf(pl),
             subscriptions = listOf(ch),
         )
-        assertEquals(1, TvLibraryLogic.rowsFor(lib, TvLibrarySection.HISTORY).first().let { (it as TvFeedRow.Videos).items.size })
+        assertEquals(2, TvLibraryLogic.rowsFor(lib, TvLibrarySection.HISTORY).first().let { (it as TvFeedRow.Videos).items.size })
         assertEquals(0.5f, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.HISTORY).first() as TvFeedRow.Videos).items.first().progress ?: 0f, 0.01f)
-        assertEquals(1, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.WATCH_LATER).first() as TvFeedRow.Videos).items.size)
-        assertEquals(1, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.LIKED).first() as TvFeedRow.Videos).items.size)
+        assertEquals(2, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.WATCH_LATER).first() as TvFeedRow.Videos).items.size)
+        assertEquals(2, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.LIKED).first() as TvFeedRow.Videos).items.size)
         assertEquals(2, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.PLAYLISTS).first() as TvFeedRow.Playlists).items.size)
         assertEquals(1, (TvLibraryLogic.rowsFor(lib, TvLibrarySection.CHANNELS).first() as TvFeedRow.Channels).items.size)
         assertTrue(TvLibraryLogic.rowsFor(LibraryState(), TvLibrarySection.HISTORY).isEmpty())
