@@ -45,7 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
@@ -75,7 +75,7 @@ fun TvSearchScreen(
     restoreFocus: Int = 0,
 ) {
     val graph = LocalContext.current.graph
-    val model: SearchModel = viewModel(key = "tv-search") { SearchModel(graph, null, SavedStateHandle()) }
+    val model: SearchModel = viewModel(key = "tv-search") { SearchModel(graph, null, createSavedStateHandle()) }
     val state by model.state.collectAsState()
     val history by graph.library.state.collectSlice { it.searchHistory.take(8) }
     val firstKeyRequester = remember { FocusRequester() }
