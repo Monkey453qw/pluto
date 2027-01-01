@@ -873,7 +873,9 @@
     "Download interrupted": "Descarga interrumpida",
     "YouTube refused the range request": "YouTube rechazó la solicitud de rango",
     "YouTube refused the video link. Try again.": "YouTube rechazó el enlace del video. Inténtalo de nuevo.",
-    "Arrows move color, OK adjusts brightness": "Las flechas mueven el color, OK ajusta el brillo"
+    "Arrows move color, OK adjusts brightness": "Las flechas mueven el color, OK ajusta el brillo",
+    "No Shorts available": "No hay Shorts disponibles",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Arriba/Abajo cambiar, OK reproducir/pausar, Izquierda/Derecha buscar"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1749,7 +1751,9 @@
     "Download interrupted": "Téléchargement interrompu",
     "YouTube refused the range request": "YouTube a refusé la demande de plage",
     "YouTube refused the video link. Try again.": "YouTube a refusé le lien de la vidéo. Réessayez.",
-    "Arrows move color, OK adjusts brightness": "Les flèches déplacent la couleur, OK règle la luminosité"
+    "Arrows move color, OK adjusts brightness": "Les flèches déplacent la couleur, OK règle la luminosité",
+    "No Shorts available": "Aucun Short disponible",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Haut/Bas changer, OK lecture/pause, Gauche/Droite avancer/reculer"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2625,7 +2629,9 @@
     "Download interrupted": "Download interrompido",
     "YouTube refused the range request": "O YouTube recusou a solicitação de intervalo",
     "YouTube refused the video link. Try again.": "O YouTube recusou o link do vídeo. Tente novamente.",
-    "Arrows move color, OK adjusts brightness": "As setas movem a cor, OK ajusta o brilho"
+    "Arrows move color, OK adjusts brightness": "As setas movem a cor, OK ajusta o brilho",
+    "No Shorts available": "Nenhum Short disponível",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Cima/Baixo trocar, OK reproduzir/pausar, Esquerda/Direita avançar"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3501,7 +3507,9 @@
     "Download interrupted": "Download unterbrochen",
     "YouTube refused the range request": "YouTube hat die Bereichsanfrage abgelehnt",
     "YouTube refused the video link. Try again.": "YouTube hat den Videolink abgelehnt. Versuche es erneut.",
-    "Arrows move color, OK adjusts brightness": "Pfeiltasten bewegen die Farbe, OK regelt die Helligkeit"
+    "Arrows move color, OK adjusts brightness": "Pfeiltasten bewegen die Farbe, OK regelt die Helligkeit",
+    "No Shorts available": "Keine Shorts verfügbar",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Hoch/Runter wechseln, OK Wiedergabe/Pause, Links/Rechts spulen"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4377,7 +4385,9 @@
     "Download interrupted": "Unduhan terputus",
     "YouTube refused the range request": "YouTube menolak permintaan rentang",
     "YouTube refused the video link. Try again.": "YouTube menolak tautan video. Coba lagi.",
-    "Arrows move color, OK adjusts brightness": "Panah menggeser warna, OK mengatur kecerahan"
+    "Arrows move color, OK adjusts brightness": "Panah menggeser warna, OK mengatur kecerahan",
+    "No Shorts available": "Tidak ada Shorts tersedia",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Atas/Bawah ganti, OK putar/jeda, Kiri/Kanan geser"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5253,7 +5263,9 @@
     "Download interrupted": "Download interrotto",
     "YouTube refused the range request": "YouTube ha rifiutato la richiesta di intervallo",
     "YouTube refused the video link. Try again.": "YouTube ha rifiutato il link del video. Riprova.",
-    "Arrows move color, OK adjusts brightness": "Le frecce spostano il colore, OK regola la luminosità"
+    "Arrows move color, OK adjusts brightness": "Le frecce spostano il colore, OK regola la luminosità",
+    "No Shorts available": "Nessuno Short disponibile",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Su/Giù cambia, OK riproduci/pausa, Sinistra/Destra scorri"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6129,6 +6141,8 @@
     "Download interrupted": "Download onderbroken",
     "YouTube refused the range request": "YouTube weigerde het bereikverzoek",
     "YouTube refused the video link. Try again.": "YouTube weigerde de videolink. Probeer het opnieuw.",
-    "Arrows move color, OK adjusts brightness": "Pijlen verplaatsen de kleur, OK past de helderheid aan"
+    "Arrows move color, OK adjusts brightness": "Pijlen verplaatsen de kleur, OK past de helderheid aan",
+    "No Shorts available": "Geen Shorts beschikbaar",
+    "Up/Down switch, OK play/pause, Left/Right seek": "Omhoog/Omlaag wisselen, OK afspelen/pauze, Links/Rechts spoelen"
   }
 }
