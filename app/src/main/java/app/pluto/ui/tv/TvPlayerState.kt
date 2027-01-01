@@ -73,5 +73,28 @@ object TvPlayerLogic {
         TvPlayerKeyAction.NONE -> TvPlayerActionEffect.IGNORE
     }
 
+    fun shouldKeepScreenOn(
+        playWhenReady: Boolean,
+        ended: Boolean,
+        hasError: Boolean,
+    ): Boolean = playWhenReady && !ended && !hasError
+
+    fun clampSpeed(speed: Float): Float = speed.coerceIn(0.25f, 4f)
+
+    fun resolveCaptionTrack(
+        current: String?,
+        selected: String?,
+        available: List<String>,
+    ): String? {
+        if (selected == null) return null
+        return if (selected in available) selected else current
+    }
+
+    fun resolveAudioTrack(
+        current: String?,
+        selected: String,
+        available: List<String>,
+    ): String? = if (selected in available) selected else current
+
     fun formatTime(positionMs: Long): String = Format.duration(positionMs.coerceAtLeast(0L) / 1000L)
 }

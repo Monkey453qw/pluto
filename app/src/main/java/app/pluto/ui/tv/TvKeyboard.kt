@@ -25,6 +25,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.i18n.Text
@@ -114,6 +116,7 @@ private fun TvKeyboardButton(
     Box(
         modifier = modifier
             .heightIn(min = 42.dp)
+            .semantics { contentDescription = label }
             .onFocusChanged { focused = it.isFocused }
             .clip(KeyShape)
             .background(bg)

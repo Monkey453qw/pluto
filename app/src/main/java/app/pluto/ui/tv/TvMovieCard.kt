@@ -33,6 +33,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.RemoteImage
@@ -59,11 +61,13 @@ fun TvMovieCard(
     val width = if (item.isLandscape) MovieWideCardWidth else MovieCardWidth
     val aspect = if (item.isLandscape) LANDSCAPE_ASPECT else POSTER_ASPECT
     val imageUrl = if (item.isLandscape) item.backdrop ?: item.poster else item.poster ?: item.backdrop
+    val cardDescription = listOfNotNull(item.title, item.subtitle?.takeIf(String::isNotBlank)).joinToString(", ")
     val baseModifier = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier
 
     Column(
         modifier = baseModifier
             .width(width)
+            .semantics { contentDescription = cardDescription }
             .movieCardSurface(
                 focused = focused,
                 interaction = interaction,

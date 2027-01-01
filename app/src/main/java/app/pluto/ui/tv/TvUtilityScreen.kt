@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -35,8 +36,10 @@ private val DetailVerticalMargin = 27.dp
 
 @Composable
 fun TvRootHost(modifier: Modifier = Modifier) {
-    var utility by remember { mutableStateOf<TvUtilityScreen?>(null) }
-    var lastUtility by remember { mutableStateOf<TvUtilityScreen?>(null) }
+    var utilityName by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastUtilityName by rememberSaveable { mutableStateOf<String?>(null) }
+    val utility = utilityName?.let { name -> TvUtilityScreen.entries.firstOrNull { it.name == name } }
+    val lastUtility = lastUtilityName?.let { name -> TvUtilityScreen.entries.firstOrNull { it.name == name } }
     var searchDetail by remember { mutableStateOf<TvDetailPage?>(null) }
     var searchVideo by remember { mutableStateOf<Video?>(null) }
     var restoreSearch by remember { mutableIntStateOf(0) }
@@ -50,11 +53,11 @@ fun TvRootHost(modifier: Modifier = Modifier) {
     }
 
     val openUtility: (TvUtilityScreen) -> Unit = { target ->
-        lastUtility = target
-        utility = target
+        lastUtilityName = target.name
+        utilityName = target.name
     }
     val closeUtility: () -> Unit = {
-        utility = null
+        utilityName = null
         searchDetail = null
         searchVideo = null
         restoreRail++

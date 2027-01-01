@@ -33,6 +33,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -140,10 +142,12 @@ private fun TvCardFrame(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
+    val cardDescription = listOfNotNull(title, subtitle?.takeIf(String::isNotBlank)).joinToString(", ")
 
     Column(
         modifier = modifier
             .width(width)
+            .semantics { contentDescription = cardDescription }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -234,10 +238,13 @@ fun TvChannelCard(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
+    val channelMeta = (channel.subscribersText ?: channel.handle)?.takeIf(String::isNotBlank)
+    val cardDescription = listOfNotNull(channel.title, channelMeta).joinToString(", ")
 
     Column(
         modifier = modifier
             .width(width)
+            .semantics { contentDescription = cardDescription }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

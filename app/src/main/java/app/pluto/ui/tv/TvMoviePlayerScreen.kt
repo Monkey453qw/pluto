@@ -189,9 +189,10 @@ private fun MoviePlayerBindEffects(
     state: MoviePlaybackState,
 ) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    val keepOn = TvPlayerLogic.shouldKeepScreenOn(state.playWhenReady, state.ended, state.error != null)
+    DisposableEffect(view, keepOn) {
         val was = view.keepScreenOn
-        view.keepScreenOn = true
+        view.keepScreenOn = keepOn
         onDispose { view.keepScreenOn = was }
     }
     DisposableEffect(player) {
@@ -276,10 +277,21 @@ private fun saveMovieSnapshot(
 private fun MovieLifecyclePause(player: ExoPlayer, onPause: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, player) {
+        var wasPlaying = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                player.pause()
-                onPause()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    wasPlaying = player.playWhenReady
+                    player.pause()
+                    onPause()
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (wasPlaying) {
+                        wasPlaying = false
+                        player.play()
+                    }
+                }
+                else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)

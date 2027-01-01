@@ -138,4 +138,23 @@ class TvTabStateTest {
         assertEquals(TvTab.Subscriptions, chDetail.fromTab)
         assertEquals(TvTab.You, plDetail.fromTab)
     }
+
+    @Test fun focusStateEncodeAndDecodeRestoresTabAndFocusKeys() {
+        val original = TvFocusState()
+            .selectTab(TvTab.Movies)
+            .rememberFocus(TvTab.Home, "home-0:v1")
+            .rememberFocus(TvTab.Movies, "movies-trending:movie:tt1")
+        val restored = TvFocusState.decode(original.encode())
+        assertEquals(TvTab.Movies, restored.selectedTab)
+        assertEquals("home-0:v1", restored.lastFocusFor(TvTab.Home))
+        assertEquals("movies-trending:movie:tt1", restored.lastFocusFor(TvTab.Movies))
+
+        val fallback = TvFocusState.decode(null)
+        assertEquals(TvTab.Home, fallback.selectedTab)
+        assertTrue(fallback.lastFocusedItem.isEmpty())
+
+        val malformed = TvFocusState.decode("unknown\nbadline\n\tmissingTab\nyou\tlib-0:x")
+        assertEquals(TvTab.Home, malformed.selectedTab)
+        assertEquals("lib-0:x", malformed.lastFocusFor(TvTab.You))
+    }
 }

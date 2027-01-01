@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -25,6 +27,17 @@ import app.pluto.core.model.Video
 private val TvHorizontalMargin = 48.dp
 private val TvVerticalMargin = 27.dp
 private val TvPaneGap = 24.dp
+
+private val TvShellNavSaver = Saver<TvShellNavState, String>(
+    save = { "${it.focus.encode()}\n@${it.contentFocused}" },
+    restore = { raw ->
+        val split = raw.lastIndexOf("\n@")
+        TvShellNavState().apply {
+            focus = TvFocusState.decode(if (split >= 0) raw.substring(0, split) else raw)
+            contentFocused = split >= 0 && raw.substring(split + 2).toBoolean()
+        }
+    },
+)
 
 private class TvShellNavState {
     var focus by mutableStateOf(TvFocusState())
@@ -91,7 +104,7 @@ fun TvShell(
     onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
     restoreFocus: Int = 0,
 ) {
-    val nav = remember { TvShellNavState() }
+    val nav = rememberSaveable(saver = TvShellNavSaver) { TvShellNavState() }
     val railRequesters = remember {
         TvTab.entries.associateWith { FocusRequester() }
     }

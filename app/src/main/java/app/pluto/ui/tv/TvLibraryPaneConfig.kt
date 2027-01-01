@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -62,7 +63,8 @@ fun TvLibraryPane(
 ) {
     val graph = LocalContext.current.graph
     val library by graph.library.state.collectSlice { it }
-    var section by remember { mutableStateOf(TvLibrarySection.HISTORY) }
+    var sectionName by rememberSaveable { mutableStateOf(TvLibrarySection.HISTORY.name) }
+    val section = TvLibrarySection.entries.firstOrNull { it.name == sectionName } ?: TvLibrarySection.HISTORY
     var sectionFocusKeys by remember { mutableStateOf(emptyMap<TvLibrarySection, String>()) }
     val activeTabRequester = remember { FocusRequester() }
     val rows = remember(library, section) { TvLibraryLogic.rowsFor(library, section) }
@@ -88,7 +90,7 @@ fun TvLibraryPane(
             selected = section,
             activeRequester = activeTabRequester,
             onSelect = { next ->
-                section = next
+                sectionName = next.name
                 config.onItemFocused("lib-tab-${next.name}")
             },
             onMoveLeft = config.onMoveLeftToRail,
