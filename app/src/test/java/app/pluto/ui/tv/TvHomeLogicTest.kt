@@ -39,7 +39,7 @@ class TvHomeLogicTest {
         assertEquals("For you", rows[0].title)
         assertFalse((rows[0] as TvFeedRow.Videos).isShorts)
         assertEquals("Shorts", rows[1].title)
-        assertTrue((rows[1] as TvFeedRow.Videos).isShorts)
+        assertEquals(listOf("s1"), (rows[1] as TvFeedRow.Shorts).items.map { it.id })
         assertEquals("Continue watching", rows[2].title)
         val continueVideos = (rows[2] as TvFeedRow.Videos).items
         assertEquals(listOf("h1"), continueVideos.map { it.id })
