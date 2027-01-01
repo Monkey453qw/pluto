@@ -1,8 +1,7 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,11 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,21 +45,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.AppGraph
 import app.pluto.BuildConfig
+import app.pluto.data.Accent
 import app.pluto.data.AudioQuality
 import app.pluto.data.CaptionSize
+import app.pluto.data.MaterialAccent
 import app.pluto.data.PLAYBACK_SPEEDS
+import app.pluto.data.ThemeMode
 import app.pluto.data.VideoQuality
 import app.pluto.data.VisualStyle
+import app.pluto.data.Wash
 import app.pluto.graph
+import app.pluto.ui.components.IosSwitch
 import app.pluto.ui.components.OrielIcons
-import app.pluto.ui.components.cardShape
+import app.pluto.ui.glass.LocalAppBackdrop
+import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import app.pluto.ui.glass.backdropWanted
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.theme.accent
 
 private val SettingsHorizontalMargin = 48.dp
 private val SettingsVerticalMargin = 27.dp
 private val SettingsPanelWidth = 420.dp
-private val RowShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun TvSettingsScreen(
@@ -77,7 +80,8 @@ fun TvSettingsScreen(
     val items = remember(settings, accountSummary) {
         TvSettingsLogic.buildItems(settings, accountSummary, BuildConfig.VERSION_NAME)
     }
-    var activeItem by remember { mutableStateOf<TvSettingsItem?>(null) }
+    var activeItemKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val opened = activeItemKey?.let { key -> items.firstOrNull { it.key == key } }
     var lastFocusedKey by rememberSaveable {
         mutableStateOf(items.firstOrNull { it !is TvSettingsItem.Info }?.key.orEmpty())
     }
@@ -85,32 +89,39 @@ fun TvSettingsScreen(
     val listState = rememberLazyListState()
 
     val closePanel: () -> Unit = {
-        val restoreKey = activeItem?.key ?: lastFocusedKey
-        activeItem = null
+        val restoreKey = activeItemKey ?: lastFocusedKey
+        activeItemKey = null
         lastFocusedKey = restoreKey
     }
-    LaunchedEffect(activeItem == null) {
-        if (activeItem != null) return@LaunchedEffect
+    LaunchedEffect(opened == null) {
+        if (opened != null) return@LaunchedEffect
         val idx = items.indexOfFirst { it.key == lastFocusedKey }.coerceAtLeast(0)
         listState.scrollToItem(idx)
         withFrameNanos { }
         rowRequesters[lastFocusedKey]?.let { runCatching { it.requestFocus() } }
     }
     BackHandler(enabled = true) {
-        when (TvSettingsLogic.resolveBack(activeItem != null)) {
+        when (TvSettingsLogic.resolveBack(opened != null)) {
             TvSettingsBackAction.CLOSE_PANEL -> closePanel()
             TvSettingsBackAction.EXIT -> onBack()
         }
     }
 
+    val glass = backdropWanted()
+    val backdrop = rememberLayerBackdrop()
     Row(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .tvPageBackdrop()
             .padding(horizontal = SettingsHorizontalMargin, vertical = SettingsVerticalMargin),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .tvRecordBackdrop(glass, backdrop),
+        ) {
             Text(
                 text = "Settings",
                 style = MaterialTheme.typography.headlineMedium,
@@ -135,23 +146,33 @@ fun TvSettingsScreen(
                     TvSettingsRowView(
                         item = item,
                         onFocused = { lastFocusedKey = item.key },
-                        onActivate = {
-                            if (item is TvSettingsItem.Toggle) applyToggle(graph, item)
-                            else if (item !is TvSettingsItem.Info) activeItem = item
-                        },
+                        onActivate = { activateSettingsItem(graph, item) { activeItemKey = it } },
                         modifier = Modifier.focusRequester(requester),
                     )
                 }
             }
         }
-        val opened = activeItem
         if (opened != null) {
-            TvSettingsSidePanel(
-                item = opened,
-                graph = graph,
-                onClose = closePanel,
-            )
+            CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
+                TvSettingsSidePanel(
+                    item = opened,
+                    graph = graph,
+                    onClose = closePanel,
+                )
+            }
         }
+    }
+}
+
+private fun activateSettingsItem(
+    graph: AppGraph,
+    item: TvSettingsItem,
+    onOpen: (String) -> Unit,
+) {
+    when {
+        item is TvSettingsItem.Toggle -> applyToggle(graph, item)
+        item is TvSettingsItem.Info -> Unit
+        else -> onOpen(item.key)
     }
 }
 
@@ -164,23 +185,21 @@ private fun TvSettingsRowView(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant
-    val border = if (focused) accent() else MaterialTheme.colorScheme.outline
-    val enabled = item !is TvSettingsItem.Info
+    val enabled = item !is TvSettingsItem.Info && (item !is TvSettingsItem.Toggle || item.enabled)
+    val rowAlpha = if (enabled || item is TvSettingsItem.Info) 1f else 0.45f
     val rowDescription = "${item.label}, ${item.value}"
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = rowAlpha }
             .semantics { contentDescription = rowDescription }
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocused()
             }
-            .clip(RowShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, border, RowShape)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onActivate)
+            .tvCardSurface(shape = TvStyle.rowShape(), focused = focused)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onActivate)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -204,7 +223,7 @@ private fun TvSettingsRowView(
             }
         }
         if (item is TvSettingsItem.Toggle) {
-            Switch(checked = item.checked, onCheckedChange = null)
+            IosSwitch(checked = item.checked, enabled = item.enabled)
         } else if (enabled) {
             Icon(
                 imageVector = OrielIcons.Chevron,
@@ -232,9 +251,8 @@ private fun TvSettingsSidePanel(
         modifier = modifier
             .width(SettingsPanelWidth)
             .fillMaxHeight()
-            .clip(cardShape())
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, cardShape())
+            .tvPanelArrival()
+            .tvPanelSurface(shape = TvStyle.panelShape(), overVideo = false)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -279,21 +297,13 @@ private fun TvSettingsChoiceList(
         itemsIndexed(options, key = { _, o -> o.id }) { idx, option ->
             val interaction = remember { MutableInteractionSource() }
             var focused by remember { mutableStateOf(false) }
-            val bg = when {
-                focused -> MaterialTheme.colorScheme.surfaceContainerHigh
-                option.selected -> MaterialTheme.colorScheme.surfaceVariant
-                else -> Color.Transparent
-            }
-            val border = if (focused) accent() else if (option.selected) MaterialTheme.colorScheme.outline else Color.Transparent
             val rowMod = if (idx == 0) Modifier.focusRequester(firstRequester) else Modifier
             Row(
                 modifier = rowMod
                     .fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused }
-                    .clip(RowShape)
-                    .background(bg)
-                    .border(if (focused) 2.dp else 1.dp, border, RowShape)
-                    .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton) { onPick(option.id) }
+                    .tvCardSurface(shape = TvStyle.rowShape(), focused = focused, selected = option.selected)
+                    .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.RadioButton) { onPick(option.id) }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -323,9 +333,7 @@ private fun TvSettingsTextPanel(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RowShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RowShape)
+                .tvCardSurface(shape = TvStyle.rowShape(), focused = false)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Text(
@@ -358,6 +366,11 @@ private fun applyToggle(graph: AppGraph, item: TvSettingsItem.Toggle) {
         "return-dislike" -> graph.settings.update { it.copy(returnDislike = next) }
         "pause-history" -> graph.settings.update { it.copy(pauseHistory = next) }
         "pause-search" -> graph.settings.update { it.copy(pauseSearchHistory = next) }
+        "true-black" -> graph.settings.update { it.copy(trueBlack = next) }
+        "reduce-blur" -> graph.settings.update { it.copy(reduceBlur = next) }
+        "liquid-glass" -> graph.settings.update { it.copy(liquidGlass = next) }
+        "reduce-motion" -> graph.settings.update { it.copy(reduceAnimation = next) }
+        "liquid-motion" -> graph.settings.update { it.copy(liquidMotion = next) }
     }
 }
 
@@ -377,6 +390,18 @@ private fun applyChoice(graph: AppGraph, key: String, optionId: String) {
         }
         "visual-style" -> VisualStyle.entries.firstOrNull { it.name == optionId }?.let { v ->
             graph.settings.update { it.copy(visualStyle = v) }
+        }
+        "theme-mode" -> ThemeMode.entries.firstOrNull { it.name == optionId }?.let { m ->
+            graph.settings.update { it.copy(theme = m) }
+        }
+        "accent" -> Accent.entries.firstOrNull { it.name == optionId }?.let { a ->
+            graph.settings.update { it.copy(accent = a) }
+        }
+        "material-accent" -> MaterialAccent.entries.firstOrNull { it.name == optionId }?.let { a ->
+            graph.settings.update { it.copy(materialAccent = a) }
+        }
+        "wash" -> Wash.entries.firstOrNull { it.name == optionId }?.let { w ->
+            graph.settings.update { it.copy(wash = w) }
         }
     }
 }

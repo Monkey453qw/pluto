@@ -1,11 +1,9 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -136,7 +134,7 @@ private fun TvSearchHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .tvPageBackdrop()
                     .padding(horizontal = DetailHorizontalMargin, vertical = DetailVerticalMargin)
                     .let { if (detailCovered) it.focusProperties { canFocus = false } else it },
             ) {

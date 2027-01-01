@@ -1,15 +1,15 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -23,6 +23,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
+import app.pluto.ui.glass.LocalAppBackdrop
+import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import app.pluto.ui.glass.backdropWanted
 
 private val TvHorizontalMargin = 48.dp
 private val TvVerticalMargin = 27.dp
@@ -124,23 +127,29 @@ fun TvShell(
         if (nav.detail != null) nav.closeDetail() else focusRail()
     }
 
+    val glass = backdropWanted()
+    val backdrop = rememberLayerBackdrop()
+    val tabTransition = TvStyle.pageTransition()
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .tvPageBackdrop()
             .padding(horizontal = TvHorizontalMargin, vertical = TvVerticalMargin),
         horizontalArrangement = Arrangement.spacedBy(TvPaneGap),
     ) {
-        TvSideRail(
-            selectedTab = nav.focus.selectedTab,
-            focusRequesters = railRequesters,
-            onSelect = nav::select,
-            onEnterContent = nav::enter,
-        )
+        CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
+            TvSideRail(
+                selectedTab = nav.focus.selectedTab,
+                focusRequesters = railRequesters,
+                onSelect = nav::select,
+                onEnterContent = nav::enter,
+            )
+        }
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .tvRecordBackdrop(glass, backdrop),
         ) {
             val detail = nav.detail
             if (detail != null) {
@@ -154,21 +163,27 @@ fun TvShell(
                     onVideoClick = onVideoClick,
                 )
             } else {
-                TvTabContent(
-                    tab = nav.focus.selectedTab,
-                    focusState = nav.focus,
-                    pendingEnterTab = nav.pendingTab,
-                    onEnterConsumed = { tab -> if (nav.pendingTab == tab) nav.pendingTab = null },
-                    emptyFocusRequester = emptyFocusRequester,
-                    onItemFocused = { tab, itemKey ->
-                        nav.contentFocused = true
-                        nav.focus = nav.focus.rememberFocus(tab, itemKey)
-                    },
-                    onMoveLeftToRail = ::focusRail,
-                    onVideoClick = onVideoClick,
-                    onChannelClick = { channel -> onChannelClick?.invoke(channel) ?: nav.openChannel(channel) },
-                    onPlaylistClick = { item -> onPlaylistClick?.invoke(item) ?: nav.openPlaylist(item) },
-                )
+                AnimatedContent(
+                    targetState = nav.focus.selectedTab,
+                    transitionSpec = { tabTransition },
+                    label = "tvTabContent",
+                ) { activeTab ->
+                    TvTabContent(
+                        tab = activeTab,
+                        focusState = nav.focus,
+                        pendingEnterTab = nav.pendingTab,
+                        onEnterConsumed = { tab -> if (nav.pendingTab == tab) nav.pendingTab = null },
+                        emptyFocusRequester = emptyFocusRequester,
+                        onItemFocused = { tab, itemKey ->
+                            nav.contentFocused = true
+                            nav.focus = nav.focus.rememberFocus(tab, itemKey)
+                        },
+                        onMoveLeftToRail = ::focusRail,
+                        onVideoClick = onVideoClick,
+                        onChannelClick = { channel -> onChannelClick?.invoke(channel) ?: nav.openChannel(channel) },
+                        onPlaylistClick = { item -> onPlaylistClick?.invoke(item) ?: nav.openPlaylist(item) },
+                    )
+                }
             }
         }
     }
