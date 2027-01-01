@@ -30,7 +30,7 @@ fun splitSearchSections(page: SearchPage?): TvSearchSections {
     val items = page.feed.items
     val videos = items
         .filterIsInstance<Video>()
-        .filter { !it.isShort && it.id.isNotBlank() }
+        .filter { it.id.isNotBlank() }
         .distinctBy { it.id }
     val channels = items
         .filterIsInstance<Channel>()
