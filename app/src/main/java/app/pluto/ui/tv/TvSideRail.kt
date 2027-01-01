@@ -97,7 +97,7 @@ fun TvSideRail(
         if (openUtility != null) {
             Spacer(Modifier.heightIn(min = 12.dp))
             TvUtilityScreen.entries.forEachIndexed { index, utility ->
-                val req = utilityRequesters[utility] ?: FocusRequester()
+                val req = utilityRequesters[utility] ?: return@forEachIndexed
                 val model = TvRailItemModel(
                     label = utility.railLabel(),
                     icon = utility.icon(),
