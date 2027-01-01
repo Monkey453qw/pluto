@@ -278,9 +278,10 @@ private fun TvShortsPlayerStage(
                     }
                     .focusable(),
             ) {
+                val pageTransition = TvStyle.pageTransition()
                 AnimatedContent(
                     targetState = display.video,
-                    transitionSpec = { TvStyle.pageTransition() },
+                    transitionSpec = { pageTransition },
                     label = "tvShortVideo",
                     modifier = Modifier.fillMaxSize(),
                 ) { shownShort ->
