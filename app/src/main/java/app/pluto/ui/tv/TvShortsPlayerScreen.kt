@@ -274,7 +274,7 @@ private fun TvShortsPlayerStage(
                     .onFocusChanged { stageFocused = it.isFocused }
                     .onPreviewKeyEvent { event ->
                         if (panelOpen || !stageFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        dispatchShortKey(mapTvShortsKey(event.key), display.error != null, env.connection, onMove, onSeekBy, actions.onOpenMore)
+                        dispatchShortKey(TvShortKeyEnv(env.connection, onMove, onSeekBy, actions.onOpenMore), mapTvShortsKey(event.key), display.error != null)
                     }
                     .focusable(),
             ) {
