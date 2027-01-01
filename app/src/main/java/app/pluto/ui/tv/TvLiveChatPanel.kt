@@ -48,8 +48,8 @@ internal fun TvLiveChatPanel(
     isLive: Boolean,
     chatToken: String?,
     firstRequester: FocusRequester,
-    ended: Boolean = false,
     modifier: Modifier = Modifier,
+    ended: Boolean = false,
 ) {
     val chatState by watchModel.chat.state.collectAsState()
     val polling = TvLiveChatLogic.shouldPoll(
