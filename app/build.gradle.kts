@@ -89,6 +89,17 @@ android {
         }
     }
 
+    flavorDimensions += "device"
+    productFlavors {
+        create("phone") {
+            dimension = "device"
+        }
+        create("tv") {
+            dimension = "device"
+            applicationId = "app.pluto.tv"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -155,7 +166,8 @@ android {
 // install them, so they can't pass for a release. Code scanning builds `assemble` this way. The
 // release workflow refuses to publish anything not signed with the release certificate.
 val hasReleaseSigning = android.signingConfigs.findByName("release") != null
-tasks.matching { it.name == "packageRelease" || it.name == "signReleaseBundle" }.configureEach {
+val releasePackageTasks = setOf("packageRelease", "packagePhoneRelease", "packageTvRelease", "signReleaseBundle", "signPhoneReleaseBundle", "signTvReleaseBundle")
+tasks.matching { it.name in releasePackageTasks }.configureEach {
     doFirst {
         if (!hasReleaseSigning) {
             logger.warn("No release signing key: these release APKs are unsigned and won't install. Copy keystore.properties.example to keystore.properties to sign them (docs/RELEASING.md).")
