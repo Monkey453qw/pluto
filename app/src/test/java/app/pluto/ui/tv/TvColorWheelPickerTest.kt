@@ -1,8 +1,6 @@
 package app.pluto.ui.tv
 
-import app.pluto.ui.theme.hsvArgb
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.hypot
 
@@ -45,12 +43,14 @@ class TvColorWheelPickerTest {
     }
 
     @Test fun hsvArgbAndFormatHexProduceExpectedValues() {
-        val red = hsvArgb(0f, 1f, 1f)
+        val red = TvColorWheelPickerLogic.argbFromHsv(0f, 1f, 1f)
         assertEquals("#FF0000", TvColorWheelPickerLogic.formatHex(red))
-        val black = hsvArgb(120f, 1f, 0f)
+        val black = TvColorWheelPickerLogic.argbFromHsv(120f, 1f, 0f)
         assertEquals("#000000", TvColorWheelPickerLogic.formatHex(black))
-        val white = hsvArgb(240f, 0f, 1f)
+        val white = TvColorWheelPickerLogic.argbFromHsv(240f, 0f, 1f)
         assertEquals("#FFFFFF", TvColorWheelPickerLogic.formatHex(white))
-        assertTrue(TvColorWheelPickerLogic.formatHex(hsvArgb(360f, 1f, 1f)) == "#FF0000")
+        assertEquals("#FF0000", TvColorWheelPickerLogic.formatHex(TvColorWheelPickerLogic.argbFromHsv(360f, 1f, 1f)))
+        assertEquals("#00FF00", TvColorWheelPickerLogic.formatHex(TvColorWheelPickerLogic.argbFromHsv(120f, 1f, 1f)))
+        assertEquals("#0000FF", TvColorWheelPickerLogic.formatHex(TvColorWheelPickerLogic.argbFromHsv(240f, 1f, 1f)))
     }
 }

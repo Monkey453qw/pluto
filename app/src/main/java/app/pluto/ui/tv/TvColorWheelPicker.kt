@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
-import app.pluto.ui.theme.hsvArgb
 import app.pluto.ui.theme.hueFromPosition
 import app.pluto.ui.theme.saturationFromPosition
 import java.util.Locale
@@ -116,10 +115,30 @@ object TvColorWheelPickerLogic {
     fun formatHex(argb: Int): String = String.format(
         Locale.US,
         "#%02X%02X%02X",
-        android.graphics.Color.red(argb),
-        android.graphics.Color.green(argb),
-        android.graphics.Color.blue(argb),
+        (argb shr 16) and 0xFF,
+        (argb shr 8) and 0xFF,
+        argb and 0xFF,
     )
+
+    /** HSV to an opaque ARGB int in plain Kotlin, so it can be tested without Android. */
+    fun argbFromHsv(hue: Float, saturation: Float, value: Float): Int {
+        val h = ((hue % 360f) + 360f) % 360f / 60f
+        val s = saturation.coerceIn(0f, 1f)
+        val v = value.coerceIn(0f, 1f)
+        val c = v * s
+        val x = c * (1f - kotlin.math.abs(h % 2f - 1f))
+        val m = v - c
+        val rgb = when (h.toInt()) {
+            1 -> Triple(x, c, 0f)
+            2 -> Triple(0f, c, x)
+            3 -> Triple(0f, x, c)
+            4 -> Triple(x, 0f, c)
+            5 -> Triple(c, 0f, x)
+            else -> Triple(c, x, 0f)
+        }
+        fun channel(offset: Float): Int = ((offset + m) * 255f).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (channel(rgb.first) shl 16) or (channel(rgb.second) shl 8) or channel(rgb.third)
+    }
 
     fun percentLabel(value: Float): String = "${(value.coerceIn(0f, 1f) * 100f).roundToInt()}%"
 }
@@ -138,7 +157,7 @@ fun TvColorWheelPicker(
     var saturation by rememberSaveable(initialArgb) { mutableFloatStateOf(initialHsv[1]) }
     var brightness by rememberSaveable(initialArgb) { mutableFloatStateOf(initialHsv[2]) }
     val point = remember(hue, saturation) { TvColorWheelPickerLogic.pointFromHsv(hue, saturation) }
-    val currentArgb = hsvArgb(hue, saturation, brightness)
+    val currentArgb = TvColorWheelPickerLogic.argbFromHsv(hue, saturation, brightness)
 
     val wheelRequester = remember { FocusRequester() }
     val brightnessRequester = remember { FocusRequester() }
@@ -387,8 +406,8 @@ private fun TvBrightnessSlider(
         label = "tvBrightnessBorder",
     )
     val borderWidth = TvStyle.focusBorderWidth(focused)
-    val darkEnd = Color(hsvArgb(hue, saturation, 0f))
-    val lightEnd = Color(hsvArgb(hue, saturation, 1f))
+    val darkEnd = Color(TvColorWheelPickerLogic.argbFromHsv(hue, saturation, 0f))
+    val lightEnd = Color(TvColorWheelPickerLogic.argbFromHsv(hue, saturation, 1f))
     val ringColor = MaterialTheme.colorScheme.onBackground
     val percent = TvColorWheelPickerLogic.percentLabel(brightness)
 
