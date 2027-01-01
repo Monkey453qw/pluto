@@ -18,8 +18,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Video
+import app.pluto.graph
 
 enum class TvUtilityScreen {
     SEARCH,
@@ -44,6 +46,9 @@ fun TvRootHost(modifier: Modifier = Modifier) {
     var restoreSearch by remember { mutableIntStateOf(0) }
     var restoreRail by remember { mutableIntStateOf(0) }
     val utilityRequesters = remember { TvUtilityScreen.entries.associateWith { FocusRequester() } }
+    val context = LocalContext.current
+    val settings by context.graph.settings.state.collectAsState()
+    val reduceMotion = settings.reduceAnimation
 
     LaunchedEffect(restoreRail) {
         if (restoreRail == 0) return@LaunchedEffect
@@ -77,6 +82,7 @@ fun TvRootHost(modifier: Modifier = Modifier) {
         LocalTvUtilityOpener provides openUtility,
         LocalTvUtilityRequesters provides utilityRequesters,
     ) {
+        TvLaunchIntroHost(reduceMotion = reduceMotion) {
         Box(modifier = modifier.fillMaxSize()) {
             Box(
                 modifier = if (utility != null) Modifier.fillMaxSize().focusProperties { canFocus = false }
@@ -103,6 +109,7 @@ fun TvRootHost(modifier: Modifier = Modifier) {
                 TvUtilityScreen.SETTINGS -> TvSettingsScreen(onBack = closeUtility)
                 null -> Unit
             }
+        }
         }
     }
 }
