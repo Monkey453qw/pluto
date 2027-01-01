@@ -96,24 +96,19 @@ fun TvSideRail(
         }
         if (openUtility != null) {
             Spacer(Modifier.heightIn(min = 12.dp))
-            TvUtilityScreen.entries.forEachIndexed { index, utility ->
-                val req = utilityRequesters[utility] ?: return@forEachIndexed
+            val settings = TvUtilityScreen.SETTINGS
+            val req = utilityRequesters[settings]
+            if (req != null) {
                 val model = TvRailItemModel(
-                    label = utility.railLabel(),
-                    icon = utility.icon(),
+                    label = settings.railLabel(),
+                    icon = settings.icon(),
                     selected = false,
                     focusRequester = req,
-                    onClick = { openUtility(utility) },
+                    onClick = { openUtility(settings) },
                     onMoveVertical = { direction ->
-                        val prev = TvUtilityScreen.entries.getOrNull(index - 1)
-                        val next = TvUtilityScreen.entries.getOrNull(index + 1)
-                        when {
-                            direction == TvFocusDirection.UP && prev != null -> utilityRequesters[prev]?.requestFocus()
-                            direction == TvFocusDirection.UP -> focusRequesters[lastTab]?.requestFocus()
-                            direction == TvFocusDirection.DOWN && next != null -> utilityRequesters[next]?.requestFocus()
-                        }
+                        if (direction == TvFocusDirection.UP) focusRequesters[lastTab]?.requestFocus()
                     },
-                    onMoveRight = { openUtility(utility) },
+                    onMoveRight = { openUtility(settings) },
                 )
                 TvRailItemView(model = model)
             }
@@ -211,6 +206,7 @@ private fun TvRailItemView(
 
 private fun TvTab.icon(): ImageVector = when (this) {
     TvTab.Home -> OrielIcons.Home
+    TvTab.Shorts -> OrielIcons.Shorts
     TvTab.Subscriptions -> OrielIcons.Subscriptions
     TvTab.You -> OrielIcons.You
     TvTab.Movies -> OrielIcons.Videos

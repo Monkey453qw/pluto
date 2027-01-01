@@ -21,6 +21,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Post
@@ -49,6 +54,7 @@ fun TvRowsPane(
     footerFocusRequester: FocusRequester? = null,
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
     onPostClick: ((Post) -> Unit)? = null,
+    onMoveUpFromFirstRow: (() -> Unit)? = null,
     onFooterFocused: () -> Unit = {},
 ) {
     val openPost = onPostClick ?: LocalTvPostOpener.current ?: {}
@@ -80,9 +86,10 @@ fun TvRowsPane(
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        itemsIndexed(rows, key = { _, row -> row.key }) { _, row ->
+        itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, row ->
             val rowState = remember(row.key) { rowStates.getOrPut(row.key) { LazyListState() } }
-            Column(modifier = Modifier.fillMaxWidth()) {
+            val moveUp = if (rowIndex == 0) onMoveUpFromFirstRow else null
+            Column(modifier = Modifier.fillMaxWidth().moveUpFirstRow(moveUp)) {
                 row.title?.takeIf { it.isNotBlank() }?.let { title ->
                     Text(
                         text = title,
@@ -176,15 +183,26 @@ private fun TvVideoRow(
                 itemRequesters.getOrPut(itemKey) { FocusRequester() }
             }
             val moveLeft = leftTargetOrNull(index, items.size, onMoveLeftToRail)
-            TvVideoCard(
-                video = video,
-                onClick = {
-                    if (video.isShort && onShortClick != null) onShortClick(video, rowShorts) else onVideoClick(video)
-                },
-                modifier = Modifier.focusRequester(requester),
-                onFocused = { onItemFocused(itemKey) },
-                onMoveLeft = moveLeft,
-            )
+            val onClick: () -> Unit = {
+                if (video.isShort && onShortClick != null) onShortClick(video, rowShorts) else onVideoClick(video)
+            }
+            if (row.isShorts) {
+                TvShortCard(
+                    video = video,
+                    onClick = onClick,
+                    modifier = Modifier.focusRequester(requester),
+                    onFocused = { onItemFocused(itemKey) },
+                    onMoveLeft = moveLeft,
+                )
+            } else {
+                TvVideoCard(
+                    video = video,
+                    onClick = onClick,
+                    modifier = Modifier.focusRequester(requester),
+                    onFocused = { onItemFocused(itemKey) },
+                    onMoveLeft = moveLeft,
+                )
+            }
         }
     }
 }
@@ -310,3 +328,17 @@ private fun buildRowItemRefs(rows: List<TvFeedRow>): List<RowItemRef> = buildLis
         }
     }
 }
+
+private fun Modifier.moveUpFirstRow(onMoveUp: (() -> Unit)?): Modifier =
+    if (onMoveUp == null) {
+        this
+    } else {
+        onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                onMoveUp()
+                true
+            } else {
+                false
+            }
+        }
+    }
