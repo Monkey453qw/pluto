@@ -70,7 +70,7 @@ class TvTabStateTest {
         assertEquals(-1, TvFocusOrder.resolveInitialItemIndex(emptyList(), "b"))
     }
 
-    @Test fun feedToTvRowsDropsShortsAndChunksLongUntitledFeed() {
+    @Test fun feedToTvRowsKeepsShortsShelfAndChunksLongUntitledFeed() {
         val videos = (1..15).map { Video(id = "v$it", title = "Video $it") }
         val short = Video(id = "s1", title = "Short 1", isShort = true)
         val feed = Feed(
@@ -81,14 +81,27 @@ class TvTabStateTest {
             ),
         )
         val rows = feedToTvRows(feed, "home")
-        assertEquals(3, rows.size)
-        val first = rows[0] as TvFeedRow.Videos
-        val second = rows[1] as TvFeedRow.Videos
-        val third = rows[2] as TvFeedRow.Videos
+        assertEquals(4, rows.size)
+        val shorts = rows[0] as TvFeedRow.Shorts
+        val first = rows[1] as TvFeedRow.Videos
+        val second = rows[2] as TvFeedRow.Videos
+        val third = rows[3] as TvFeedRow.Videos
+        assertEquals("Shorts", shorts.title)
+        assertEquals(listOf("s1"), shorts.items.map { it.id })
         assertEquals(12, first.items.size)
         assertEquals(3, second.items.size)
         assertEquals("Featured", third.title)
         assertEquals(1, third.items.size)
+    }
+
+    @Test fun shortQueueKeepsShelfOrderOnceEach() {
+        val items = listOf(
+            Video(id = "s1", title = "One", isShort = true),
+            Video(id = "v1", title = "Video"),
+            Video(id = "s2", title = "Two", isShort = true),
+            Video(id = "s1", title = "One", isShort = true),
+        )
+        assertEquals(listOf("s1", "s2"), shortQueue(items))
     }
 
     @Test fun sortSubscriptionsByFeedPrioritizesRecentUploadsAndDeduplicates() {

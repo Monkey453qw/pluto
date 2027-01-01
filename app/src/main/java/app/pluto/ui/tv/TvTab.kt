@@ -125,6 +125,13 @@ sealed interface TvFeedRow {
         override val title: String?,
         val items: List<Channel>,
     ) : TvFeedRow
+
+    /** A Shorts shelf, kept apart from the videos: each short opens the Shorts player from its place in the row. */
+    data class Shorts(
+        override val key: String,
+        override val title: String?,
+        val items: List<Video>,
+    ) : TvFeedRow
 }
 
 data class TvPlaylistItem(
@@ -141,7 +148,13 @@ private const val MAX_ROW_VIDEOS = 12
 fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
     val rows = ArrayList<TvFeedRow>()
     feed.shelves.forEachIndexed { shelfIndex, shelf ->
-        if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) return@forEachIndexed
+        if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) {
+            val shorts = shelf.items.filterIsInstance<Video>().filter { it.isShort }.distinctBy { it.id }.take(MAX_ROW_VIDEOS)
+            if (shorts.isNotEmpty()) {
+                rows += TvFeedRow.Shorts(key = "$keyPrefix-shorts-$shelfIndex", title = shelf.title, items = shorts)
+            }
+            return@forEachIndexed
+        }
         val videos = shelf.items.filterIsInstance<Video>().filter { !it.isShort }
         if (videos.isEmpty()) return@forEachIndexed
         if (shelf.kind == ShelfKind.FEED && shelf.title == null && videos.size > MAX_ROW_VIDEOS) {

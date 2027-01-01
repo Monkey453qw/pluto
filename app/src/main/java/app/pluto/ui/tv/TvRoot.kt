@@ -38,9 +38,7 @@ fun TvRoot(
     var watching by remember { mutableStateOf<Video?>(null) }
     var restoreFocus by remember { mutableIntStateOf(0) }
     val activeVideo = watching
-    val handleVideoClick: (Video) -> Unit = onVideoClick ?: { video ->
-        if (!video.isShort) watching = video
-    }
+    val handleVideoClick: (Video) -> Unit = onVideoClick ?: { video -> watching = video }
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = if (activeVideo != null) {
@@ -145,6 +143,7 @@ private fun TvHomePane(
     val account by graph.account.account.collectAsState()
     val profile by graph.account.active.collectAsState()
     val showPlaylists by graph.settings.state.collectSlice { it.homePlaylists }
+    val showShorts by graph.settings.state.collectSlice { it.homeShorts }
     val homeSeen = remember(profile.id, signedIn) { HomeSeen(context, "${profile.id}_$signedIn") }
     val model: FeedModel = viewModel(key = "tv-home:${profile.id}:$signedIn") {
         FeedModel(
@@ -172,10 +171,10 @@ private fun TvHomePane(
         model.owner = owner
         if (before != null) model.reload(fresh = true)
     }
-    val shownFeed = remember(state.feed, showPlaylists) {
+    val shownFeed = remember(state.feed, showPlaylists, showShorts) {
         state.feed?.let { raw ->
-            val withoutShorts = HomeComposer.dropShorts(raw)
-            if (showPlaylists) withoutShorts else HomeComposer.dropPlaylists(withoutShorts)
+            val withoutPlaylists = if (showPlaylists) raw else HomeComposer.dropPlaylists(raw)
+            if (showShorts) withoutPlaylists else HomeComposer.dropShorts(withoutPlaylists)
         }
     }
     TvFeedPane(
