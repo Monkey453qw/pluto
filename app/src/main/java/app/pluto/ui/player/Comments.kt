@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import app.pluto.ui.i18n.Text
+import coil3.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -43,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Comment
+import app.pluto.core.model.CommentImage
 import app.pluto.core.model.SortOption
 import app.pluto.ui.AlertAction
 import app.pluto.ui.AlertSpec
@@ -303,6 +307,23 @@ private fun Modifier.thread(shown: Boolean, from: Dp): Modifier {
     }
 }
 
+/** The picture or GIF a comment carries, drawn at its own shape but never taller than a third of the sheet. */
+@Composable
+private fun CommentPhoto(image: CommentImage, modifier: Modifier = Modifier) {
+    val ratio = if (image.width > 0 && image.height > 0) image.width.toFloat() / image.height else 16f / 9f
+    AsyncImage(
+        model = image.url,
+        contentDescription = "Picture attached to this comment",
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(ratio)
+            .heightIn(max = 240.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(veil()),
+    )
+}
+
 /** A comment: whose it is and when, its words, then how many liked it and its replies. */
 @Composable
 private fun CommentRow(comment: Comment, creator: String?, open: Boolean, taps: CommentTaps, modifier: Modifier) {
@@ -311,6 +332,7 @@ private fun CommentRow(comment: Comment, creator: String?, open: Boolean, taps: 
         Column(Modifier.padding(start = FACE_GAP).weight(1f)) {
             Author(comment, taps)
             CommentText(comment.text, taps.text, Modifier.padding(top = 3.dp))
+            comment.image?.let { CommentPhoto(it, Modifier.padding(top = 8.dp)) }
             Reception(comment, creator, open, taps)
         }
     }
@@ -323,6 +345,7 @@ private fun ReplyRow(reply: Comment, creator: String?, taps: CommentTaps, modifi
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
             Author(reply, taps)
             CommentText(reply.text, taps.text, Modifier.padding(top = 2.dp))
+            reply.image?.let { CommentPhoto(it, Modifier.padding(top = 6.dp)) }
             Reception(reply, creator, open = false, taps)
         }
     }
