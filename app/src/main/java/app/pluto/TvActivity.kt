@@ -11,7 +11,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import app.pluto.data.ThemeMode
 import app.pluto.playback.PlaybackService
 import app.pluto.ui.i18n.AppLocale
@@ -27,8 +26,6 @@ class TvActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val settings by graph.settings.state.collectAsState()
-            // The style the app started in: a new choice waits for a restart to apply.
-            val activeStyle = remember { settings.visualStyle }
             val dark = when (settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
@@ -47,7 +44,7 @@ class TvActivity : ComponentActivity() {
                 accent = settings.accent,
                 wash = settings.wash.strength,
                 trueBlack = settings.trueBlack,
-                visualStyle = activeStyle,
+                visualStyle = settings.visualStyle,
                 materialAccent = settings.materialAccent,
                 materialCustomArgb = settings.materialCustomArgb,
             ) {

@@ -1,7 +1,6 @@
 package app.pluto.ui.tv
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -30,14 +27,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.i18n.Text
-import app.pluto.ui.theme.accent
+import app.pluto.ui.theme.TilePress
 
 const val TV_KEY_SPACE = "Space"
 const val TV_KEY_BACKSPACE = "Backspace"
 const val TV_KEY_CLEAR = "Clear"
 const val TV_KEY_SUBMIT = "Submit"
-
-private val KeyShape = RoundedCornerShape(8.dp)
 
 object TvKeyboardLogic {
     val rows: List<List<String>> = listOf(
@@ -105,25 +100,19 @@ private fun TvKeyboardButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = when {
-        focused -> MaterialTheme.colorScheme.primary
-        isAction -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    val fg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val border = if (focused) accent() else MaterialTheme.colorScheme.outline
+    val shape = TvStyle.keyShape()
+    val targetFg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val fg by animateColorAsState(targetFg, TvStyle.colorSpec(), label = "tvKeyFg")
 
     Box(
         modifier = modifier
             .heightIn(min = 42.dp)
             .semantics { contentDescription = label }
             .onFocusChanged { focused = it.isFocused }
-            .clip(KeyShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, border, KeyShape)
+            .tvKeySurface(shape = shape, focused = focused, isAction = isAction)
             .clickable(
                 interactionSource = interaction,
-                indication = null,
+                indication = TilePress,
                 role = Role.Button,
                 onClick = onClick,
             )

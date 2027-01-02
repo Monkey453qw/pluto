@@ -1,13 +1,11 @@
 package app.pluto.ui.tv
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -30,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -41,17 +37,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.i18n.Text
-import app.pluto.ui.theme.LocalLiquidMotion
 import app.pluto.ui.theme.LocalReduceAnimation
-import app.pluto.ui.theme.Sp
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.fade
 
-private val RailItemShape = RoundedCornerShape(14.dp)
 private val RailMinItemWidth = 52.dp
 private val RailMinItemHeight = 52.dp
 private val RailIconSize = 24.dp
@@ -73,6 +66,7 @@ fun TvSideRail(
         modifier = modifier
             .fillMaxHeight()
             .widthIn(min = RailMinItemWidth)
+            .tvRailContainerSurface(TvStyle.railShape())
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.Start,
@@ -144,19 +138,15 @@ private fun TvRailItemView(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     var isFocused by remember { mutableStateOf(false) }
+    val itemShape = TvStyle.rowShape()
     val focusRing = accent()
-    val container = when {
-        isFocused -> MaterialTheme.colorScheme.surfaceContainerHigh
-        model.selected -> MaterialTheme.colorScheme.surfaceVariant
-        else -> MaterialTheme.colorScheme.background
-    }
-    val tint = when {
+    val targetTint = when {
         isFocused -> MaterialTheme.colorScheme.onBackground
         model.selected -> focusRing
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val borderColor = if (isFocused) focusRing else container
-    val borderWidth = if (isFocused) 2.dp else 1.dp
+    val tint by animateColorAsState(targetTint, TvStyle.colorSpec(), label = "tvRailTint")
+    val fadeMs = TvStyle.overlayFadeMs()
 
     Row(
         modifier = modifier
@@ -183,12 +173,10 @@ private fun TvRailItemView(
             }
             .widthIn(min = RailMinItemWidth)
             .heightIn(min = RailMinItemHeight)
-            .clip(RailItemShape)
-            .background(container)
-            .border(borderWidth, borderColor, RailItemShape)
+            .tvRailItemSurface(itemShape, focused = isFocused, selected = model.selected)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TilePress,
                 role = Role.Tab,
                 onClick = model.onClick,
             )
@@ -202,11 +190,11 @@ private fun TvRailItemView(
             modifier = Modifier.size(RailIconSize),
         )
         val reduceMotion = LocalReduceAnimation.current
-        val expandSpec = tvRailExpandSpec()
+        val expandSpec = TvStyle.railExpandSpec()
         AnimatedVisibility(
             visible = isFocused,
-            enter = if (reduceMotion) fadeIn(fade(180)) else fadeIn(fade(180)) + expandHorizontally(expandSpec),
-            exit = if (reduceMotion) fadeOut(fade(160)) else fadeOut(fade(160)) + shrinkHorizontally(expandSpec),
+            enter = if (reduceMotion) fadeIn(fade(fadeMs)) else fadeIn(fade(fadeMs)) + expandHorizontally(expandSpec),
+            exit = if (reduceMotion) fadeOut(fade(fadeMs)) else fadeOut(fade(fadeMs)) + shrinkHorizontally(expandSpec),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(12.dp))
@@ -220,10 +208,6 @@ private fun TvRailItemView(
         }
     }
 }
-
-@Composable
-private fun tvRailExpandSpec(): FiniteAnimationSpec<IntSize> =
-    if (LocalLiquidMotion.current) Sp.Snappy.spec() else Sp.Page.spec()
 
 private fun TvTab.icon(): ImageVector = when (this) {
     TvTab.Home -> OrielIcons.Home

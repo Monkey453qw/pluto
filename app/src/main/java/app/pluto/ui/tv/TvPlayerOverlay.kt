@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Video
 import app.pluto.ui.components.ActivityIndicator
 import app.pluto.ui.components.OrielIcons
-import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 import app.pluto.ui.theme.fade
 
@@ -67,12 +66,13 @@ internal fun TvPlayerOverlay(
 ) {
     val error = state.error
     val showChrome = state.controlsVisible || error != null
+    val fadeMs = TvStyle.overlayFadeMs()
 
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = showChrome,
-            enter = fadeIn(fade()),
-            exit = fadeOut(fade()),
+            enter = fadeIn(fade(fadeMs)),
+            exit = fadeOut(fade(fadeMs)),
             modifier = Modifier.fillMaxSize(),
         ) {
             TvPlayerScrims(state = state, onTogglePlay = onTogglePlay, onOpenOptions = onOpenOptions)
@@ -237,11 +237,10 @@ private fun TvOverlayPill(
         style = MaterialTheme.typography.labelLarge,
         color = if (highlighted) accent() else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
         modifier = Modifier
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+            .tvOverlayPillSurface(shape = CircleShape, focused = highlighted, alpha = 0.6f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TilePress,
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -337,12 +336,10 @@ private fun TvCenterPlayBadge(
     Box(
         modifier = modifier
             .size(CenterBadgeSize)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
-            .border(2.dp, accent(), CircleShape)
+            .tvOverlayPillSurface(shape = CircleShape, focused = true, alpha = 0.62f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TilePress,
                 role = Role.Button,
                 onClick = onClick,
             ),
@@ -363,11 +360,11 @@ private fun TvPlayerErrorCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val shape = TvStyle.panelShape()
     Column(
         modifier = modifier
-            .clip(cardShape())
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f))
-            .border(1.dp, MaterialTheme.colorScheme.outline, cardShape())
+            .tvPanelArrival()
+            .tvPanelSurface(shape = shape, overVideo = true)
             .padding(horizontal = 36.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -386,12 +383,10 @@ private fun TvPlayerErrorCard(
         )
         Row(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .border(2.dp, accent(), CircleShape)
+                .tvChipSurface(shape = CircleShape, focused = true, selected = false)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = TilePress,
                     role = Role.Button,
                     onClick = onRetry,
                 )

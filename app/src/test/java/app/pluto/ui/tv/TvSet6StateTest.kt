@@ -10,6 +10,7 @@ import app.pluto.core.model.Video
 import app.pluto.data.LibraryState
 import app.pluto.data.LocalPlaylist
 import app.pluto.data.SettingsState
+import app.pluto.data.VisualStyle
 import app.pluto.data.WatchEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,5 +97,34 @@ class TvSet6StateTest {
         assertTrue(items.any { it.key == "caption-language" && it is TvSettingsItem.TextEntry })
         assertTrue(items.any { it.key == "sponsorblock" && it is TvSettingsItem.Toggle })
         assertTrue(items.any { it.key == "version" && it.value == "1.5.2" })
+    }
+
+    @Test fun settingsExposeAppearanceControlsWithoutHomeLayout() {
+        val glass = TvSettingsLogic.buildItems(
+            SettingsState(visualStyle = VisualStyle.LIQUID_GLASS, reduceBlur = true, reduceAnimation = true, liquidGlass = true, liquidMotion = true),
+            "Signed out",
+            "1.5.2",
+        )
+        assertTrue(glass.any { it.key == "visual-style" })
+        assertTrue(glass.any { it.key == "theme-mode" })
+        assertTrue(glass.any { it.key == "accent" })
+        assertFalse(glass.any { it.key == "material-accent" })
+        assertTrue(glass.any { it.key == "true-black" })
+        assertTrue(glass.any { it.key == "wash" })
+        assertFalse(glass.any { it.key == "home-layout" })
+        val liquidGlass = glass.first { it.key == "liquid-glass" } as TvSettingsItem.Toggle
+        assertFalse(liquidGlass.enabled)
+        assertFalse(liquidGlass.checked)
+        val liquidMotion = glass.first { it.key == "liquid-motion" } as TvSettingsItem.Toggle
+        assertFalse(liquidMotion.enabled)
+        assertFalse(liquidMotion.checked)
+
+        val expressive = TvSettingsLogic.buildItems(
+            SettingsState(visualStyle = VisualStyle.MATERIAL_YOU),
+            "Signed out",
+            "1.5.2",
+        )
+        assertTrue(expressive.any { it.key == "material-accent" })
+        assertFalse(expressive.any { it.key == "accent" })
     }
 }
