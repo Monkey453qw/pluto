@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,6 +60,7 @@ import app.pluto.graph
 import app.pluto.ui.components.IosSwitch
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.glass.LocalAppBackdrop
+import app.pluto.ui.glass.backdrop.backdrops.LayerBackdrop
 import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import app.pluto.ui.glass.backdropWanted
 import app.pluto.ui.i18n.Text
@@ -81,6 +84,7 @@ fun TvSettingsScreen(
         TvSettingsLogic.buildItems(settings, accountSummary, BuildConfig.VERSION_NAME)
     }
     var activeItemKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var showColorPicker by rememberSaveable { mutableStateOf(false) }
     val opened = activeItemKey?.let { key -> items.firstOrNull { it.key == key } }
     var lastFocusedKey by rememberSaveable {
         mutableStateOf(items.firstOrNull { it !is TvSettingsItem.Info }?.key.orEmpty())
@@ -101,63 +105,163 @@ fun TvSettingsScreen(
         rowRequesters[lastFocusedKey]?.let { runCatching { it.requestFocus() } }
     }
     BackHandler(enabled = true) {
-        when (TvSettingsLogic.resolveBack(opened != null)) {
-            TvSettingsBackAction.CLOSE_PANEL -> closePanel()
-            TvSettingsBackAction.EXIT -> onBack()
+        when {
+            showColorPicker -> showColorPicker = false
+            TvSettingsLogic.resolveBack(opened != null) == TvSettingsBackAction.CLOSE_PANEL -> closePanel()
+            else -> onBack()
         }
     }
 
     val glass = backdropWanted()
     val backdrop = rememberLayerBackdrop()
-    Row(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .tvPageBackdrop()
-            .padding(horizontal = SettingsHorizontalMargin, vertical = SettingsVerticalMargin),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+            .tvPageBackdrop(),
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .tvRecordBackdrop(glass, backdrop),
+                .fillMaxSize()
+                .focusProperties { canFocus = !showColorPicker }
+                .tvRecordBackdrop(glass && showColorPicker, backdrop)
+                .padding(horizontal = SettingsHorizontalMargin, vertical = SettingsVerticalMargin),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Text(
-                text = "Settings",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+            TvSettingsListColumn(
+                items = items,
+                listState = listState,
+                rowRequesters = rowRequesters,
+                onItemFocused = { lastFocusedKey = it },
+                onItemActivated = { item -> activateSettingsItem(graph, item) { activeItemKey = it } },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .tvRecordBackdrop(glass && !showColorPicker, backdrop),
             )
-            Spacer(Modifier.height(14.dp))
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
-                    val showSection = index == 0 || items[index - 1].section != item.section
-                    if (showSection) {
-                        Text(
-                            text = item.section,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = if (index == 0) 0.dp else 10.dp, bottom = 4.dp, start = 4.dp),
-                        )
-                    }
-                    val requester = remember(item.key) { rowRequesters.getOrPut(item.key) { FocusRequester() } }
-                    TvSettingsRowView(
-                        item = item,
-                        onFocused = { lastFocusedKey = item.key },
-                        onActivate = { activateSettingsItem(graph, item) { activeItemKey = it } },
-                        modifier = Modifier.focusRequester(requester),
+            TvSettingsSidePanelSlot(
+                opened = opened,
+                graph = graph,
+                glass = glass,
+                backdrop = backdrop,
+                pickerOpen = showColorPicker,
+                onOpenCustomColor = { showColorPicker = true },
+                onClose = closePanel,
+            )
+        }
+        TvSettingsPickerSlot(
+            visible = showColorPicker,
+            initialArgb = settings.materialCustomArgb,
+            glass = glass,
+            backdrop = backdrop,
+            onSave = { pickedArgb ->
+                graph.settings.update {
+                    it.copy(
+                        materialAccent = MaterialAccent.CUSTOM,
+                        materialCustomArgb = pickedArgb,
                     )
                 }
-            }
-        }
-        if (opened != null) {
-            CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
-                TvSettingsSidePanel(
-                    item = opened,
-                    graph = graph,
-                    onClose = closePanel,
+                showColorPicker = false
+                closePanel()
+            },
+            onCancel = { showColorPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun TvSettingsSidePanelSlot(
+    opened: TvSettingsItem?,
+    graph: AppGraph,
+    glass: Boolean,
+    backdrop: LayerBackdrop,
+    pickerOpen: Boolean,
+    onOpenCustomColor: () -> Unit,
+    onClose: () -> Unit,
+) {
+    if (opened == null) return
+    CompositionLocalProvider(LocalAppBackdrop provides if (glass && !pickerOpen) backdrop else null) {
+        TvSettingsSidePanel(
+            item = opened,
+            graph = graph,
+            pickerOpen = pickerOpen,
+            onOpenCustomColor = onOpenCustomColor,
+            onClose = onClose,
+        )
+    }
+}
+
+@Composable
+private fun TvSettingsPickerSlot(
+    visible: Boolean,
+    initialArgb: Int,
+    glass: Boolean,
+    backdrop: LayerBackdrop,
+    onSave: (Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    if (!visible) return
+    TvSettingsColorPickerOverlay(
+        initialArgb = initialArgb,
+        glass = glass,
+        backdrop = backdrop,
+        onSave = onSave,
+        onCancel = onCancel,
+    )
+}
+
+@Composable
+private fun TvSettingsColorPickerOverlay(
+    initialArgb: Int,
+    glass: Boolean,
+    backdrop: LayerBackdrop,
+    onSave: (Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
+        TvColorWheelPicker(
+            initialArgb = initialArgb,
+            onSave = onSave,
+            onCancel = onCancel,
+        )
+    }
+}
+
+@Composable
+private fun TvSettingsListColumn(
+    items: List<TvSettingsItem>,
+    listState: LazyListState,
+    rowRequesters: MutableMap<String, FocusRequester>,
+    onItemFocused: (String) -> Unit,
+    onItemActivated: (TvSettingsItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = "Settings",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.height(14.dp))
+        LazyColumn(
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+                val showSection = index == 0 || items[index - 1].section != item.section
+                if (showSection) {
+                    Text(
+                        text = item.section,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = if (index == 0) 0.dp else 10.dp, bottom = 4.dp, start = 4.dp),
+                    )
+                }
+                val requester = remember(item.key) { rowRequesters.getOrPut(item.key) { FocusRequester() } }
+                TvSettingsRowView(
+                    item = item,
+                    onFocused = { onItemFocused(item.key) },
+                    onActivate = { onItemActivated(item) },
+                    modifier = Modifier.focusRequester(requester),
                 )
             }
         }
@@ -239,11 +343,14 @@ private fun TvSettingsRowView(
 private fun TvSettingsSidePanel(
     item: TvSettingsItem,
     graph: AppGraph,
+    pickerOpen: Boolean,
+    onOpenCustomColor: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val firstRequester = remember(item.key) { FocusRequester() }
-    LaunchedEffect(item.key) {
+    LaunchedEffect(item.key, pickerOpen) {
+        if (pickerOpen) return@LaunchedEffect
         withFrameNanos { }
         runCatching { firstRequester.requestFocus() }
     }
@@ -266,8 +373,12 @@ private fun TvSettingsSidePanel(
                 options = item.options,
                 firstRequester = firstRequester,
                 onPick = { optionId ->
-                    applyChoice(graph, item.key, optionId)
-                    onClose()
+                    if (item.key == "material-accent" && optionId == MaterialAccent.CUSTOM.name) {
+                        onOpenCustomColor()
+                    } else {
+                        applyChoice(graph, item.key, optionId)
+                        onClose()
+                    }
                 },
             )
             is TvSettingsItem.TextEntry -> TvSettingsTextPanel(
