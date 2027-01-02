@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,13 +64,21 @@ fun TvStateView(
     focusRequester: FocusRequester? = null,
     onFocused: () -> Unit = {},
     onMoveLeft: (() -> Unit)? = null,
+    fillMaxSize: Boolean = true,
 ) {
     val presentation = state.presentation()
     val hasButton = presentation.actionLabel != null && presentation.onAction != null
     var containerFocused by remember { mutableStateOf(false) }
+    val boxModifier = if (fillMaxSize) {
+        modifier.fillMaxSize()
+    } else {
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 24.dp)
+    }
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = boxModifier,
         contentAlignment = Alignment.Center,
     ) {
         Column(

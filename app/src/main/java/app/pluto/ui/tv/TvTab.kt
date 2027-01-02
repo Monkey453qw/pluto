@@ -1,5 +1,6 @@
 package app.pluto.ui.tv
 
+import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Playlist
 import app.pluto.core.model.ShelfKind
@@ -16,6 +17,20 @@ sealed class TvTab(val id: String, val label: String) {
 
         fun fromId(id: String): TvTab = entries.firstOrNull { it.id == id } ?: Home
     }
+}
+
+sealed interface TvDetailPage {
+    val fromTab: TvTab
+
+    data class ChannelDetail(
+        val channel: Channel,
+        override val fromTab: TvTab,
+    ) : TvDetailPage
+
+    data class PlaylistDetail(
+        val item: TvPlaylistItem,
+        override val fromTab: TvTab,
+    ) : TvDetailPage
 }
 
 enum class TvFocusDirection { UP, DOWN, LEFT, RIGHT }
@@ -80,6 +95,12 @@ sealed interface TvFeedRow {
         override val title: String?,
         val items: List<TvPlaylistItem>,
     ) : TvFeedRow
+
+    data class Channels(
+        override val key: String,
+        override val title: String?,
+        val items: List<Channel>,
+    ) : TvFeedRow
 }
 
 data class TvPlaylistItem(
@@ -88,6 +109,7 @@ data class TvPlaylistItem(
     val subtitle: String?,
     val thumbnail: String?,
     val source: Playlist? = null,
+    val localId: String? = null,
 )
 
 private const val MAX_ROW_VIDEOS = 12
@@ -116,3 +138,32 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
     }
     return rows
 }
+
+fun videosToTvRows(videos: List<Video>, keyPrefix: String): List<TvFeedRow.Videos> =
+    videos
+        .filter { !it.isShort }
+        .distinctBy { it.id }
+        .chunked(MAX_ROW_VIDEOS)
+        .mapIndexed { index, chunk ->
+            TvFeedRow.Videos(
+                key = "$keyPrefix-row-$index",
+                title = null,
+                items = chunk,
+            )
+        }
+
+fun sortSubscriptionsByFeed(channels: List<Channel>, feed: Feed?): List<Channel> {
+    val order = HashMap<String, Int>()
+    feed?.items?.forEachIndexed { index, item ->
+        (item as? Video)?.channel?.id?.let { order.putIfAbsent(it, index) }
+    }
+    return channels.distinctBy { it.id }.sortedBy { order[it.id] ?: Int.MAX_VALUE }
+}
+
+fun isOfflineError(error: String): Boolean =
+    error.contains("offline", ignoreCase = true) ||
+        error.contains("check your connection", ignoreCase = true)
+
+fun errorToTvContentState(error: String, onRetry: () -> Unit): TvContentState =
+    if (isOfflineError(error)) TvContentState.Offline(error, onRetry)
+    else TvContentState.Error(error, onRetry)

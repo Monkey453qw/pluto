@@ -33,10 +33,13 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
+import app.pluto.ui.components.Avatar
 import app.pluto.ui.components.DurationBadge
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.cardShape
@@ -45,6 +48,7 @@ import app.pluto.ui.theme.accent
 import app.pluto.util.Thumbnails
 
 val TvCardWidth = 260.dp
+val TvChannelCardWidth = 148.dp
 private const val TV_CARD_FOCUS_SCALE = 1.04f
 private val TvCardBorderFocused = 2.dp
 private val TvCardBorderUnfocused = 1.dp
@@ -196,6 +200,98 @@ private fun TvCardFrame(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+fun TvChannelCard(
+    channel: Channel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = TvChannelCardWidth,
+    onFocused: () -> Unit = {},
+    onMoveLeft: (() -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        label = "tvChannelCardScale",
+    )
+    val shape = cardShape()
+    val focusRing = accent()
+    val container = if (isFocused) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val borderColor = if (isFocused) focusRing else MaterialTheme.colorScheme.outline
+    val borderWidth = if (isFocused) TvCardBorderFocused else TvCardBorderUnfocused
+    val titleColor = if (isFocused) {
+        MaterialTheme.colorScheme.onBackground
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    Column(
+        modifier = modifier
+            .width(width)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .onFocusChanged { state ->
+                isFocused = state.isFocused
+                if (state.isFocused) onFocused()
+            }
+            .onPreviewKeyEvent { event ->
+                if (onMoveLeft != null && event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+                    onMoveLeft()
+                    true
+                } else {
+                    false
+                }
+            }
+            .clip(shape)
+            .background(container)
+            .border(borderWidth, borderColor, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Avatar(
+            url = channel.avatar,
+            size = 64.dp,
+            name = channel.title,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = channel.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = titleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val meta = channel.subscribersText ?: channel.handle
+        if (!meta.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
