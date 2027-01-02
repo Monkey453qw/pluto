@@ -83,7 +83,7 @@ jobs:
             "$dir/release.p12" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$dir/keystore.properties"
           echo "ORIEL_SIGNING_PROPERTIES=$dir/keystore.properties" >> "$GITHUB_ENV"
       - name: Test
-        run: ./gradlew --no-daemon :core:test :app:testDebugUnitTest
+        run: ./gradlew --no-daemon :core:test :app:testPhoneDebugUnitTest
       - name: Build
         run: ./gradlew --no-daemon :app:assembleRelease
       - name: Collect the APK
@@ -96,7 +96,7 @@ jobs:
           built=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
           [ "$built" = "$version" ] || { echo "tag $TAG does not match versionName $built"; exit 1; }
           for abi in arm64-v8a armeabi-v7a; do
-            apk="app/build/outputs/apk/release/app-$abi-release.apk"
+            apk="app/build/outputs/apk/phone/release/app-phone-$abi-release.apk"
             [ -f "$apk" ] || { echo "no $abi release APK"; exit 1; }
             name="Pluto-$version-$abi.apk"
             cp "$apk" "dist/$name"
