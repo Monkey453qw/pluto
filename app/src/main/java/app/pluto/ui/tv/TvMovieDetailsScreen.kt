@@ -1,8 +1,9 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -21,10 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,11 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.cardShape
+import app.pluto.ui.glass.LocalAppBackdrop
+import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
+import app.pluto.ui.glass.backdropWanted
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
@@ -68,7 +71,6 @@ import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 
 private val DetailsPosterWidth = 220.dp
-private val SourceRowShape = RoundedCornerShape(10.dp)
 private const val POSTER_RATIO = 2f / 3f
 
 @Composable
@@ -150,9 +152,14 @@ fun TvMovieDetailsScreen(
         statusMessage = statusMessage,
     )
 
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val glass = backdropWanted()
+    val backdrop = rememberLayerBackdrop()
+    Box(modifier = modifier.fillMaxSize().tvPageBackdrop()) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .tvRecordBackdrop(glass, backdrop)
+                .padding(horizontal = 48.dp, vertical = 27.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             RemoteImage(
@@ -174,16 +181,18 @@ fun TvMovieDetailsScreen(
             )
         }
         if (showSources) {
-            TvMovieSourcesPanel(
-                streams = playableStreams,
-                loading = streamsState.isAnyLoading,
-                emptyReason = streamsState.emptyStateReason,
-                firstRequester = firstSourceRequester,
-                onPick = { stream ->
-                    showSources = false
-                    onPlayStream(stream, meta, playStartMs)
-                },
-            )
+            CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
+                TvMovieSourcesPanel(
+                    streams = playableStreams,
+                    loading = streamsState.isAnyLoading,
+                    emptyReason = streamsState.emptyStateReason,
+                    firstRequester = firstSourceRequester,
+                    onPick = { stream ->
+                        showSources = false
+                        onPlayStream(stream, meta, playStartMs)
+                    },
+                )
+            }
         }
     }
 }
@@ -372,21 +381,14 @@ private fun TvDetailsActionButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = when {
-        focused -> accent()
-        primary -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    val fg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
-    val border = if (focused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline
+    val targetFg = if (focused) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
+    val fg by animateColorAsState(targetFg, TvStyle.colorSpec(), label = "tvDetailsBtnFg")
     Box(
         modifier = modifier
             .semantics { contentDescription = label }
             .onFocusChanged { focused = it.isFocused }
-            .clip(CircleShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, border, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .tvChipSurface(shape = CircleShape, focused = focused, selected = primary)
+            .clickable(interactionSource = interaction, indication = TilePress, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -406,7 +408,7 @@ private fun TvMovieSourcesPanel(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f))
             .padding(horizontal = 48.dp, vertical = 27.dp),
         contentAlignment = Alignment.CenterEnd,
     ) {
@@ -414,9 +416,8 @@ private fun TvMovieSourcesPanel(
             modifier = Modifier
                 .width(420.dp)
                 .fillMaxHeight()
-                .clip(cardShape())
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, cardShape())
+                .tvPanelArrival()
+                .tvPanelSurface(shape = TvStyle.panelShape(), overVideo = false)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -446,8 +447,6 @@ private fun TvSourceRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val bg = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant
-    val border = if (focused) accent() else MaterialTheme.colorScheme.outline
     val detail = stream.streamSubtitle ?: stream.addonName
     val rowDescription = "${stream.streamLabel}, $detail"
     Column(
@@ -455,10 +454,8 @@ private fun TvSourceRow(
             .fillMaxWidth()
             .semantics { contentDescription = rowDescription }
             .onFocusChanged { focused = it.isFocused }
-            .clip(SourceRowShape)
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, border, SourceRowShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .tvCardSurface(shape = TvStyle.rowShape(), focused = focused)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(

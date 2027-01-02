@@ -1,8 +1,7 @@
 package app.pluto.ui.tv
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -46,14 +44,12 @@ import app.pluto.ui.components.DurationBadge
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
-import app.pluto.ui.theme.accent
+import app.pluto.ui.theme.CardPress
 import app.pluto.util.Thumbnails
 
 val TvCardWidth = 260.dp
 val TvChannelCardWidth = 148.dp
 private const val TV_CARD_FOCUS_SCALE = 1.04f
-private val TvCardBorderFocused = 2.dp
-private val TvCardBorderUnfocused = 1.dp
 private val TvThumbShape = RoundedCornerShape(10.dp)
 
 @Composable
@@ -126,22 +122,12 @@ private fun TvCardFrame(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        animationSpec = TvStyle.focusScaleSpec(),
         label = "tvCardScale",
     )
     val shape = cardShape()
-    val focusRing = accent()
-    val container = if (isFocused) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val borderColor = if (isFocused) focusRing else MaterialTheme.colorScheme.outline
-    val borderWidth = if (isFocused) TvCardBorderFocused else TvCardBorderUnfocused
-    val titleColor = if (isFocused) {
-        MaterialTheme.colorScheme.onBackground
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val targetTitle = if (isFocused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface
+    val titleColor by animateColorAsState(targetTitle, TvStyle.colorSpec(), label = "tvCardTitle")
     val cardDescription = listOfNotNull(title, subtitle?.takeIf(String::isNotBlank)).joinToString(", ")
 
     Column(
@@ -164,12 +150,10 @@ private fun TvCardFrame(
                     false
                 }
             }
-            .clip(shape)
-            .background(container)
-            .border(borderWidth, borderColor, shape)
+            .tvCardSurface(shape = shape, focused = isFocused)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = CardPress,
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -222,22 +206,12 @@ fun TvChannelCard(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        animationSpec = TvStyle.focusScaleSpec(),
         label = "tvChannelCardScale",
     )
     val shape = cardShape()
-    val focusRing = accent()
-    val container = if (isFocused) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val borderColor = if (isFocused) focusRing else MaterialTheme.colorScheme.outline
-    val borderWidth = if (isFocused) TvCardBorderFocused else TvCardBorderUnfocused
-    val titleColor = if (isFocused) {
-        MaterialTheme.colorScheme.onBackground
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val targetTitle = if (isFocused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface
+    val titleColor by animateColorAsState(targetTitle, TvStyle.colorSpec(), label = "tvChannelTitle")
     val channelMeta = (channel.subscribersText ?: channel.handle)?.takeIf(String::isNotBlank)
     val cardDescription = listOfNotNull(channel.title, channelMeta).joinToString(", ")
 
@@ -261,12 +235,10 @@ fun TvChannelCard(
                     false
                 }
             }
-            .clip(shape)
-            .background(container)
-            .border(borderWidth, borderColor, shape)
+            .tvCardSurface(shape = shape, focused = isFocused)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = CardPress,
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -299,6 +271,95 @@ fun TvChannelCard(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+val TvShortCardWidth = 160.dp
+
+@Composable
+fun TvShortCard(
+    video: Video,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = TvShortCardWidth,
+    onFocused: () -> Unit = {},
+    onMoveLeft: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+) {
+    val px = with(LocalDensity.current) { width.roundToPx() }
+    val thumbUrl = remember(video.id, video.thumbnail, px) {
+        video.thumbnail?.let { Thumbnails.sized(it, px) } ?: Thumbnails.frame(video.id, px.coerceAtLeast(360))
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        animationSpec = TvStyle.focusScaleSpec(),
+        label = "tvShortScale",
+    )
+    val labelText = video.title.ifBlank { "Short" }
+    val metaText = video.viewsText?.takeIf(String::isNotBlank)
+    val cardDescription = listOfNotNull(labelText, metaText).joinToString(", ")
+    val titleColor by animateColorAsState(
+        if (isFocused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface,
+        TvStyle.colorSpec(),
+        label = "tvShortTitle",
+    )
+
+    Column(
+        modifier = modifier
+            .width(width)
+            .semantics { contentDescription = cardDescription }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .onFocusChanged { state ->
+                isFocused = state.isFocused
+                if (state.isFocused) onFocused()
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> onMoveLeft?.let { it(); true } ?: false
+                    Key.DirectionUp -> onMoveUp?.let { it(); true } ?: false
+                    else -> false
+                }
+            }
+            .tvCardSurface(shape = cardShape(), focused = isFocused)
+            .clickable(interactionSource = interactionSource, indication = CardPress, role = Role.Button, onClick = onClick)
+            .padding(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(9f / 16f),
+        ) {
+            RemoteImage(
+                url = thumbUrl,
+                modifier = Modifier.fillMaxSize(),
+                shape = TvThumbShape,
+                border = false,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = labelText,
+            style = MaterialTheme.typography.titleSmall,
+            color = titleColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (metaText != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = metaText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

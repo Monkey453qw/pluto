@@ -12,17 +12,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvTabStateTest {
-    @Test fun railOrderExcludesShorts() {
+    @Test fun railOrderMatchesTvHomeDesign() {
         assertEquals(
-            listOf(TvTab.Home, TvTab.Subscriptions, TvTab.You, TvTab.Movies),
+            listOf(TvTab.Home, TvTab.Shorts, TvTab.Subscriptions, TvTab.Movies),
             TvTab.entries,
         )
-        assertEquals(listOf("home", "subscriptions", "you", "movies"), TvTab.entries.map { it.id })
+        assertEquals(listOf("home", "shorts", "subscriptions", "movies"), TvTab.entries.map { it.id })
+        assertEquals("muv.io", TvTab.Movies.label)
     }
 
-    @Test fun fromIdFallsBackToHome() {
+    @Test fun fromIdResolvesShortsAndFallsBackToHome() {
         assertEquals(TvTab.Subscriptions, TvTab.fromId("subscriptions"))
-        assertEquals(TvTab.Home, TvTab.fromId("shorts"))
+        assertEquals(TvTab.Shorts, TvTab.fromId("shorts"))
         assertEquals(TvTab.Home, TvTab.fromId("unknown"))
     }
 
@@ -45,12 +46,13 @@ class TvTabStateTest {
 
     @Test fun railVerticalNavigationClampsAtEnds() {
         assertEquals(TvTab.Home, TvFocusOrder.nextRailTab(TvTab.Home, TvFocusDirection.UP))
-        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Home, TvFocusDirection.DOWN))
-        assertEquals(TvTab.Home, TvFocusOrder.nextRailTab(TvTab.Subscriptions, TvFocusDirection.UP))
+        assertEquals(TvTab.Shorts, TvFocusOrder.nextRailTab(TvTab.Home, TvFocusDirection.DOWN))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Shorts, TvFocusDirection.DOWN))
+        assertEquals(TvTab.Home, TvFocusOrder.nextRailTab(TvTab.Shorts, TvFocusDirection.UP))
         assertEquals(TvTab.Movies, TvFocusOrder.nextRailTab(TvTab.Movies, TvFocusDirection.DOWN))
-        assertEquals(TvTab.You, TvFocusOrder.nextRailTab(TvTab.Movies, TvFocusDirection.UP))
-        assertEquals(TvTab.You, TvFocusOrder.nextRailTab(TvTab.You, TvFocusDirection.LEFT))
-        assertEquals(TvTab.You, TvFocusOrder.nextRailTab(TvTab.You, TvFocusDirection.RIGHT))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Movies, TvFocusDirection.UP))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Subscriptions, TvFocusDirection.LEFT))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Subscriptions, TvFocusDirection.RIGHT))
     }
 
     @Test fun horizontalFocusMovesLeftToRailOnlyFromFirstItem() {
@@ -70,7 +72,7 @@ class TvTabStateTest {
         assertEquals(-1, TvFocusOrder.resolveInitialItemIndex(emptyList(), "b"))
     }
 
-    @Test fun feedToTvRowsDropsShortsAndChunksLongUntitledFeed() {
+    @Test fun feedToTvRowsKeepsShortsShelfAndChunksLongUntitledFeed() {
         val videos = (1..15).map { Video(id = "v$it", title = "Video $it") }
         val short = Video(id = "s1", title = "Short 1", isShort = true)
         val feed = Feed(
@@ -81,14 +83,27 @@ class TvTabStateTest {
             ),
         )
         val rows = feedToTvRows(feed, "home")
-        assertEquals(3, rows.size)
-        val first = rows[0] as TvFeedRow.Videos
-        val second = rows[1] as TvFeedRow.Videos
-        val third = rows[2] as TvFeedRow.Videos
+        assertEquals(4, rows.size)
+        val shorts = rows[0] as TvFeedRow.Shorts
+        val first = rows[1] as TvFeedRow.Videos
+        val second = rows[2] as TvFeedRow.Videos
+        val third = rows[3] as TvFeedRow.Videos
+        assertEquals("Shorts", shorts.title)
+        assertEquals(listOf("s1"), shorts.items.map { it.id })
         assertEquals(12, first.items.size)
         assertEquals(3, second.items.size)
         assertEquals("Featured", third.title)
         assertEquals(1, third.items.size)
+    }
+
+    @Test fun shortQueueKeepsShelfOrderOnceEach() {
+        val items = listOf(
+            Video(id = "s1", title = "One", isShort = true),
+            Video(id = "v1", title = "Video"),
+            Video(id = "s2", title = "Two", isShort = true),
+            Video(id = "s1", title = "One", isShort = true),
+        )
+        assertEquals(listOf("s1", "s2"), shortQueue(items).map { it.id })
     }
 
     @Test fun sortSubscriptionsByFeedPrioritizesRecentUploadsAndDeduplicates() {
@@ -110,14 +125,15 @@ class TvTabStateTest {
         assertEquals(listOf("c3", "c1", "c2"), sorted.map { it.id })
     }
 
-    @Test fun videosToTvRowsDropsShortsDeduplicatesAndChunks() {
+    @Test fun videosToTvRowsKeepsShortsDeduplicatesAndChunks() {
         val videos = (1..14).map { Video(id = "v$it", title = "Video $it") }
         val dup = Video(id = "v1", title = "Dup")
         val short = Video(id = "s1", title = "Short", isShort = true)
         val rows = videosToTvRows(listOf(short) + videos + dup, "pl-1")
         assertEquals(2, rows.size)
         assertEquals(12, rows[0].items.size)
-        assertEquals(2, rows[1].items.size)
+        assertEquals("s1", rows[0].items.first().id)
+        assertEquals(3, rows[1].items.size)
         assertEquals("pl-1-row-0", rows[0].key)
         assertEquals("pl-1-row-1", rows[1].key)
     }

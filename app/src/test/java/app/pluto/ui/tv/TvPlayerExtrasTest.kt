@@ -35,7 +35,7 @@ class TvPlayerExtrasTest {
         assertEquals(TvPlayerPanel.SPEED, TvPlayerExtrasLogic.nextPanel(TvPlayerPanel.SPEED, panels, 1))
     }
 
-    @Test fun filterRelatedVideosDropsShortsUpcomingBlankAndDuplicates() {
+    @Test fun filterRelatedVideosKeepsShortsDropsUpcomingBlankAndDuplicates() {
         val items = listOf(
             Video(id = "v1", title = "One"),
             Video(id = "v1", title = "Dup"),
@@ -45,7 +45,7 @@ class TvPlayerExtrasTest {
             Channel(id = "c1", title = "Channel"),
             Video(id = "v2", title = "Two"),
         )
-        assertEquals(listOf("v1", "v2"), TvPlayerExtrasLogic.filterRelatedVideos(items).map { it.id })
+        assertEquals(listOf("v1", "s1", "v2"), TvPlayerExtrasLogic.filterRelatedVideos(items).map { it.id })
     }
 
     @Test fun qualityHeightsAndLabelsMatchPhoneConventions() {

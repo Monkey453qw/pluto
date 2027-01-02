@@ -3,17 +3,19 @@ package app.pluto.ui.tv
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Playlist
+import app.pluto.core.model.Post
 import app.pluto.core.model.ShelfKind
 import app.pluto.core.model.Video
 
 sealed class TvTab(val id: String, val label: String) {
     data object Home : TvTab("home", "Home")
+    data object Shorts : TvTab("shorts", "Shorts")
     data object Subscriptions : TvTab("subscriptions", "Subscriptions")
     data object You : TvTab("you", "You")
-    data object Movies : TvTab("movies", "Movies")
+    data object Movies : TvTab("movies", "muv.io")
 
     companion object {
-        val entries: List<TvTab> by lazy { listOf(Home, Subscriptions, You, Movies) }
+        val entries: List<TvTab> by lazy { listOf(Home, Shorts, Subscriptions, Movies) }
 
         fun fromId(id: String): TvTab = entries.firstOrNull { it.id == id } ?: Home
     }
@@ -29,6 +31,11 @@ sealed interface TvDetailPage {
 
     data class PlaylistDetail(
         val item: TvPlaylistItem,
+        override val fromTab: TvTab,
+    ) : TvDetailPage
+
+    data class PostDetail(
+        val post: Post,
         override val fromTab: TvTab,
     ) : TvDetailPage
 }
@@ -112,6 +119,7 @@ sealed interface TvFeedRow {
         override val key: String,
         override val title: String?,
         val items: List<Video>,
+        val isShorts: Boolean = false,
     ) : TvFeedRow
 
     data class Playlists(
@@ -124,6 +132,19 @@ sealed interface TvFeedRow {
         override val key: String,
         override val title: String?,
         val items: List<Channel>,
+    ) : TvFeedRow
+
+    /** A Shorts shelf, kept apart from the videos: each short opens the Shorts player from its place in the row. */
+    data class Shorts(
+        override val key: String,
+        override val title: String?,
+        val items: List<Video>,
+    ) : TvFeedRow
+
+    data class Posts(
+        override val key: String,
+        override val title: String?,
+        val items: List<Post>,
     ) : TvFeedRow
 }
 
@@ -141,7 +162,34 @@ private const val MAX_ROW_VIDEOS = 12
 fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
     val rows = ArrayList<TvFeedRow>()
     feed.shelves.forEachIndexed { shelfIndex, shelf ->
-        if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) return@forEachIndexed
+        val isShortsShelf = shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID
+        val posts = shelf.items.filterIsInstance<Post>()
+        val channels = shelf.items.filterIsInstance<Channel>()
+        if (channels.isNotEmpty()) {
+            rows += TvFeedRow.Channels(
+                key = "$keyPrefix-channels-$shelfIndex",
+                title = shelf.title?.takeIf { it.isNotBlank() } ?: "Channels",
+                items = channels,
+            )
+        }
+        if (posts.isNotEmpty()) {
+            rows += TvFeedRow.Posts(
+                key = "$keyPrefix-posts-$shelfIndex",
+                title = shelf.title?.takeIf { it.isNotBlank() } ?: "Posts",
+                items = posts,
+            )
+        }
+        if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) {
+            val shorts = shelf.items.filterIsInstance<Video>().filter { it.isShort }.distinctBy { it.id }.take(MAX_ROW_VIDEOS)
+            if (shorts.isNotEmpty()) {
+                rows += TvFeedRow.Shorts(
+                    key = "$keyPrefix-shorts-$shelfIndex",
+                    title = shelf.title?.takeIf { it.isNotBlank() } ?: "Shorts",
+                    items = shorts,
+                )
+            }
+            return@forEachIndexed
+        }
         val videos = shelf.items.filterIsInstance<Video>().filter { !it.isShort }
         if (videos.isEmpty()) return@forEachIndexed
         if (shelf.kind == ShelfKind.FEED && shelf.title == null && videos.size > MAX_ROW_VIDEOS) {
@@ -150,6 +198,7 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
                     key = "$keyPrefix-shelf-$shelfIndex-$chunkIndex",
                     title = null,
                     items = chunk,
+                    isShorts = isShortsShelf,
                 )
             }
         } else {
@@ -157,6 +206,7 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
                 key = "$keyPrefix-shelf-$shelfIndex",
                 title = shelf.title,
                 items = videos,
+                isShorts = isShortsShelf,
             )
         }
     }
@@ -165,7 +215,6 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
 
 fun videosToTvRows(videos: List<Video>, keyPrefix: String): List<TvFeedRow.Videos> =
     videos
-        .filter { !it.isShort }
         .distinctBy { it.id }
         .chunked(MAX_ROW_VIDEOS)
         .mapIndexed { index, chunk ->

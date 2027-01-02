@@ -11,6 +11,11 @@ enum class TvPlayerPanel(val label: String) {
     AUDIO("Audio"),
     CHAPTERS("Chapters"),
     RELATED("Related"),
+    COMMENTS("Comments"),
+    CHAT("Live chat"),
+    ;
+
+    val staysOpen: Boolean get() = this == COMMENTS || this == CHAT
 }
 
 enum class TvWatchBackAction {
@@ -33,6 +38,8 @@ object TvPlayerExtrasLogic {
         hasAudioChoices: Boolean,
         hasChapters: Boolean,
         hasRelated: Boolean,
+        hasComments: Boolean = false,
+        hasLiveChat: Boolean = false,
     ): List<TvPlayerPanel> = buildList {
         add(TvPlayerPanel.QUALITY)
         add(TvPlayerPanel.CAPTIONS)
@@ -40,6 +47,8 @@ object TvPlayerExtrasLogic {
         if (hasAudioChoices) add(TvPlayerPanel.AUDIO)
         if (hasChapters) add(TvPlayerPanel.CHAPTERS)
         if (hasRelated) add(TvPlayerPanel.RELATED)
+        if (hasComments) add(TvPlayerPanel.COMMENTS)
+        if (hasLiveChat) add(TvPlayerPanel.CHAT)
     }
 
     fun nextPanel(current: TvPlayerPanel, panels: List<TvPlayerPanel>, step: Int): TvPlayerPanel {
@@ -51,7 +60,7 @@ object TvPlayerExtrasLogic {
     fun filterRelatedVideos(items: List<Item>): List<Video> =
         items
             .filterIsInstance<Video>()
-            .filter { !it.isShort && !it.isUpcoming && it.id.isNotBlank() }
+            .filter { !it.isUpcoming && it.id.isNotBlank() }
             .distinctBy { it.id }
 
     fun qualityHeights(availableHeights: List<Int>?): List<Int> =
