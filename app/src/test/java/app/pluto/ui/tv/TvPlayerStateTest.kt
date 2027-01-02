@@ -66,4 +66,26 @@ class TvPlayerStateTest {
         assertEquals("1:05", TvPlayerLogic.formatTime(65_000L))
         assertEquals("1:01:05", TvPlayerLogic.formatTime(3_665_000L))
     }
+
+    @Test fun keepScreenOnOnlyWhenActivelyPlaying() {
+        assertTrue(TvPlayerLogic.shouldKeepScreenOn(playWhenReady = true, ended = false, hasError = false))
+        assertFalse(TvPlayerLogic.shouldKeepScreenOn(playWhenReady = false, ended = false, hasError = false))
+        assertFalse(TvPlayerLogic.shouldKeepScreenOn(playWhenReady = true, ended = true, hasError = false))
+        assertFalse(TvPlayerLogic.shouldKeepScreenOn(playWhenReady = true, ended = false, hasError = true))
+    }
+
+    @Test fun speedCaptionAndAudioTrackHelpersValidateSelections() {
+        assertEquals(0.25f, TvPlayerLogic.clampSpeed(0.1f), 0.001f)
+        assertEquals(1.5f, TvPlayerLogic.clampSpeed(1.5f), 0.001f)
+        assertEquals(4f, TvPlayerLogic.clampSpeed(6f), 0.001f)
+
+        val captions = listOf("en", "es", "fr")
+        assertEquals("es", TvPlayerLogic.resolveCaptionTrack("en", "es", captions))
+        assertEquals("en", TvPlayerLogic.resolveCaptionTrack("en", "de", captions))
+        assertEquals(null, TvPlayerLogic.resolveCaptionTrack("en", null, captions))
+
+        val audio = listOf("orig", "es-dub")
+        assertEquals("es-dub", TvPlayerLogic.resolveAudioTrack("orig", "es-dub", audio))
+        assertEquals("orig", TvPlayerLogic.resolveAudioTrack("orig", "unknown", audio))
+    }
 }

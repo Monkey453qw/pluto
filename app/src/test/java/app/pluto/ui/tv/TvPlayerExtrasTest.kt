@@ -81,4 +81,17 @@ class TvPlayerExtrasTest {
         assertFalse(TvPlayerExtrasLogic.shouldAutoHideExtras(controlsVisible = false, panelOpen = true, playback = TvPlaybackConditions(playWhenReady = false, buffering = false, ended = false, hasError = false)))
         assertFalse(TvPlayerExtrasLogic.shouldAutoHideExtras(controlsVisible = false, panelOpen = true, playback = TvPlaybackConditions(playWhenReady = true, buffering = false, ended = true, hasError = false)))
     }
+
+    @Test fun panelSwitchingWalksAllPanelsAndHandlesEmptyList() {
+        val all = TvPlayerExtrasLogic.availablePanels(hasAudioChoices = true, hasChapters = true, hasRelated = true)
+        var current = all.first()
+        val visited = mutableListOf(current)
+        repeat(all.size - 1) {
+            current = TvPlayerExtrasLogic.nextPanel(current, all, 1)
+            visited.add(current)
+        }
+        assertEquals(all, visited)
+        assertEquals(TvPlayerPanel.QUALITY, TvPlayerExtrasLogic.nextPanel(TvPlayerPanel.QUALITY, emptyList(), 1))
+        assertEquals(TvWatchBackAction.CLOSE_PANEL, TvPlayerExtrasLogic.resolveWatchBack(panelOpen = true, controlsVisible = false, hasError = false))
+    }
 }

@@ -70,7 +70,6 @@ fun TvWatchScreen(
     val watchModel = remember(graph, connection) { WatchModel(graph, connection, scope) }
     var activeVideo by remember(video.id) { mutableStateOf(video) }
 
-    TvKeepScreenOn()
     TvPlayerLifecycle(connection = connection)
     LaunchedEffect(connection, watchModel, activeVideo.id) {
         connection.playVideo(activeVideo)
@@ -88,6 +87,7 @@ fun TvWatchScreen(
     var focusFirstPanelItem by remember(activeVideo.id) { mutableStateOf(false) }
     var hideSignal by remember(activeVideo.id) { mutableIntStateOf(0) }
     val overlay = overlayState.toOverlay(positionMs, bufferedMs, controlsVisible)
+    TvKeepScreenOn(active = TvPlayerLogic.shouldKeepScreenOn(overlay.playWhenReady, overlay.ended, overlay.error != null))
 
     LaunchedEffect(connection, activeVideo.id, overlayState.matchingCurrent) {
         if (!overlayState.matchingCurrent) return@LaunchedEffect
@@ -349,11 +349,11 @@ private fun collectTvOverlayState(
 }
 
 @Composable
-private fun TvKeepScreenOn() {
+private fun TvKeepScreenOn(active: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, active) {
         val wasKeptOn = view.keepScreenOn
-        view.keepScreenOn = true
+        view.keepScreenOn = active
         onDispose { view.keepScreenOn = wasKeptOn }
     }
 }
@@ -364,8 +364,21 @@ private fun TvPlayerLifecycle(connection: PlayerConnection) {
     DisposableEffect(connection, lifecycleOwner) {
         connection.connect()
         connection.setVideoVisible(true)
+        var wasPlaying = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) connection.pause()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    wasPlaying = connection.playWhenReady.value
+                    connection.pause()
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (wasPlaying) {
+                        wasPlaying = false
+                        connection.play()
+                    }
+                }
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {

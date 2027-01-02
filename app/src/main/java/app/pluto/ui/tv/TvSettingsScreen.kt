@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -41,6 +42,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.AppGraph
@@ -75,7 +78,7 @@ fun TvSettingsScreen(
         TvSettingsLogic.buildItems(settings, accountSummary, BuildConfig.VERSION_NAME)
     }
     var activeItem by remember { mutableStateOf<TvSettingsItem?>(null) }
-    var lastFocusedKey by remember {
+    var lastFocusedKey by rememberSaveable {
         mutableStateOf(items.firstOrNull { it !is TvSettingsItem.Info }?.key.orEmpty())
     }
     val rowRequesters = remember { HashMap<String, FocusRequester>() }
@@ -164,10 +167,12 @@ private fun TvSettingsRowView(
     val bg = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant
     val border = if (focused) accent() else MaterialTheme.colorScheme.outline
     val enabled = item !is TvSettingsItem.Info
+    val rowDescription = "${item.label}, ${item.value}"
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .semantics { contentDescription = rowDescription }
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocused()

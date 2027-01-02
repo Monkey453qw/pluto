@@ -239,7 +239,8 @@ object Items {
         val author = r.at("authorText", "runs", 0)
         val likeButton = r.at("actionButtons", "commentActionButtonsRenderer", "likeButton", "toggleButtonRenderer")
         fun action(button: JsonElement?): String? =
-            button?.get("defaultNavigationEndpoint")?.findFirst("performCommentActionEndpoint")?.get("action").string
+            button?.let { it["defaultNavigationEndpoint"] ?: it["defaultServiceEndpoint"] ?: it["serviceEndpoint"] }
+                ?.findFirst("performCommentActionEndpoint")?.get("action").string
         return Post(
             id = id,
             title = r["contentText"].text.orEmpty(),

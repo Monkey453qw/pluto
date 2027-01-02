@@ -52,6 +52,30 @@ data class TvFocusState(
         else copy(lastFocusedItem = lastFocusedItem + (tab.id to itemKey))
 
     fun lastFocusFor(tab: TvTab): String? = lastFocusedItem[tab.id]
+
+    fun encode(): String = buildString {
+        append(selectedTab.id)
+        lastFocusedItem.forEach { (tabId, key) ->
+            append('\n').append(tabId).append('\t').append(key)
+        }
+    }
+
+    companion object {
+        fun decode(encoded: String?): TvFocusState {
+            if (encoded.isNullOrEmpty()) return TvFocusState()
+            val lines = encoded.split('\n')
+            val tab = TvTab.fromId(lines.first())
+            val map = buildMap {
+                lines.drop(1).forEach { entry ->
+                    val sep = entry.indexOf('\t')
+                    if (sep > 0 && sep + 1 < entry.length) {
+                        put(entry.substring(0, sep), entry.substring(sep + 1))
+                    }
+                }
+            }
+            return TvFocusState(selectedTab = tab, lastFocusedItem = map)
+        }
+    }
 }
 
 object TvFocusOrder {

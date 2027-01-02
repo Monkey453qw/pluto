@@ -41,6 +41,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.ui.components.RemoteImage
@@ -379,6 +381,7 @@ private fun TvDetailsActionButton(
     val border = if (focused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline
     Box(
         modifier = modifier
+            .semantics { contentDescription = label }
             .onFocusChanged { focused = it.isFocused }
             .clip(CircleShape)
             .background(bg)
@@ -445,9 +448,12 @@ private fun TvSourceRow(
     var focused by remember { mutableStateOf(false) }
     val bg = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant
     val border = if (focused) accent() else MaterialTheme.colorScheme.outline
+    val detail = stream.streamSubtitle ?: stream.addonName
+    val rowDescription = "${stream.streamLabel}, $detail"
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .semantics { contentDescription = rowDescription }
             .onFocusChanged { focused = it.isFocused }
             .clip(SourceRowShape)
             .background(bg)
@@ -462,7 +468,6 @@ private fun TvSourceRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val detail = stream.streamSubtitle ?: stream.addonName
         Text(
             text = detail,
             style = MaterialTheme.typography.bodySmall,

@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.pluto.data.VisualStyle
+import app.pluto.playback.PlaybackService
 import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.theme.OrielTheme
 import app.pluto.ui.tv.TvRootHost
@@ -33,5 +34,10 @@ class TvActivity : ComponentActivity() {
                 TvRootHost()
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        PlaybackService.instance.value?.exoPlayer?.pause()
     }
 }
