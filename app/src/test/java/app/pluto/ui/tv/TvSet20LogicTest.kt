@@ -40,6 +40,7 @@ class TvSet20LogicTest {
                 TvSettingsHubId.WATCH_TOGETHER,
                 TvSettingsHubId.LANGUAGE,
                 TvSettingsHubId.DEVICE,
+                TvSettingsHubId.PHONE_REMOTE,
                 TvSettingsHubId.REPORT,
                 TvSettingsHubId.LICENCES,
             ),

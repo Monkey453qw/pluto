@@ -942,7 +942,10 @@
     "Mute": "Silenciar",
     "Unmute": "Activar sonido",
     "Repeat": "Repetir",
-    "Picture-in-picture": "Imagen en imagen"
+    "Picture-in-picture": "Imagen en imagen",
+    "Phone remote": "Mando del móvil",
+    "Pairing code": "Código de emparejamiento",
+    "Enter this code in the Pluto Remote app on your phone.": "Escribe este código en la app Pluto Remote de tu móvil."
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1887,7 +1890,10 @@
     "Mute": "Couper le son",
     "Unmute": "Réactiver le son",
     "Repeat": "Répéter",
-    "Picture-in-picture": "Image dans l’image"
+    "Picture-in-picture": "Image dans l’image",
+    "Phone remote": "Télécommande du téléphone",
+    "Pairing code": "Code d'association",
+    "Enter this code in the Pluto Remote app on your phone.": "Saisissez ce code dans l'application Pluto Remote sur votre téléphone."
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2832,7 +2838,10 @@
     "Mute": "Silenciar",
     "Unmute": "Ativar som",
     "Repeat": "Repetir",
-    "Picture-in-picture": "Picture-in-picture"
+    "Picture-in-picture": "Picture-in-picture",
+    "Phone remote": "Controle do celular",
+    "Pairing code": "Código de pareamento",
+    "Enter this code in the Pluto Remote app on your phone.": "Digite este código no app Pluto Remote do seu celular."
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3777,7 +3786,10 @@
     "Mute": "Stummschalten",
     "Unmute": "Ton einschalten",
     "Repeat": "Wiederholen",
-    "Picture-in-picture": "Bild-in-Bild"
+    "Picture-in-picture": "Bild-in-Bild",
+    "Phone remote": "Handy-Fernbedienung",
+    "Pairing code": "Kopplungscode",
+    "Enter this code in the Pluto Remote app on your phone.": "Gib diesen Code in der Pluto Remote App auf deinem Handy ein."
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4722,7 +4734,10 @@
     "Mute": "Bisukan",
     "Unmute": "Bunyikan",
     "Repeat": "Ulangi",
-    "Picture-in-picture": "Gambar dalam gambar"
+    "Picture-in-picture": "Gambar dalam gambar",
+    "Phone remote": "Remote ponsel",
+    "Pairing code": "Kode pemasangan",
+    "Enter this code in the Pluto Remote app on your phone.": "Masukkan kode ini di aplikasi Pluto Remote di ponsel Anda."
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5667,7 +5682,10 @@
     "Mute": "Disattiva audio",
     "Unmute": "Riattiva audio",
     "Repeat": "Ripeti",
-    "Picture-in-picture": "Picture-in-picture"
+    "Picture-in-picture": "Picture-in-picture",
+    "Phone remote": "Telecomando del telefono",
+    "Pairing code": "Codice di abbinamento",
+    "Enter this code in the Pluto Remote app on your phone.": "Inserisci questo codice nell'app Pluto Remote sul tuo telefono."
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6612,6 +6630,9 @@
     "Mute": "Dempen",
     "Unmute": "Geluid aan",
     "Repeat": "Herhalen",
-    "Picture-in-picture": "Beeld-in-beeld"
+    "Picture-in-picture": "Beeld-in-beeld",
+    "Phone remote": "Telefoonafstandsbediening",
+    "Pairing code": "Koppelcode",
+    "Enter this code in the Pluto Remote app on your phone.": "Voer deze code in de Pluto Remote-app op je telefoon in."
   }
 }

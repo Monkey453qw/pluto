@@ -155,6 +155,7 @@ private fun TvSettingsHubSheetBody(
         TvSettingsHubId.WATCH_TOGETHER -> TvInfoNoteSheet("Watch together", "Host or join")
         TvSettingsHubId.LANGUAGE -> TvLanguageSheet(settings, graph, firstRequester, onClose)
         TvSettingsHubId.DEVICE -> TvDeviceCacheSheet(settings, graph, firstRequester, onClose)
+        TvSettingsHubId.PHONE_REMOTE -> TvPhoneRemoteSheet()
         TvSettingsHubId.REPORT -> TvInfoNoteSheet("Report a problem", "https://github.com/Monkey453qw/pluto/issues")
         TvSettingsHubId.LICENCES -> TvLicencesSheet()
     }
@@ -443,6 +444,24 @@ private fun TvSimpleToggleSheet(
     onToggle: () -> Unit,
 ) {
     TvSheetToggleRow(label, checked, modifier = Modifier.focusRequester(firstRequester), onToggle = onToggle)
+}
+
+@Composable
+private fun TvPhoneRemoteSheet() {
+    val code by TvRemoteServer.code.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Pairing code", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = code.ifEmpty { "----" },
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = "Enter this code in the Pluto Remote app on your phone.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable
