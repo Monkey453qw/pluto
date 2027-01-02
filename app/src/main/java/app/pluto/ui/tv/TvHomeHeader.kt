@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,10 +20,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,12 +53,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Chip
+import app.pluto.graph
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.i18n.Text
 import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 
 private val DropdownPanelWidth = 300.dp
+
+internal val TvHomeCoral = Color(0xFFFF7A59)
 
 @Composable
 internal fun TvHomeTopBar(
@@ -134,6 +143,60 @@ internal fun TvHomeGreetingAndCategory(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenProfile: () -> Unit = {},
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = TvHomeCoral,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                text = TV_HOME_GREETING,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = TvHomeCoral,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TvHomeCategoryPill(
+                categoryLabel = categoryLabel,
+                expanded = expanded,
+                dropdownRequester = dropdownRequester,
+                onToggleDropdown = onToggleDropdown,
+                onMoveLeftToRail = onMoveLeftToRail,
+                onMoveUp = onMoveUp,
+                onMoveDown = onMoveDown,
+            )
+            TvHomeProfileButton(onClick = onOpenProfile, onMoveUp = onMoveUp)
+        }
+    }
+}
+
+@Composable
+private fun TvHomeCategoryPill(
+    categoryLabel: String,
+    expanded: Boolean,
+    dropdownRequester: FocusRequester,
+    onToggleDropdown: () -> Unit,
+    onMoveLeftToRail: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
@@ -142,19 +205,7 @@ internal fun TvHomeGreetingAndCategory(
         TvStyle.colorSpec(),
         label = "tvHomeCategoryFg",
     )
-
-    Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = TV_HOME_GREETING,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(
+    Row(
             modifier = Modifier
                 .focusRequester(dropdownRequester)
                 .semantics { contentDescription = "$categoryLabel, Categories" }
@@ -187,6 +238,47 @@ internal fun TvHomeGreetingAndCategory(
                 modifier = Modifier.size(16.dp).rotate(if (expanded) -90f else 90f),
             )
         }
+}
+
+@Composable
+private fun TvHomeProfileButton(
+    onClick: () -> Unit,
+    onMoveUp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    var focused by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val account by context.graph.account.account.collectAsState()
+    val label = account?.name?.trim()?.firstOrNull()?.uppercaseChar()?.toString() ?: "P"
+    val fg by animateColorAsState(
+        if (focused) MaterialTheme.colorScheme.onPrimary else TvHomeCoral,
+        TvStyle.colorSpec(),
+        label = "tvHomeProfileFg",
+    )
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .semantics { contentDescription = "Account" }
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                    onMoveUp()
+                    true
+                } else {
+                    false
+                }
+            }
+            .tvChipSurface(shape = CircleShape, focused = focused, selected = false)
+            .clickable(interactionSource = interaction, indication = TilePress, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = fg,
+            maxLines = 1,
+        )
     }
 }
 

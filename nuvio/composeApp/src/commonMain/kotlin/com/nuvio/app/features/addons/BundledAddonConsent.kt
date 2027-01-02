@@ -38,10 +38,21 @@ internal object BundledAddonConsent {
         _state.value = state
     }
 
+    /** Restores the answer saved on this installation so the dialog shows only once. */
+    fun restoreSaved() {
+        val saved = BundledAddonConsentStorage.load() ?: return
+        _state.value = if (saved == BundledAddonConsentState.Enabled.name) {
+            BundledAddonConsentState.Enabled
+        } else {
+            BundledAddonConsentState.Disabled
+        }
+    }
+
     fun answer(enabled: Boolean) {
         if (isAnswered()) return
         applyHandler?.invoke(enabled)
         _state.value = if (enabled) BundledAddonConsentState.Enabled else BundledAddonConsentState.Disabled
+        BundledAddonConsentStorage.save(_state.value.name)
         afterHandler?.invoke(enabled)
     }
 

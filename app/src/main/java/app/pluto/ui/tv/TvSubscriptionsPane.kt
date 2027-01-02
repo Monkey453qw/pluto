@@ -118,6 +118,7 @@ internal fun TvSubscriptionsPane(
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TvPageTitle(title = "Subscriptions")
         if (orderedChannels.isNotEmpty()) {
             TvFollowingChipsRow(
                 channels = orderedChannels,

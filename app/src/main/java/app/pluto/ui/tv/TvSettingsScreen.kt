@@ -211,12 +211,7 @@ private fun TvSettingsHeaderBar(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TvSettingsIconAction(icon = OrielIcons.Back, contentDesc = "Back", selected = false, onClick = onBack)
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
+        TvPageTitle(title = "Settings", modifier = Modifier.weight(1f))
         TvSettingsIconAction(icon = OrielIcons.Search, contentDesc = "Search", selected = searchOpen, onClick = onToggleSearch)
     }
 }

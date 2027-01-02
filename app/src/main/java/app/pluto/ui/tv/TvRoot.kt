@@ -81,6 +81,7 @@ internal fun TvTabContent(
     onChannelClick: (Channel) -> Unit,
     onPlaylistClick: (TvPlaylistItem) -> Unit,
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
+    onOpenYou: () -> Unit = {},
 ) {
     when (tab) {
         TvTab.Home -> TvHomeScreen(
@@ -92,6 +93,7 @@ internal fun TvTabContent(
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
             onShortClick = onShortClick,
+            onOpenYou = onOpenYou,
         )
         TvTab.Shorts -> TvShortsFeedPane(
             rememberedKey = focusState.lastFocusFor(TvTab.Shorts),

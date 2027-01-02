@@ -78,12 +78,7 @@ fun TvLibraryPane(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Text(
-            text = "Library",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        TvPageTitle(title = "Library")
         Spacer(Modifier.height(10.dp))
         TvLibraryTabStrip(
             selected = section,

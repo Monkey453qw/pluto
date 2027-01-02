@@ -19,6 +19,8 @@ import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
 import com.nuvio.app.core.sync.SyncClientIdentityStorage
 import com.nuvio.app.features.addons.AddonHttpClientProvider
 import com.nuvio.app.features.addons.AddonStorage
+import com.nuvio.app.features.addons.BundledAddonConsent
+import com.nuvio.app.features.addons.BundledAddonConsentStorage
 import com.nuvio.app.features.addons.BundledDefaults
 import com.nuvio.app.features.collection.CollectionMobileSettingsStorage
 import com.nuvio.app.features.collection.CollectionStorage
@@ -164,6 +166,8 @@ open class MainActivity : AppCompatActivity() {
         BingeGroupCacheStorage.initialize(applicationContext)
         PluginStorage.initialize(applicationContext)
         BundledDefaults.seed(applicationContext)
+        BundledAddonConsentStorage.initialize(applicationContext)
+        BundledAddonConsent.restoreSaved()
         CollectionMobileSettingsStorage.initialize(applicationContext)
         CollectionStorage.initialize(applicationContext)
         DownloadsStorage.initialize(applicationContext)

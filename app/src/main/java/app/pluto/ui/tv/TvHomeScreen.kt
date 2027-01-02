@@ -44,6 +44,7 @@ internal fun TvHomeScreen(
     onVideoClick: (Video) -> Unit,
     modifier: Modifier = Modifier,
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
+    onOpenYou: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val graph = context.graph
@@ -117,6 +118,7 @@ internal fun TvHomeScreen(
                 onMoveLeftToRail = onMoveLeftToRail,
                 onMoveUp = { runCatching { searchRequester.requestFocus() } },
                 onMoveDown = { enterShelvesSignal++ },
+                onOpenProfile = onOpenYou,
             )
             TvHomeShelves(
                 rows = rows,
@@ -128,7 +130,6 @@ internal fun TvHomeScreen(
                 emptyFocusRequester = emptyFocusRequester,
                 onItemFocused = onItemFocused,
                 onMoveLeftToRail = onMoveLeftToRail,
-                onMoveUpFromFirstRow = { runCatching { dropdownRequester.requestFocus() } },
                 onVideoClick = onVideoClick,
                 onShortClick = onShortClick,
                 modifier = Modifier.weight(1f),
@@ -206,22 +207,22 @@ private fun TvHomeShelves(
     emptyFocusRequester: FocusRequester,
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
-    onMoveUpFromFirstRow: () -> Unit,
     onVideoClick: (Video) -> Unit,
     onShortClick: ((Video, List<Video>) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     if (rows.isNotEmpty()) {
-        TvRowsPane(
+        TvHomeShelvesGrid(
             rows = rows,
             rememberedKey = rememberedKey,
-            shouldEnterContent = enterShelvesSignal > 0,
+            enterSignal = enterShelvesSignal,
             onEnterConsumed = {},
-            onItemFocused = onItemFocused,
-            onMoveLeftToRail = onMoveLeftToRail,
-            onVideoClick = onVideoClick,
-            onShortClick = onShortClick,
-            onMoveUpFromFirstRow = onMoveUpFromFirstRow,
+            callbacks = TvHomeGridCallbacks(
+                onItemFocused = onItemFocused,
+                onMoveLeftToRail = onMoveLeftToRail,
+                onVideoClick = onVideoClick,
+                onShortClick = onShortClick,
+            ),
             modifier = modifier,
         )
         return
