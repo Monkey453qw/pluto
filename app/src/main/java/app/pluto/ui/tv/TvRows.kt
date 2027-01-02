@@ -58,6 +58,9 @@ fun TvRowsPane(
                     is TvFeedRow.Videos -> row.items.forEachIndexed { itemIndex, video ->
                         add(RowItemRef(rowIndex, itemIndex, "${row.key}:${video.id}"))
                     }
+                    is TvFeedRow.Shorts -> row.items.forEachIndexed { itemIndex, video ->
+                        add(RowItemRef(rowIndex, itemIndex, "${row.key}:${video.id}"))
+                    }
                     is TvFeedRow.Playlists -> row.items.forEachIndexed { itemIndex, playlist ->
                         add(RowItemRef(rowIndex, itemIndex, "${row.key}:${playlist.id}"))
                     }
@@ -105,7 +108,17 @@ fun TvRowsPane(
                 }
                 when (row) {
                     is TvFeedRow.Videos -> TvVideoRow(
-                        row = row,
+                        rowKey = row.key,
+                        items = row.items,
+                        rowState = rowState,
+                        itemRequesters = itemRequesters,
+                        onItemFocused = onItemFocused,
+                        onMoveLeftToRail = onMoveLeftToRail,
+                        onVideoClick = onVideoClick,
+                    )
+                    is TvFeedRow.Shorts -> TvVideoRow(
+                        rowKey = row.key,
+                        items = row.items,
                         rowState = rowState,
                         itemRequesters = itemRequesters,
                         onItemFocused = onItemFocused,
@@ -147,7 +160,8 @@ fun TvRowsPane(
 
 @Composable
 private fun TvVideoRow(
-    row: TvFeedRow.Videos,
+    rowKey: String,
+    items: List<Video>,
     rowState: LazyListState,
     itemRequesters: MutableMap<String, FocusRequester>,
     onItemFocused: (String) -> Unit,
@@ -159,12 +173,12 @@ private fun TvVideoRow(
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        itemsIndexed(row.items, key = { _, v -> "${row.key}:${v.id}" }) { index, video ->
-            val itemKey = "${row.key}:${video.id}"
+        itemsIndexed(items, key = { _, v -> "$rowKey:${v.id}" }) { index, video ->
+            val itemKey = "$rowKey:${video.id}"
             val requester = remember(itemKey) {
                 itemRequesters.getOrPut(itemKey) { FocusRequester() }
             }
-            val moveLeft = leftTargetOrNull(index, row.items.size, onMoveLeftToRail)
+            val moveLeft = leftTargetOrNull(index, items.size, onMoveLeftToRail)
             TvVideoCard(
                 video = video,
                 onClick = { onVideoClick(video) },
