@@ -143,7 +143,8 @@ internal fun rememberPicture(app: AppState): Picture {
     val metered = graph.network.metered.collectAsState().value
     val auto = graph.settings.videoHeight(metered)
     val stream = current?.let { v -> graph.resolver.cached(StreamRequest(v.id, graph.settings.streamQuality(metered), connection.currentHeight())) }
-    val heights = stream?.availableHeights?.filter { it >= 144 }?.distinct()?.sortedDescending().orEmpty().ifEmpty { listOf(2160, 1440, 1080, 720, 480, 360, 240, 144) }
+    // Only the rungs this video really offers: no fixed list of standard heights.
+    val heights = stream?.availableHeights?.filter { it >= 144 }?.distinct()?.sortedDescending().orEmpty()
     // Auto's ladder: the height is whatever the player has moved to, so it's read off the picture.
     val adaptive = current != null && !audioOnly && connection.currentAdaptive()
     val size by connection.videoSize.collectAsState()
