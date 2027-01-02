@@ -108,6 +108,7 @@ import app.pluto.ui.screens.ReportSheet
 import app.pluto.ui.screens.SearchScreen
 import app.pluto.ui.screens.SettingsScreen
 import app.pluto.ui.screens.SettingsSectionScreen
+import app.pluto.ui.download.DownloadSheet
 import app.pluto.ui.screens.ShortPage
 import app.pluto.ui.screens.SubscriptionsScreen
 import app.pluto.ui.screens.TopicScreen
@@ -414,6 +415,7 @@ fun OrielRoot(app: AppState, inPip: Boolean) {
                 if (app.addAccount) AddAccountSheet(app)
                 app.sheetItem?.let { item -> ItemActionsSheet(app, item) { app.sheetItem = null } }
                 app.saveTarget?.let { video -> SaveToPlaylistSheet(app, video) { app.saveTarget = null } }
+                app.downloadTarget?.let { video -> DownloadSheet(app, video) { app.downloadTarget = null } }
                 app.report?.let { r -> ReportSheet(app, r) { app.report = null } }
                 app.renameTarget?.let { p ->
                     TextPromptDialog("Rename playlist", p.title, "Save", onDismiss = { app.renameTarget = null }) { name ->

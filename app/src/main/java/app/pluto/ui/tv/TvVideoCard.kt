@@ -1,5 +1,6 @@
 package app.pluto.ui.tv
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,12 +42,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
+import app.pluto.data.VisualStyle
 import app.pluto.ui.components.Avatar
 import app.pluto.ui.components.DurationBadge
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.components.cardShape
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.ExpressiveSpring
+import app.pluto.ui.theme.GlassSpring
+import app.pluto.ui.theme.LocalLiquidMotion
+import app.pluto.ui.theme.LocalVisualStyle
+import app.pluto.ui.theme.Sp
 import app.pluto.ui.theme.accent
+import app.pluto.ui.theme.motion
 import app.pluto.util.Thumbnails
 
 val TvCardWidth = 260.dp
@@ -126,6 +134,7 @@ private fun TvCardFrame(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        animationSpec = tvFocusScaleSpec(),
         label = "tvCardScale",
     )
     val shape = cardShape()
@@ -222,6 +231,7 @@ fun TvChannelCard(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        animationSpec = tvFocusScaleSpec(),
         label = "tvChannelCardScale",
     )
     val shape = cardShape()
@@ -302,4 +312,16 @@ fun TvChannelCard(
             )
         }
     }
+}
+
+@Composable
+private fun tvFocusScaleSpec(): FiniteAnimationSpec<Float> {
+    val style = LocalVisualStyle.current
+    val liquid = LocalLiquidMotion.current
+    val spec: FiniteAnimationSpec<Float> = when {
+        style == VisualStyle.MATERIAL_YOU -> ExpressiveSpring
+        liquid -> Sp.Snappy.unit
+        else -> GlassSpring
+    }
+    return motion(spec)
 }

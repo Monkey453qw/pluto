@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,6 +50,7 @@ import app.pluto.playback.PlayerConnection
 import app.pluto.ui.components.RemoteImage
 import app.pluto.ui.player.FramedVideo
 import app.pluto.ui.player.WatchModel
+import app.pluto.ui.theme.DarkIsland
 import app.pluto.util.Thumbnails
 import kotlinx.coroutines.delay
 
@@ -128,49 +129,51 @@ fun TvWatchScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .focusRequester(rootRequester)
-            .onPreviewKeyEvent { event ->
-                if (activePanel != null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val effect = TvPlayerLogic.resolveAction(mapTvPlayerKey(event.key), overlay.error != null)
-                dispatchTvPlayerEffect(
-                    effect = effect,
-                    connection = connection,
-                    actions = TvPlayerEffectActions(
-                        showControls = showControls,
-                        seekBy = seekBy,
-                        onRetry = onRetry,
-                        onOpenPanel = { openPanel(extras.panels.first()) },
-                    ),
-                )
-            }
-            .focusable(),
-    ) {
-        TvVideoLayer(surfacePlayer = overlayState.surfacePlayer, video = overlay.video)
-        TvWatchOverlayHost(
-            overlay = overlay,
-            cueText = extras.cueTextFor(positionMs),
-            skipped = extras.skipped,
-            panels = extras.panels,
-            activePanel = activePanel,
-            focusFirstPanelItem = focusFirstPanelItem,
-            onFirstItemFocused = { focusFirstPanelItem = false },
-            onTogglePlay = { showControls(); connection.togglePlay() },
-            onRetry = onRetry,
-            onUndoSkip = { showControls(); connection.undoSkip() },
-            onOpenPanel = { openPanel(extras.panels.first()) },
-            onSelectPanel = { selected -> showControls(); focusFirstPanelItem = false; activePanel = selected },
-            onClosePanel = closePanel,
-            onUserActivity = { hideSignal++ },
-            graph = graph,
-            connection = connection,
-            watchModel = watchModel,
-            positionMs = positionMs,
-            onPlayRelated = { next -> activePanel = null; focusFirstPanelItem = false; activeVideo = next },
-        )
+    DarkIsland {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .focusRequester(rootRequester)
+                .onPreviewKeyEvent { event ->
+                    if (activePanel != null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val effect = TvPlayerLogic.resolveAction(mapTvPlayerKey(event.key), overlay.error != null)
+                    dispatchTvPlayerEffect(
+                        effect = effect,
+                        connection = connection,
+                        actions = TvPlayerEffectActions(
+                            showControls = showControls,
+                            seekBy = seekBy,
+                            onRetry = onRetry,
+                            onOpenPanel = { openPanel(extras.panels.first()) },
+                        ),
+                    )
+                }
+                .focusable(),
+        ) {
+            TvVideoLayer(surfacePlayer = overlayState.surfacePlayer, video = overlay.video)
+            TvWatchOverlayHost(
+                overlay = overlay,
+                cueText = extras.cueTextFor(positionMs),
+                skipped = extras.skipped,
+                panels = extras.panels,
+                activePanel = activePanel,
+                focusFirstPanelItem = focusFirstPanelItem,
+                onFirstItemFocused = { focusFirstPanelItem = false },
+                onTogglePlay = { showControls(); connection.togglePlay() },
+                onRetry = onRetry,
+                onUndoSkip = { showControls(); connection.undoSkip() },
+                onOpenPanel = { openPanel(extras.panels.first()) },
+                onSelectPanel = { selected -> showControls(); focusFirstPanelItem = false; activePanel = selected },
+                onClosePanel = closePanel,
+                onUserActivity = { hideSignal++ },
+                graph = graph,
+                connection = connection,
+                watchModel = watchModel,
+                positionMs = positionMs,
+                onPlayRelated = { next -> activePanel = null; focusFirstPanelItem = false; activeVideo = next },
+            )
+        }
     }
 }
 

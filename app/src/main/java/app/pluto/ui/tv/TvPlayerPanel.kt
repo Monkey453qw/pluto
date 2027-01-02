@@ -35,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -249,13 +248,13 @@ internal fun TvCaptionLine(
     Box(
         modifier = modifier
             .clip(CaptionPillShape)
-            .background(Color.Black.copy(alpha = 0.78f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.78f))
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
     }
