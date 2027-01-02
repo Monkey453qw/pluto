@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -224,13 +226,17 @@ private fun TvDetailContent(
     onVideoClick: (Video) -> Unit,
 ) {
     val stateFocusRequester = remember { FocusRequester() }
+    var lastFocusedKey by remember { mutableStateOf<String?>(null) }
     if (rows.isNotEmpty()) {
         TvRowsPane(
             rows = rows,
-            rememberedKey = null,
+            rememberedKey = lastFocusedKey,
             shouldEnterContent = shouldEnterContent,
             onEnterConsumed = onEnterConsumed,
-            onItemFocused = { onContentFocused() },
+            onItemFocused = { itemKey ->
+                lastFocusedKey = itemKey
+                onContentFocused()
+            },
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
             modifier = Modifier.fillMaxSize(),

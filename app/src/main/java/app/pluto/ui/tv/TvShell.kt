@@ -1,0 +1,212 @@
+package app.pluto.ui.tv
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
+import app.pluto.core.model.Channel
+import app.pluto.core.model.Video
+
+private val TvHorizontalMargin = 48.dp
+private val TvVerticalMargin = 27.dp
+private val TvPaneGap = 24.dp
+
+private class TvShellNavState {
+    var focus by mutableStateOf(TvFocusState())
+    var detail by mutableStateOf<TvDetailPage?>(null)
+    var pendingTab by mutableStateOf<TvTab?>(null)
+    var pendingDetail by mutableStateOf(false)
+    var contentFocused by mutableStateOf(false)
+
+    fun select(tab: TvTab) {
+        contentFocused = false
+        val keepDetail = detail != null && tab == focus.selectedTab
+        if (!keepDetail) {
+            detail = null
+            pendingDetail = false
+            pendingTab = null
+        }
+        focus = focus.selectTab(tab)
+    }
+
+    fun enter(tab: TvTab) {
+        if (detail != null && tab == focus.selectedTab) {
+            pendingDetail = true
+            return
+        }
+        detail = null
+        pendingDetail = false
+        focus = focus.selectTab(tab)
+        pendingTab = tab
+    }
+
+    fun openChannel(channel: Channel) {
+        pendingTab = null
+        pendingDetail = true
+        contentFocused = true
+        detail = TvDetailPage.ChannelDetail(channel, fromTab = focus.selectedTab)
+    }
+
+    fun openPlaylist(item: TvPlaylistItem) {
+        pendingTab = null
+        pendingDetail = true
+        contentFocused = true
+        detail = TvDetailPage.PlaylistDetail(item, fromTab = focus.selectedTab)
+    }
+
+    fun closeDetail() {
+        val current = detail ?: return
+        detail = null
+        pendingDetail = false
+        focus = focus.selectTab(current.fromTab)
+        pendingTab = current.fromTab
+    }
+
+    fun backToRail() {
+        pendingTab = null
+        pendingDetail = false
+        contentFocused = false
+    }
+}
+
+@Composable
+fun TvShell(
+    onVideoClick: (Video) -> Unit,
+    onChannelClick: ((Channel) -> Unit)? = null,
+    onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
+    restoreFocus: Int = 0,
+) {
+    val nav = remember { TvShellNavState() }
+    val railRequesters = remember {
+        TvTab.entries.associateWith { FocusRequester() }
+    }
+    val emptyFocusRequester = remember { FocusRequester() }
+
+    fun focusRail() {
+        nav.backToRail()
+        railRequesters[nav.focus.selectedTab]?.requestFocus()
+    }
+
+    LaunchedEffect(Unit) {
+        railRequesters[nav.focus.selectedTab]?.requestFocus()
+    }
+    RestoreShellFocus(restoreFocus, nav, railRequesters)
+
+    BackHandler(enabled = nav.detail != null || nav.contentFocused) {
+        if (nav.detail != null) nav.closeDetail() else focusRail()
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = TvHorizontalMargin, vertical = TvVerticalMargin),
+        horizontalArrangement = Arrangement.spacedBy(TvPaneGap),
+    ) {
+        TvSideRail(
+            selectedTab = nav.focus.selectedTab,
+            focusRequesters = railRequesters,
+            onSelect = nav::select,
+            onEnterContent = nav::enter,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        ) {
+            val detail = nav.detail
+            if (detail != null) {
+                TvDetailHost(
+                    page = detail,
+                    pendingEnter = nav.pendingDetail,
+                    onRequestEnter = { nav.pendingDetail = true },
+                    onEnterConsumed = { nav.pendingDetail = false },
+                    onContentFocused = { nav.contentFocused = true },
+                    onMoveLeftToRail = ::focusRail,
+                    onVideoClick = onVideoClick,
+                )
+            } else {
+                TvTabContent(
+                    tab = nav.focus.selectedTab,
+                    focusState = nav.focus,
+                    pendingEnterTab = nav.pendingTab,
+                    onEnterConsumed = { tab -> if (nav.pendingTab == tab) nav.pendingTab = null },
+                    emptyFocusRequester = emptyFocusRequester,
+                    onItemFocused = { tab, itemKey ->
+                        nav.contentFocused = true
+                        nav.focus = nav.focus.rememberFocus(tab, itemKey)
+                    },
+                    onMoveLeftToRail = ::focusRail,
+                    onVideoClick = onVideoClick,
+                    onChannelClick = { channel -> onChannelClick?.invoke(channel) ?: nav.openChannel(channel) },
+                    onPlaylistClick = { item -> onPlaylistClick?.invoke(item) ?: nav.openPlaylist(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestoreShellFocus(
+    restoreFocus: Int,
+    nav: TvShellNavState,
+    railRequesters: Map<TvTab, FocusRequester>,
+) {
+    LaunchedEffect(restoreFocus, nav.detail, nav.contentFocused) {
+        if (restoreFocus <= 0) return@LaunchedEffect
+        when {
+            nav.detail != null -> nav.pendingDetail = true
+            nav.contentFocused -> nav.pendingTab = nav.focus.selectedTab
+            else -> railRequesters[nav.focus.selectedTab]?.requestFocus()
+        }
+    }
+}
+
+@Composable
+private fun TvDetailHost(
+    page: TvDetailPage,
+    pendingEnter: Boolean,
+    onRequestEnter: () -> Unit,
+    onEnterConsumed: () -> Unit,
+    onContentFocused: () -> Unit,
+    onMoveLeftToRail: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+) {
+    key(page) {
+        when (page) {
+            is TvDetailPage.ChannelDetail -> TvChannelPane(
+                initialChannel = page.channel,
+                shouldEnterContent = pendingEnter,
+                onRequestEnter = onRequestEnter,
+                onEnterConsumed = onEnterConsumed,
+                onContentFocused = onContentFocused,
+                onMoveLeftToRail = onMoveLeftToRail,
+                onVideoClick = onVideoClick,
+            )
+            is TvDetailPage.PlaylistDetail -> TvPlaylistPane(
+                item = page.item,
+                shouldEnterContent = pendingEnter,
+                onRequestEnter = onRequestEnter,
+                onEnterConsumed = onEnterConsumed,
+                onContentFocused = onContentFocused,
+                onMoveLeftToRail = onMoveLeftToRail,
+                onVideoClick = onVideoClick,
+            )
+        }
+    }
+}

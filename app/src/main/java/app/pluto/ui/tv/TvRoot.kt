@@ -1,27 +1,20 @@
 package app.pluto.ui.tv
 
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pluto.core.YouTube
 import app.pluto.core.model.Channel
@@ -30,7 +23,6 @@ import app.pluto.core.model.Video
 import app.pluto.data.HomeComposer
 import app.pluto.data.LibraryState
 import app.pluto.graph
-import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.screens.FeedModel
 import app.pluto.ui.screens.HomeSeen
 import app.pluto.ui.screens.Plurals
@@ -40,174 +32,49 @@ import app.pluto.ui.screens.freshHome
 import app.pluto.ui.screens.localSubscriptionFeed
 import app.pluto.ui.screens.resumed
 
-private val TvHorizontalMargin = 48.dp
-private val TvVerticalMargin = 27.dp
-private val TvPaneGap = 24.dp
-
 @Composable
 fun TvRoot(
     onVideoClick: ((Video) -> Unit)? = null,
     onChannelClick: ((Channel) -> Unit)? = null,
     onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val fallbackClick: () -> Unit = {
-        Toast.makeText(
-            context,
-            AppLocale.text("TV mode is not ready yet"),
-            Toast.LENGTH_SHORT,
-        ).show()
+    var watching by remember { mutableStateOf<Video?>(null) }
+    var restoreFocus by remember { mutableIntStateOf(0) }
+    val activeVideo = watching
+    val handleVideoClick: (Video) -> Unit = onVideoClick ?: { video ->
+        if (!video.isShort) watching = video
     }
-    TvShell(
-        onVideoClick = onVideoClick ?: { fallbackClick() },
-        onChannelClick = onChannelClick,
-        onPlaylistClick = onPlaylistClick,
-    )
-}
-
-@Composable
-fun TvShell(
-    onVideoClick: (Video) -> Unit,
-    onChannelClick: ((Channel) -> Unit)? = null,
-    onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
-) {
-    var focusState by remember { mutableStateOf(TvFocusState()) }
-    var detailPage by remember { mutableStateOf<TvDetailPage?>(null) }
-    var pendingEnterTab by remember { mutableStateOf<TvTab?>(null) }
-    var pendingEnterDetail by remember { mutableStateOf(false) }
-    var contentHasFocus by remember { mutableStateOf(false) }
-    val railRequesters = remember {
-        TvTab.entries.associateWith { FocusRequester() }
-    }
-    val emptyFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        railRequesters[focusState.selectedTab]?.requestFocus()
-    }
-
-    val returnToRail: () -> Unit = {
-        pendingEnterTab = null
-        pendingEnterDetail = false
-        contentHasFocus = false
-        railRequesters[focusState.selectedTab]?.requestFocus()
-    }
-    val closeDetail: () -> Unit = {
-        val current = detailPage
-        if (current != null) {
-            detailPage = null
-            pendingEnterDetail = false
-            focusState = focusState.selectTab(current.fromTab)
-            pendingEnterTab = current.fromTab
-        }
-    }
-    BackHandler(enabled = detailPage != null || contentHasFocus) {
-        if (detailPage != null) closeDetail() else returnToRail()
-    }
-
-    val rememberFocused: (TvTab, String) -> Unit = { tab, key ->
-        contentHasFocus = true
-        focusState = focusState.rememberFocus(tab, key)
-    }
-    val openChannel: (Channel) -> Unit = { channel ->
-        if (onChannelClick != null) {
-            onChannelClick(channel)
-        } else {
-            pendingEnterTab = null
-            pendingEnterDetail = true
-            contentHasFocus = true
-            detailPage = TvDetailPage.ChannelDetail(channel, fromTab = focusState.selectedTab)
-        }
-    }
-    val openPlaylist: (TvPlaylistItem) -> Unit = { item ->
-        if (onPlaylistClick != null) {
-            onPlaylistClick(item)
-        } else {
-            pendingEnterTab = null
-            pendingEnterDetail = true
-            contentHasFocus = true
-            detailPage = TvDetailPage.PlaylistDetail(item, fromTab = focusState.selectedTab)
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = TvHorizontalMargin, vertical = TvVerticalMargin),
-        horizontalArrangement = Arrangement.spacedBy(TvPaneGap),
-    ) {
-        TvSideRail(
-            selectedTab = focusState.selectedTab,
-            focusRequesters = railRequesters,
-            onSelect = { tab ->
-                contentHasFocus = false
-                if (detailPage != null || tab != focusState.selectedTab) {
-                    detailPage = null
-                    pendingEnterDetail = false
-                    pendingEnterTab = null
-                }
-                focusState = focusState.selectTab(tab)
-            },
-            onEnterContent = { tab ->
-                if (detailPage != null && tab == focusState.selectedTab) {
-                    pendingEnterDetail = true
-                } else {
-                    detailPage = null
-                    pendingEnterDetail = false
-                    focusState = focusState.selectTab(tab)
-                    pendingEnterTab = tab
-                }
-            },
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
         Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-        ) {
-            val activeDetail = detailPage
-            if (activeDetail != null) {
-                key(activeDetail) {
-                    when (activeDetail) {
-                        is TvDetailPage.ChannelDetail -> TvChannelPane(
-                            initialChannel = activeDetail.channel,
-                            shouldEnterContent = pendingEnterDetail,
-                            onRequestEnter = { pendingEnterDetail = true },
-                            onEnterConsumed = { pendingEnterDetail = false },
-                            onContentFocused = { contentHasFocus = true },
-                            onMoveLeftToRail = returnToRail,
-                            onVideoClick = onVideoClick,
-                        )
-                        is TvDetailPage.PlaylistDetail -> TvPlaylistPane(
-                            item = activeDetail.item,
-                            shouldEnterContent = pendingEnterDetail,
-                            onRequestEnter = { pendingEnterDetail = true },
-                            onEnterConsumed = { pendingEnterDetail = false },
-                            onContentFocused = { contentHasFocus = true },
-                            onMoveLeftToRail = returnToRail,
-                            onVideoClick = onVideoClick,
-                        )
-                    }
-                }
+            modifier = if (activeVideo != null) {
+                Modifier
+                    .fillMaxSize()
+                    .focusProperties { canFocus = false }
             } else {
-                TvTabContent(
-                    tab = focusState.selectedTab,
-                    focusState = focusState,
-                    pendingEnterTab = pendingEnterTab,
-                    onEnterConsumed = { tab -> if (pendingEnterTab == tab) pendingEnterTab = null },
-                    emptyFocusRequester = emptyFocusRequester,
-                    onItemFocused = rememberFocused,
-                    onMoveLeftToRail = returnToRail,
-                    onVideoClick = onVideoClick,
-                    onChannelClick = openChannel,
-                    onPlaylistClick = openPlaylist,
-                )
-            }
+                Modifier.fillMaxSize()
+            },
+        ) {
+            TvShell(
+                onVideoClick = handleVideoClick,
+                onChannelClick = onChannelClick,
+                onPlaylistClick = onPlaylistClick,
+                restoreFocus = restoreFocus,
+            )
+        }
+        if (activeVideo != null) {
+            TvWatchScreen(
+                video = activeVideo,
+                onBack = {
+                    watching = null
+                    restoreFocus++
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun TvTabContent(
+internal fun TvTabContent(
     tab: TvTab,
     focusState: TvFocusState,
     pendingEnterTab: TvTab?,

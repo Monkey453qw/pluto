@@ -1,0 +1,389 @@
+package app.pluto.ui.tv
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pluto.core.model.Video
+import app.pluto.ui.components.ActivityIndicator
+import app.pluto.ui.components.OrielIcons
+import app.pluto.ui.components.cardShape
+import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.accent
+
+private val PlayerHorizontalMargin = 48.dp
+private val PlayerVerticalMargin = 27.dp
+private val SeekBarTrackHeight = 6.dp
+private val SeekBarThumbSize = 14.dp
+private val CenterBadgeSize = 68.dp
+
+internal data class TvOverlayState(
+    val video: Video,
+    val progress: TvPlayerProgress,
+    val isLive: Boolean,
+    val playWhenReady: Boolean,
+    val buffering: Boolean,
+    val ended: Boolean,
+    val error: String?,
+    val controlsVisible: Boolean,
+)
+
+@Composable
+internal fun TvPlayerOverlay(
+    state: TvOverlayState,
+    onTogglePlay: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val error = state.error
+    val showChrome = state.controlsVisible || error != null
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = showChrome,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            TvPlayerScrims(state = state, onTogglePlay = onTogglePlay)
+        }
+        TvPlayerCenterState(
+            state = state,
+            onTogglePlay = onTogglePlay,
+            onRetry = onRetry,
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
+}
+
+@Composable
+private fun TvPlayerCenterState(
+    state: TvOverlayState,
+    onTogglePlay: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val error = state.error
+    when {
+        error != null -> TvPlayerErrorCard(
+            message = error,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+        state.buffering -> TvBufferingState(
+            showLabel = state.controlsVisible,
+            modifier = modifier,
+        )
+        state.controlsVisible -> TvCenterPlayBadge(
+            playWhenReady = state.playWhenReady,
+            ended = state.ended,
+            onClick = onTogglePlay,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun TvBufferingState(
+    showLabel: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ActivityIndicator(size = 36.dp)
+        if (showLabel) {
+            Text(
+                text = "Buffering…",
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvPlayerScrims(
+    state: TvOverlayState,
+    onTogglePlay: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.72f),
+                    0.35f to Color.Transparent,
+                    0.62f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.82f),
+                ),
+            )
+            .padding(horizontal = PlayerHorizontalMargin, vertical = PlayerVerticalMargin),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        TvPlayerTopBar(video = state.video)
+        TvPlayerBottomBar(state = state, onTogglePlay = onTogglePlay)
+    }
+}
+
+@Composable
+private fun TvPlayerTopBar(video: Video) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = video.title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        video.channel?.name?.takeIf { it.isNotBlank() }?.let { channelName ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = channelName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvPlayerBottomBar(
+    state: TvOverlayState,
+    onTogglePlay: () -> Unit,
+) {
+    val statusLabel = statusLabelFor(state)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TvTimeReadout(
+                positionMs = state.progress.positionMs,
+                durationMs = state.progress.durationMs,
+                isLive = state.isLive,
+            )
+            if (statusLabel != null) {
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (state.isLive) accent() else Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onTogglePlay,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        TvPlayerSeekBar(progress = state.progress)
+    }
+}
+
+@Composable
+private fun TvTimeReadout(
+    positionMs: Long,
+    durationMs: Long,
+    isLive: Boolean,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = TvPlayerLogic.formatTime(positionMs),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White,
+        )
+        if (!isLive && durationMs > 0L) {
+            Text(
+                text = "/ ${TvPlayerLogic.formatTime(durationMs)}",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.72f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvPlayerSeekBar(progress: TvPlayerProgress) {
+    val accentColor = accent()
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SeekBarThumbSize),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SeekBarTrackHeight)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.25f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.bufferedFraction)
+                    .height(SeekBarTrackHeight)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.55f)),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.playedFraction)
+                    .height(SeekBarTrackHeight)
+                    .clip(CircleShape)
+                    .background(accentColor),
+            )
+        }
+        val thumbOffset = (maxWidth - SeekBarThumbSize).coerceAtLeast(0.dp) * progress.playedFraction
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(SeekBarThumbSize)
+                .clip(CircleShape)
+                .background(accentColor),
+        )
+    }
+}
+
+@Composable
+private fun TvCenterPlayBadge(
+    playWhenReady: Boolean,
+    ended: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val icon = when {
+        ended -> OrielIcons.Replay
+        playWhenReady -> OrielIcons.Pause
+        else -> OrielIcons.Play
+    }
+    val label = when {
+        ended -> "Replay"
+        playWhenReady -> "Pause"
+        else -> "Play"
+    }
+    Box(
+        modifier = modifier
+            .size(CenterBadgeSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
+            .border(2.dp, accent(), CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(34.dp),
+        )
+    }
+}
+
+@Composable
+private fun TvPlayerErrorCard(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(cardShape())
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f))
+            .border(1.dp, MaterialTheme.colorScheme.outline, cardShape())
+            .padding(horizontal = 36.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = if (isOfflineError(message)) OrielIcons.Offline else OrielIcons.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(32.dp),
+        )
+        Text(
+            text = message.ifBlank { "Playback failed." },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .border(2.dp, accent(), CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onRetry,
+                )
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = "Try again",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+            Spacer(Modifier.width(2.dp))
+        }
+    }
+}
+
+private fun statusLabelFor(state: TvOverlayState): String? = when {
+    state.isLive -> "Live"
+    state.ended -> "Ended"
+    state.buffering -> "Buffering…"
+    !state.playWhenReady -> "Paused"
+    else -> null
+}
