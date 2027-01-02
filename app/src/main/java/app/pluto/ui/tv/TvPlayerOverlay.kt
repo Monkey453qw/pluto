@@ -63,6 +63,7 @@ internal fun TvPlayerOverlay(
     state: TvOverlayState,
     onTogglePlay: () -> Unit,
     onRetry: () -> Unit,
+    onOpenOptions: (() -> Unit)? = null,
 ) {
     val error = state.error
     val showChrome = state.controlsVisible || error != null
@@ -74,7 +75,7 @@ internal fun TvPlayerOverlay(
             exit = fadeOut(),
             modifier = Modifier.fillMaxSize(),
         ) {
-            TvPlayerScrims(state = state, onTogglePlay = onTogglePlay)
+            TvPlayerScrims(state = state, onTogglePlay = onTogglePlay, onOpenOptions = onOpenOptions)
         }
         TvPlayerCenterState(
             state = state,
@@ -137,6 +138,7 @@ private fun TvBufferingState(
 private fun TvPlayerScrims(
     state: TvOverlayState,
     onTogglePlay: () -> Unit,
+    onOpenOptions: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
@@ -153,7 +155,7 @@ private fun TvPlayerScrims(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         TvPlayerTopBar(video = state.video)
-        TvPlayerBottomBar(state = state, onTogglePlay = onTogglePlay)
+        TvPlayerBottomBar(state = state, onTogglePlay = onTogglePlay, onOpenOptions = onOpenOptions)
     }
 }
 
@@ -184,6 +186,7 @@ private fun TvPlayerTopBar(video: Video) {
 private fun TvPlayerBottomBar(
     state: TvOverlayState,
     onTogglePlay: () -> Unit,
+    onOpenOptions: (() -> Unit)?,
 ) {
     val statusLabel = statusLabelFor(state)
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -197,27 +200,52 @@ private fun TvPlayerBottomBar(
                 durationMs = state.progress.durationMs,
                 isLive = state.isLive,
             )
-            if (statusLabel != null) {
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (state.isLive) accent() else Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onTogglePlay,
-                        )
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (statusLabel != null) {
+                    TvOverlayPill(
+                        label = statusLabel,
+                        highlighted = state.isLive,
+                        onClick = onTogglePlay,
+                    )
+                }
+                if (onOpenOptions != null) {
+                    TvOverlayPill(
+                        label = "Options",
+                        highlighted = false,
+                        onClick = onOpenOptions,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
         TvPlayerSeekBar(progress = state.progress)
     }
+}
+
+@Composable
+private fun TvOverlayPill(
+    label: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (highlighted) accent() else Color.White.copy(alpha = 0.85f),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
