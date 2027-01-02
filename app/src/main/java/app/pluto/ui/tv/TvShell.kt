@@ -117,7 +117,8 @@ fun TvShell(
 
     fun focusRail() {
         nav.backToRail()
-        railRequesters[nav.focus.selectedTab]?.requestFocus()
+        val target = nav.focus.selectedTab.takeIf { it in railRequesters } ?: TvTab.Home
+        railRequesters[target]?.requestFocus()
     }
 
     LaunchedEffect(Unit) {
@@ -193,6 +194,10 @@ fun TvShell(
                         onChannelClick = { channel -> onChannelClick?.invoke(channel) ?: nav.openChannel(channel) },
                         onPlaylistClick = { item -> onPlaylistClick?.invoke(item) ?: nav.openPlaylist(item) },
                         onShortClick = onShortClick,
+                        onOpenYou = {
+                            nav.select(TvTab.You)
+                            nav.pendingTab = TvTab.You
+                        },
                     )
                 }
             }

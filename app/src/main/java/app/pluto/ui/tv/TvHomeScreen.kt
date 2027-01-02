@@ -44,6 +44,7 @@ internal fun TvHomeScreen(
     onVideoClick: (Video) -> Unit,
     modifier: Modifier = Modifier,
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
+    onOpenYou: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val graph = context.graph
@@ -117,6 +118,7 @@ internal fun TvHomeScreen(
                 onMoveLeftToRail = onMoveLeftToRail,
                 onMoveUp = { runCatching { searchRequester.requestFocus() } },
                 onMoveDown = { enterShelvesSignal++ },
+                onOpenProfile = onOpenYou,
             )
             TvHomeShelves(
                 rows = rows,
