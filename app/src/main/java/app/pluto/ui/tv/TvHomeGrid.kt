@@ -117,7 +117,9 @@ private fun TvGridLineView(
             horizontalArrangement = Arrangement.spacedBy(GridGap),
         ) {
             line.items.forEach { (key, item, indexInRow) ->
-                val requester = requesters.getOrPut(key) { FocusRequester() }
+                val requester = requesters[key] ?: remember(key) {
+                    FocusRequester().also { requesters[key] = it }
+                }
                 TvGridCellView(
                     cell = TvGridCellData(
                         key = key,
