@@ -23,13 +23,9 @@ import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Post
 import app.pluto.core.model.Video
-import app.pluto.data.HomeComposer
 import app.pluto.graph
 import app.pluto.ui.screens.FeedModel
-import app.pluto.ui.screens.HomeSeen
-import app.pluto.ui.screens.accountOwner
 import app.pluto.ui.screens.collectSlice
-import app.pluto.ui.screens.freshHome
 import app.pluto.ui.screens.localSubscriptionFeed
 
 internal val LocalTvPostOpener = staticCompositionLocalOf<((Post) -> Unit)?> { null }
@@ -98,7 +94,7 @@ internal fun TvTabContent(
     onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     when (tab) {
-        TvTab.Home -> TvHomePane(
+        TvTab.Home -> TvHomeScreen(
             rememberedKey = focusState.lastFocusFor(TvTab.Home),
             shouldEnterContent = pendingEnterTab == TvTab.Home,
             onEnterConsumed = { onEnterConsumed(TvTab.Home) },
@@ -107,6 +103,15 @@ internal fun TvTabContent(
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
             onShortClick = onShortClick,
+        )
+        TvTab.Shorts -> TvShortsFeedPane(
+            rememberedKey = focusState.lastFocusFor(TvTab.Shorts),
+            shouldEnterContent = pendingEnterTab == TvTab.Shorts,
+            onEnterConsumed = { onEnterConsumed(TvTab.Shorts) },
+            emptyFocusRequester = emptyFocusRequester,
+            onItemFocused = { onItemFocused(TvTab.Shorts, it) },
+            onMoveLeftToRail = onMoveLeftToRail,
+            onShortClick = onShortClick ?: { video, queue -> onVideoClick(queue.firstOrNull { it.id == video.id } ?: video) },
         )
         TvTab.Subscriptions -> TvSubscriptionsPane(
             rememberedKey = focusState.lastFocusFor(TvTab.Subscriptions),
@@ -143,75 +148,6 @@ internal fun TvTabContent(
             ),
         )
     }
-}
-
-@Composable
-private fun TvHomePane(
-    rememberedKey: String?,
-    shouldEnterContent: Boolean,
-    onEnterConsumed: () -> Unit,
-    emptyFocusRequester: FocusRequester,
-    onItemFocused: (String) -> Unit,
-    onMoveLeftToRail: () -> Unit,
-    onVideoClick: (Video) -> Unit,
-    onShortClick: ((Video, List<Video>) -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val graph = context.graph
-    val signedIn by graph.account.signedIn.collectAsState()
-    val account by graph.account.account.collectAsState()
-    val profile by graph.account.active.collectAsState()
-    val showPlaylists by graph.settings.state.collectSlice { it.homePlaylists }
-    val showShorts by graph.settings.state.collectSlice { it.homeShorts }
-    val homeSeen = remember(profile.id, signedIn) { HomeSeen(context, "${profile.id}_$signedIn") }
-    val model: FeedModel = viewModel(key = "tv-home:${profile.id}:$signedIn") {
-        FeedModel(
-            graph = graph,
-            cacheKey = "home-$signedIn",
-            load = { fresh ->
-                if (signedIn) {
-                    if (fresh) freshHome(graph, homeSeen.snapshot()) else graph.yt.browse(YouTube.HOME, fresh = false)
-                } else {
-                    graph.homeComposer.compose(fresh)
-                }
-            },
-            more = { token ->
-                if (token.startsWith(HomeComposer.MORE)) graph.homeComposer.more(token) else graph.yt.more(token)
-            },
-            hideWatched = true,
-        )
-    }
-    val state by model.state.collectAsState()
-    LaunchedEffect(state.feed, homeSeen) { state.feed?.let(homeSeen::record) }
-    val owner = accountOwner(account)
-    LaunchedEffect(model, owner) {
-        if (owner == null || model.owner == owner) return@LaunchedEffect
-        val before = model.owner
-        model.owner = owner
-        if (before != null) model.reload(fresh = true)
-    }
-    val shownFeed = remember(state.feed, showPlaylists, showShorts) {
-        state.feed?.let { raw ->
-            val withoutPlaylists = if (showPlaylists) raw else HomeComposer.dropPlaylists(raw)
-            if (showShorts) withoutPlaylists else HomeComposer.dropShorts(withoutPlaylists)
-        }
-    }
-    TvFeedPane(
-        keyPrefix = "home",
-        feed = shownFeed,
-        loading = state.loading,
-        error = state.error,
-        emptyMessage = "Nothing here yet.",
-        onRetry = { model.reload(fresh = true) },
-        rememberedKey = rememberedKey,
-        shouldEnterContent = shouldEnterContent,
-        onEnterConsumed = onEnterConsumed,
-        emptyFocusRequester = emptyFocusRequester,
-        onItemFocused = onItemFocused,
-        onMoveLeftToRail = onMoveLeftToRail,
-        onVideoClick = onVideoClick,
-        onShortClick = onShortClick,
-    )
 }
 
 @Composable

@@ -9,12 +9,13 @@ import app.pluto.core.model.Video
 
 sealed class TvTab(val id: String, val label: String) {
     data object Home : TvTab("home", "Home")
+    data object Shorts : TvTab("shorts", "Shorts")
     data object Subscriptions : TvTab("subscriptions", "Subscriptions")
     data object You : TvTab("you", "You")
-    data object Movies : TvTab("movies", "Movies")
+    data object Movies : TvTab("movies", "muv.io")
 
     companion object {
-        val entries: List<TvTab> by lazy { listOf(Home, Subscriptions, You, Movies) }
+        val entries: List<TvTab> by lazy { listOf(Home, Shorts, Subscriptions, Movies) }
 
         fun fromId(id: String): TvTab = entries.firstOrNull { it.id == id } ?: Home
     }
@@ -118,6 +119,7 @@ sealed interface TvFeedRow {
         override val key: String,
         override val title: String?,
         val items: List<Video>,
+        val isShorts: Boolean = false,
     ) : TvFeedRow
 
     data class Playlists(
@@ -160,7 +162,16 @@ private const val MAX_ROW_VIDEOS = 12
 fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
     val rows = ArrayList<TvFeedRow>()
     feed.shelves.forEachIndexed { shelfIndex, shelf ->
+        val isShortsShelf = shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID
         val posts = shelf.items.filterIsInstance<Post>()
+        val channels = shelf.items.filterIsInstance<Channel>()
+        if (channels.isNotEmpty()) {
+            rows += TvFeedRow.Channels(
+                key = "$keyPrefix-channels-$shelfIndex",
+                title = shelf.title?.takeIf { it.isNotBlank() } ?: "Channels",
+                items = channels,
+            )
+        }
         if (posts.isNotEmpty()) {
             rows += TvFeedRow.Posts(
                 key = "$keyPrefix-posts-$shelfIndex",
@@ -171,7 +182,11 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
         if (shelf.kind == ShelfKind.SHORTS || shelf.kind == ShelfKind.SHORTS_GRID) {
             val shorts = shelf.items.filterIsInstance<Video>().filter { it.isShort }.distinctBy { it.id }.take(MAX_ROW_VIDEOS)
             if (shorts.isNotEmpty()) {
-                rows += TvFeedRow.Shorts(key = "$keyPrefix-shorts-$shelfIndex", title = shelf.title, items = shorts)
+                rows += TvFeedRow.Shorts(
+                    key = "$keyPrefix-shorts-$shelfIndex",
+                    title = shelf.title?.takeIf { it.isNotBlank() } ?: "Shorts",
+                    items = shorts,
+                )
             }
             return@forEachIndexed
         }
@@ -183,6 +198,7 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
                     key = "$keyPrefix-shelf-$shelfIndex-$chunkIndex",
                     title = null,
                     items = chunk,
+                    isShorts = isShortsShelf,
                 )
             }
         } else {
@@ -190,6 +206,7 @@ fun feedToTvRows(feed: Feed, keyPrefix: String): List<TvFeedRow> {
                 key = "$keyPrefix-shelf-$shelfIndex",
                 title = shelf.title,
                 items = videos,
+                isShorts = isShortsShelf,
             )
         }
     }

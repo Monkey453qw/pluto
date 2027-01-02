@@ -894,7 +894,10 @@
     "Link copied": "Enlace copiado",
     "Poll": "Encuesta",
     "Posts": "Publicaciones",
-    "Submit": "Enviar"
+    "Submit": "Enviar",
+    "Have a look, I picked these for you": "Echa un vistazo, elegí esto para ti",
+    "Categories": "Categorías",
+    "muv.io": "muv.io"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1791,7 +1794,10 @@
     "Link copied": "Lien copié",
     "Poll": "Sondage",
     "Posts": "Publications",
-    "Submit": "Valider"
+    "Submit": "Valider",
+    "Have a look, I picked these for you": "Regardez, j'ai sélectionné ceci pour vous",
+    "Categories": "Catégories",
+    "muv.io": "muv.io"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2688,7 +2694,10 @@
     "Link copied": "Link copiado",
     "Poll": "Enquete",
     "Posts": "Publicações",
-    "Submit": "Enviar"
+    "Submit": "Enviar",
+    "Have a look, I picked these for you": "Dê uma olhada, escolhi isso para você",
+    "Categories": "Categorias",
+    "muv.io": "muv.io"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3585,7 +3594,10 @@
     "Link copied": "Link kopiert",
     "Poll": "Umfrage",
     "Posts": "Beiträge",
-    "Submit": "Absenden"
+    "Submit": "Absenden",
+    "Have a look, I picked these for you": "Schau mal, das habe ich für dich ausgesucht",
+    "Categories": "Kategorien",
+    "muv.io": "muv.io"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4482,7 +4494,10 @@
     "Link copied": "Tautan disalin",
     "Poll": "Jajak pendapat",
     "Posts": "Postingan",
-    "Submit": "Kirim"
+    "Submit": "Kirim",
+    "Have a look, I picked these for you": "Lihatlah, saya memilihkan ini untuk Anda",
+    "Categories": "Kategori",
+    "muv.io": "muv.io"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5379,7 +5394,10 @@
     "Link copied": "Link copiato",
     "Poll": "Sondaggio",
     "Posts": "Post",
-    "Submit": "Invia"
+    "Submit": "Invia",
+    "Have a look, I picked these for you": "Dai un'occhiata, li ho scelti per te",
+    "Categories": "Categorie",
+    "muv.io": "muv.io"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6276,6 +6294,9 @@
     "Link copied": "Link gekopieerd",
     "Poll": "Peiling",
     "Posts": "Berichten",
-    "Submit": "Verzenden"
+    "Submit": "Verzenden",
+    "Have a look, I picked these for you": "Kijk eens, ik heb deze voor je uitgekozen",
+    "Categories": "Categorieën",
+    "muv.io": "muv.io"
   }
 }

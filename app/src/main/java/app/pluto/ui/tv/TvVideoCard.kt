@@ -275,3 +275,92 @@ fun TvChannelCard(
         }
     }
 }
+
+val TvShortCardWidth = 160.dp
+
+@Composable
+fun TvShortCard(
+    video: Video,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = TvShortCardWidth,
+    onFocused: () -> Unit = {},
+    onMoveLeft: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+) {
+    val px = with(LocalDensity.current) { width.roundToPx() }
+    val thumbUrl = remember(video.id, video.thumbnail, px) {
+        video.thumbnail?.let { Thumbnails.sized(it, px) } ?: Thumbnails.frame(video.id, px.coerceAtLeast(360))
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) TV_CARD_FOCUS_SCALE else 1f,
+        animationSpec = TvStyle.focusScaleSpec(),
+        label = "tvShortScale",
+    )
+    val labelText = video.title.ifBlank { "Short" }
+    val metaText = video.viewsText?.takeIf(String::isNotBlank)
+    val cardDescription = listOfNotNull(labelText, metaText).joinToString(", ")
+    val titleColor by animateColorAsState(
+        if (isFocused) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface,
+        TvStyle.colorSpec(),
+        label = "tvShortTitle",
+    )
+
+    Column(
+        modifier = modifier
+            .width(width)
+            .semantics { contentDescription = cardDescription }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .onFocusChanged { state ->
+                isFocused = state.isFocused
+                if (state.isFocused) onFocused()
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> onMoveLeft?.let { it(); true } ?: false
+                    Key.DirectionUp -> onMoveUp?.let { it(); true } ?: false
+                    else -> false
+                }
+            }
+            .tvCardSurface(shape = cardShape(), focused = isFocused)
+            .clickable(interactionSource = interactionSource, indication = CardPress, role = Role.Button, onClick = onClick)
+            .padding(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(9f / 16f),
+        ) {
+            RemoteImage(
+                url = thumbUrl,
+                modifier = Modifier.fillMaxSize(),
+                shape = TvThumbShape,
+                border = false,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = labelText,
+            style = MaterialTheme.typography.titleSmall,
+            color = titleColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (metaText != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = metaText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

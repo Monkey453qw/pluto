@@ -12,17 +12,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvTabStateTest {
-    @Test fun railOrderExcludesShorts() {
+    @Test fun railOrderMatchesTvHomeDesign() {
         assertEquals(
-            listOf(TvTab.Home, TvTab.Subscriptions, TvTab.You, TvTab.Movies),
+            listOf(TvTab.Home, TvTab.Shorts, TvTab.Subscriptions, TvTab.Movies),
             TvTab.entries,
         )
-        assertEquals(listOf("home", "subscriptions", "you", "movies"), TvTab.entries.map { it.id })
+        assertEquals(listOf("home", "shorts", "subscriptions", "movies"), TvTab.entries.map { it.id })
+        assertEquals("muv.io", TvTab.Movies.label)
     }
 
-    @Test fun fromIdFallsBackToHome() {
+    @Test fun fromIdResolvesShortsAndFallsBackToHome() {
         assertEquals(TvTab.Subscriptions, TvTab.fromId("subscriptions"))
-        assertEquals(TvTab.Home, TvTab.fromId("shorts"))
+        assertEquals(TvTab.Shorts, TvTab.fromId("shorts"))
         assertEquals(TvTab.Home, TvTab.fromId("unknown"))
     }
 
@@ -45,12 +46,13 @@ class TvTabStateTest {
 
     @Test fun railVerticalNavigationClampsAtEnds() {
         assertEquals(TvTab.Home, TvFocusOrder.nextRailTab(TvTab.Home, TvFocusDirection.UP))
-        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Home, TvFocusDirection.DOWN))
-        assertEquals(TvTab.Home, TvFocusOrder.nextRailTab(TvTab.Subscriptions, TvFocusDirection.UP))
+        assertEquals(TvTab.Shorts, TvFocusOrder.nextRailTab(TvTab.Home, TvFocusDirection.DOWN))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Shorts, TvFocusDirection.DOWN))
+        assertEquals(TvTab.Home, TvFocusOrder.nextRailTab(TvTab.Shorts, TvFocusDirection.UP))
         assertEquals(TvTab.Movies, TvFocusOrder.nextRailTab(TvTab.Movies, TvFocusDirection.DOWN))
-        assertEquals(TvTab.You, TvFocusOrder.nextRailTab(TvTab.Movies, TvFocusDirection.UP))
-        assertEquals(TvTab.You, TvFocusOrder.nextRailTab(TvTab.You, TvFocusDirection.LEFT))
-        assertEquals(TvTab.You, TvFocusOrder.nextRailTab(TvTab.You, TvFocusDirection.RIGHT))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Movies, TvFocusDirection.UP))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Subscriptions, TvFocusDirection.LEFT))
+        assertEquals(TvTab.Subscriptions, TvFocusOrder.nextRailTab(TvTab.Subscriptions, TvFocusDirection.RIGHT))
     }
 
     @Test fun horizontalFocusMovesLeftToRailOnlyFromFirstItem() {
