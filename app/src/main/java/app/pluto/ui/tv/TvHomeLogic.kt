@@ -6,7 +6,7 @@ import app.pluto.data.HomeComposer
 import app.pluto.data.WatchEntry
 import app.pluto.ui.screens.resumed
 
-const val TV_HOME_GREETING = "Have a look, I picked these for you"
+const val TV_HOME_GREETING = "have a look what I have for you!"
 const val TV_HOME_ALL_CATEGORY = "All"
 private const val MAX_CONTINUE_WATCHING = 12
 
