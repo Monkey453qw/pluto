@@ -29,8 +29,8 @@ import app.pluto.core.model.Video
 import app.pluto.ui.i18n.Text
 
 private val GridGap = 14.dp
-private const val VideoColumns = 4
-private const val ShortsColumns = 7
+private const val VIDEO_COLUMNS = 4
+private const val SHORTS_COLUMNS = 7
 
 internal class TvHomeGridCallbacks(
     val onItemFocused: (String) -> Unit,
@@ -169,7 +169,7 @@ private fun TvGridCellView(cell: TvGridCellData, callbacks: TvHomeGridCallbacks)
     }
 }
 
-private fun columnsFor(row: TvFeedRow): Int = if (row is TvFeedRow.Shorts) ShortsColumns else VideoColumns
+private fun columnsFor(row: TvFeedRow): Int = if (row is TvFeedRow.Shorts) SHORTS_COLUMNS else VIDEO_COLUMNS
 
 private fun itemsOfRow(row: TvFeedRow): List<Pair<String, Any>> = when (row) {
     is TvFeedRow.Videos -> row.items.map { "${row.key}:${it.id}" to (it as Any) }

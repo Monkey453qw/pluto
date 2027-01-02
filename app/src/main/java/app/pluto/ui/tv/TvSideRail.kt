@@ -154,7 +154,7 @@ private fun TvRailBrandHeader(modifier: Modifier = Modifier) {
     }
 }
 
-private class TvRailEnv(
+private data class TvRailEnv(
     val focusRequesters: Map<TvTab, FocusRequester>,
     val onSelect: (TvTab) -> Unit,
     val onEnterContent: (TvTab) -> Unit,
