@@ -1,7 +1,7 @@
 package app.pluto.ui.tv
 
 import android.content.Context
-import android.provider.Settings
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -21,8 +21,8 @@ import kotlin.concurrent.thread
  */
 internal class TvRemoteServer(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val deviceId: String = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-        ?.takeIf { it.isNotBlank() } ?: "pluto-tv"
+    private val deviceId: String = prefs.getString(KEY_DEVICE_ID, null)
+        ?: UUID.randomUUID().toString().also { id -> prefs.edit { putString(KEY_DEVICE_ID, id) } }
     private val tokens = ConcurrentHashMap.newKeySet<String>()
     private var running = false
     private var udpSocket: DatagramSocket? = null
@@ -132,7 +132,7 @@ internal class TvRemoteServer(context: Context) {
     private fun issueToken(): String {
         val token = UUID.randomUUID().toString()
         tokens.add(token)
-        prefs.edit().putStringSet(KEY_TOKENS, tokens.toSet()).apply()
+        prefs.edit { putStringSet(KEY_TOKENS, tokens.toSet()) }
         return "$OK $token"
     }
 
@@ -155,6 +155,7 @@ internal class TvRemoteServer(context: Context) {
         private const val CLIENT_TIMEOUT_MS = 2500
         private const val PREFS = "tv_remote"
         private const val KEY_TOKENS = "tokens"
+        private const val KEY_DEVICE_ID = "device_id"
 
         /** The current 4-digit pairing code, shown in TV settings while the TV app is open. */
         val code = MutableStateFlow("")

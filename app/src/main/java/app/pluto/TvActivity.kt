@@ -75,8 +75,9 @@ class TvActivity : ComponentActivity() {
     private fun handleRemoteKey(key: String) {
         val code = REMOTE_KEYS[key] ?: return
         runOnUiThread {
-            dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-            dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            val view = window.decorView
+            view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
         }
     }
 
