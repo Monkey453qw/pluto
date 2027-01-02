@@ -1,0 +1,156 @@
+package app.pluto.ui.tv
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.dp
+import app.pluto.core.model.Video
+import app.pluto.ui.i18n.Text
+
+private data class RowItemRef(
+    val rowIndex: Int,
+    val itemIndex: Int,
+    val key: String,
+)
+
+@Composable
+fun TvRowsPane(
+    rows: List<TvFeedRow>,
+    rememberedKey: String?,
+    shouldEnterContent: Boolean,
+    onEnterConsumed: () -> Unit,
+    onItemFocused: (String) -> Unit,
+    onMoveLeftToRail: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+    modifier: Modifier = Modifier,
+    onPlaylistClick: (TvPlaylistItem) -> Unit = {},
+) {
+    val columnState = rememberLazyListState()
+    val rowStates = remember { HashMap<String, LazyListState>() }
+    val itemRequesters = remember { HashMap<String, FocusRequester>() }
+    val allRefs = remember(rows) {
+        buildList {
+            rows.forEachIndexed { rowIndex, row ->
+                when (row) {
+                    is TvFeedRow.Videos -> row.items.forEachIndexed { itemIndex, video ->
+                        add(RowItemRef(rowIndex, itemIndex, "${row.key}:${video.id}"))
+                    }
+                    is TvFeedRow.Playlists -> row.items.forEachIndexed { itemIndex, playlist ->
+                        add(RowItemRef(rowIndex, itemIndex, "${row.key}:${playlist.id}"))
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(shouldEnterContent, allRefs.isNotEmpty()) {
+        if (!shouldEnterContent || allRefs.isEmpty()) return@LaunchedEffect
+        val keys = allRefs.map { it.key }
+        val targetIdx = TvFocusOrder.resolveInitialItemIndex(keys, rememberedKey)
+        val target = allRefs.getOrNull(targetIdx) ?: return@LaunchedEffect
+        columnState.scrollToItem(target.rowIndex)
+        rows.getOrNull(target.rowIndex)?.let { row ->
+            rowStates[row.key]?.scrollToItem(target.itemIndex)
+        }
+        withFrameNanos { }
+        itemRequesters[target.key]?.let { requester ->
+            runCatching { requester.requestFocus() }
+        }
+        onEnterConsumed()
+    }
+
+    LazyColumn(
+        state = columnState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        itemsIndexed(rows, key = { _, row -> row.key }) { _, row ->
+            val rowState = remember(row.key) { rowStates.getOrPut(row.key) { LazyListState() } }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                row.title?.takeIf { it.isNotBlank() }?.let { title ->
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                when (row) {
+                    is TvFeedRow.Videos -> LazyRow(
+                        state = rowState,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        itemsIndexed(row.items, key = { _, v -> "${row.key}:${v.id}" }) { index, video ->
+                            val itemKey = "${row.key}:${video.id}"
+                            val requester = remember(itemKey) {
+                                itemRequesters.getOrPut(itemKey) { FocusRequester() }
+                            }
+                            val moveLeft: (() -> Unit)? = if (
+                                TvFocusOrder.resolveHorizontalTarget(index, row.items.size, TvFocusDirection.LEFT) == TvFocusTarget.Rail
+                            ) {
+                                onMoveLeftToRail
+                            } else {
+                                null
+                            }
+                            TvVideoCard(
+                                video = video,
+                                onClick = { onVideoClick(video) },
+                                modifier = Modifier.focusRequester(requester),
+                                onFocused = { onItemFocused(itemKey) },
+                                onMoveLeft = moveLeft,
+                            )
+                        }
+                    }
+
+                    is TvFeedRow.Playlists -> LazyRow(
+                        state = rowState,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        itemsIndexed(row.items, key = { _, p -> "${row.key}:${p.id}" }) { index, playlist ->
+                            val itemKey = "${row.key}:${playlist.id}"
+                            val requester = remember(itemKey) {
+                                itemRequesters.getOrPut(itemKey) { FocusRequester() }
+                            }
+                            val moveLeft: (() -> Unit)? = if (
+                                TvFocusOrder.resolveHorizontalTarget(index, row.items.size, TvFocusDirection.LEFT) == TvFocusTarget.Rail
+                            ) {
+                                onMoveLeftToRail
+                            } else {
+                                null
+                            }
+                            TvPlaylistCard(
+                                item = playlist,
+                                onClick = { onPlaylistClick(playlist) },
+                                modifier = Modifier.focusRequester(requester),
+                                onFocused = { onItemFocused(itemKey) },
+                                onMoveLeft = moveLeft,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
