@@ -170,6 +170,7 @@ fun TvShell(
                     onContentFocused = { nav.contentFocused = true },
                     onMoveLeftToRail = ::focusRail,
                     onVideoClick = onVideoClick,
+                    onPlaylistClick = { item -> onPlaylistClick?.invoke(item) ?: nav.openPlaylist(item) },
                 )
             } else {
                 AnimatedContent(
@@ -225,6 +226,7 @@ private fun TvDetailHost(
     onContentFocused: () -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onPlaylistClick: (TvPlaylistItem) -> Unit,
 ) {
     key(page) {
         when (page) {
@@ -236,6 +238,7 @@ private fun TvDetailHost(
                 onContentFocused = onContentFocused,
                 onMoveLeftToRail = onMoveLeftToRail,
                 onVideoClick = onVideoClick,
+                onPlaylistClick = onPlaylistClick,
             )
             is TvDetailPage.PlaylistDetail -> TvPlaylistPane(
                 item = page.item,
