@@ -123,14 +123,15 @@ class TvTabStateTest {
         assertEquals(listOf("c3", "c1", "c2"), sorted.map { it.id })
     }
 
-    @Test fun videosToTvRowsDropsShortsDeduplicatesAndChunks() {
+    @Test fun videosToTvRowsKeepsShortsDeduplicatesAndChunks() {
         val videos = (1..14).map { Video(id = "v$it", title = "Video $it") }
         val dup = Video(id = "v1", title = "Dup")
         val short = Video(id = "s1", title = "Short", isShort = true)
         val rows = videosToTvRows(listOf(short) + videos + dup, "pl-1")
         assertEquals(2, rows.size)
         assertEquals(12, rows[0].items.size)
-        assertEquals(2, rows[1].items.size)
+        assertEquals("s1", rows[0].items.first().id)
+        assertEquals(3, rows[1].items.size)
         assertEquals("pl-1-row-0", rows[0].key)
         assertEquals("pl-1-row-1", rows[1].key)
     }

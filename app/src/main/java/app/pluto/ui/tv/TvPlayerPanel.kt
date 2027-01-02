@@ -203,6 +203,18 @@ private fun TvPanelBody(
         TvPlayerPanel.RELATED -> TvRelatedList(related, firstItemRequester) { selected ->
             onPlayRelated(selected)
         }
+        TvPlayerPanel.COMMENTS -> TvCommentsPanel(
+            watchModel = watchModel,
+            videoId = currentVideo.id,
+            firstRequester = firstItemRequester,
+        )
+        TvPlayerPanel.CHAT -> TvLiveChatPanel(
+            watchModel = watchModel,
+            videoId = currentVideo.id,
+            isLive = currentVideo.isLive || watchState.page?.chatToken != null,
+            chatToken = watchState.page?.chatToken,
+            firstRequester = firstItemRequester,
+        )
     }
 }
 

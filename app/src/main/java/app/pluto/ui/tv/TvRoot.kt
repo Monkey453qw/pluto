@@ -252,7 +252,7 @@ private fun TvSubscriptionsPane(
         )
         return
     }
-    val shownFeed = remember(state.feed) { state.feed?.let(HomeComposer::dropShorts) }
+    val shownFeed = state.feed
     val onRetry: () -> Unit = { model.reload(fresh = true) }
     if (channels.isEmpty()) {
         TvFeedPane(

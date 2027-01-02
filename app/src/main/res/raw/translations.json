@@ -875,7 +875,17 @@
     "YouTube refused the video link. Try again.": "YouTube rechazó el enlace del video. Inténtalo de nuevo.",
     "Arrows move color, OK adjusts brightness": "Las flechas mueven el color, OK ajusta el brillo",
     "No Shorts available": "No hay Shorts disponibles",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Arriba/Abajo cambiar, OK reproducir/pausar, Izquierda/Derecha buscar"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Arriba/Abajo cambiar, OK reproducir/pausar, Izquierda/Derecha buscar",
+    "Chat is off": "El chat está desactivado",
+    "No comments yet": "Aún no hay comentarios",
+    "Load more": "Cargar más",
+    "Show replies": "Mostrar respuestas",
+    "Waiting for messages…": "Esperando mensajes…",
+    "Creator": "Creador",
+    "Artist": "Artista",
+    "Owner": "Propietario",
+    "Couldn't load replies": "No se pudieron cargar las respuestas",
+    "No replies": "Sin respuestas"
   },
   "fr": {
     " You'll be switched to Guest.": "Vous serez basculé vers Invité.",
@@ -1753,7 +1763,17 @@
     "YouTube refused the video link. Try again.": "YouTube a refusé le lien de la vidéo. Réessayez.",
     "Arrows move color, OK adjusts brightness": "Les flèches déplacent la couleur, OK règle la luminosité",
     "No Shorts available": "Aucun Short disponible",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Haut/Bas changer, OK lecture/pause, Gauche/Droite avancer/reculer"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Haut/Bas changer, OK lecture/pause, Gauche/Droite avancer/reculer",
+    "Chat is off": "Le chat est désactivé",
+    "No comments yet": "Aucun commentaire pour l'instant",
+    "Load more": "Charger plus",
+    "Show replies": "Afficher les réponses",
+    "Waiting for messages…": "En attente de messages…",
+    "Creator": "Créateur",
+    "Artist": "Artiste",
+    "Owner": "Propriétaire",
+    "Couldn't load replies": "Impossible de charger les réponses",
+    "No replies": "Aucune réponse"
   },
   "pt-BR": {
     " You'll be switched to Guest.": "Você será transferido para Convidado.",
@@ -2631,7 +2651,17 @@
     "YouTube refused the video link. Try again.": "O YouTube recusou o link do vídeo. Tente novamente.",
     "Arrows move color, OK adjusts brightness": "As setas movem a cor, OK ajusta o brilho",
     "No Shorts available": "Nenhum Short disponível",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Cima/Baixo trocar, OK reproduzir/pausar, Esquerda/Direita avançar"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Cima/Baixo trocar, OK reproduzir/pausar, Esquerda/Direita avançar",
+    "Chat is off": "O chat está desativado",
+    "No comments yet": "Ainda não há comentários",
+    "Load more": "Carregar mais",
+    "Show replies": "Mostrar respostas",
+    "Waiting for messages…": "Aguardando mensagens…",
+    "Creator": "Criador",
+    "Artist": "Artista",
+    "Owner": "Proprietário",
+    "Couldn't load replies": "Não foi possível carregar as respostas",
+    "No replies": "Sem respostas"
   },
   "de": {
     " You'll be switched to Guest.": "Sie werden zum Gast weitergeleitet.",
@@ -3509,7 +3539,17 @@
     "YouTube refused the video link. Try again.": "YouTube hat den Videolink abgelehnt. Versuche es erneut.",
     "Arrows move color, OK adjusts brightness": "Pfeiltasten bewegen die Farbe, OK regelt die Helligkeit",
     "No Shorts available": "Keine Shorts verfügbar",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Hoch/Runter wechseln, OK Wiedergabe/Pause, Links/Rechts spulen"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Hoch/Runter wechseln, OK Wiedergabe/Pause, Links/Rechts spulen",
+    "Chat is off": "Chat ist deaktiviert",
+    "No comments yet": "Noch keine Kommentare",
+    "Load more": "Mehr laden",
+    "Show replies": "Antworten anzeigen",
+    "Waiting for messages…": "Warten auf Nachrichten…",
+    "Creator": "Ersteller",
+    "Artist": "Künstler",
+    "Owner": "Inhaber",
+    "Couldn't load replies": "Antworten konnten nicht geladen werden",
+    "No replies": "Keine Antworten"
   },
   "id": {
     " You'll be switched to Guest.": "Anda akan dialihkan ke Tamu.",
@@ -4387,7 +4427,17 @@
     "YouTube refused the video link. Try again.": "YouTube menolak tautan video. Coba lagi.",
     "Arrows move color, OK adjusts brightness": "Panah menggeser warna, OK mengatur kecerahan",
     "No Shorts available": "Tidak ada Shorts tersedia",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Atas/Bawah ganti, OK putar/jeda, Kiri/Kanan geser"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Atas/Bawah ganti, OK putar/jeda, Kiri/Kanan geser",
+    "Chat is off": "Chat dinonaktifkan",
+    "No comments yet": "Belum ada komentar",
+    "Load more": "Muat lebih banyak",
+    "Show replies": "Tampilkan balasan",
+    "Waiting for messages…": "Menunggu pesan…",
+    "Creator": "Kreator",
+    "Artist": "Artis",
+    "Owner": "Pemilik",
+    "Couldn't load replies": "Gagal memuat balasan",
+    "No replies": "Tidak ada balasan"
   },
   "it": {
     " You'll be switched to Guest.": "Verrai trasferito a Ospite.",
@@ -5265,7 +5315,17 @@
     "YouTube refused the video link. Try again.": "YouTube ha rifiutato il link del video. Riprova.",
     "Arrows move color, OK adjusts brightness": "Le frecce spostano il colore, OK regola la luminosità",
     "No Shorts available": "Nessuno Short disponibile",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Su/Giù cambia, OK riproduci/pausa, Sinistra/Destra scorri"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Su/Giù cambia, OK riproduci/pausa, Sinistra/Destra scorri",
+    "Chat is off": "La chat è disattivata",
+    "No comments yet": "Ancora nessun commento",
+    "Load more": "Carica altro",
+    "Show replies": "Mostra risposte",
+    "Waiting for messages…": "In attesa di messaggi…",
+    "Creator": "Creatore",
+    "Artist": "Artista",
+    "Owner": "Proprietario",
+    "Couldn't load replies": "Impossibile caricare le risposte",
+    "No replies": "Nessuna risposta"
   },
   "nl": {
     " You'll be switched to Guest.": "U wordt overgeschakeld naar Gast.",
@@ -6143,6 +6203,16 @@
     "YouTube refused the video link. Try again.": "YouTube weigerde de videolink. Probeer het opnieuw.",
     "Arrows move color, OK adjusts brightness": "Pijlen verplaatsen de kleur, OK past de helderheid aan",
     "No Shorts available": "Geen Shorts beschikbaar",
-    "Up/Down switch, OK play/pause, Left/Right seek": "Omhoog/Omlaag wisselen, OK afspelen/pauze, Links/Rechts spoelen"
+    "Up/Down switch, OK play/pause, Left/Right seek": "Omhoog/Omlaag wisselen, OK afspelen/pauze, Links/Rechts spoelen",
+    "Chat is off": "Chat is uitgeschakeld",
+    "No comments yet": "Nog geen reacties",
+    "Load more": "Meer laden",
+    "Show replies": "Reacties tonen",
+    "Waiting for messages…": "Wachten op berichten…",
+    "Creator": "Maker",
+    "Artist": "Artiest",
+    "Owner": "Eigenaar",
+    "Couldn't load replies": "Kan reacties niet laden",
+    "No replies": "Geen reacties"
   }
 }
