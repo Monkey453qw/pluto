@@ -36,33 +36,38 @@ fun TvRoot(
     onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
 ) {
     var watching by remember { mutableStateOf<Video?>(null) }
+    var watchingShort by remember { mutableStateOf<Pair<Video, List<Video>>?>(null) }
     var restoreFocus by remember { mutableIntStateOf(0) }
     val activeVideo = watching
-    val handleVideoClick: (Video) -> Unit = onVideoClick ?: { video -> watching = video }
+    val activeShort = watchingShort
+    val handleVideoClick: (Video) -> Unit = onVideoClick ?: { video ->
+        if (video.isShort) watchingShort = video to listOf(video) else watching = video
+    }
+    val handleShortClick: (Video, List<Video>) -> Unit = { video, queue -> watchingShort = video to queue }
+    val covered = activeVideo != null || activeShort != null
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
-            modifier = if (activeVideo != null) {
-                Modifier
-                    .fillMaxSize()
-                    .focusProperties { canFocus = false }
-            } else {
-                Modifier.fillMaxSize()
-            },
+            modifier = Modifier.fillMaxSize().let { if (covered) it.focusProperties { canFocus = false } else it },
         ) {
             TvShell(
                 onVideoClick = handleVideoClick,
                 onChannelClick = onChannelClick,
                 onPlaylistClick = onPlaylistClick,
                 restoreFocus = restoreFocus,
+                onShortClick = handleShortClick,
             )
         }
         if (activeVideo != null) {
             TvWatchScreen(
                 video = activeVideo,
-                onBack = {
-                    watching = null
-                    restoreFocus++
-                },
+                onBack = { watching = null; restoreFocus++ },
+            )
+        }
+        if (activeShort != null) {
+            TvShortsPlayerScreen(
+                queue = TvShortsLogic.buildQueueFromStart(activeShort.first, activeShort.second),
+                startId = activeShort.first.id,
+                onBack = { watchingShort = null; restoreFocus++ },
             )
         }
     }
@@ -80,6 +85,7 @@ internal fun TvTabContent(
     onVideoClick: (Video) -> Unit,
     onChannelClick: (Channel) -> Unit,
     onPlaylistClick: (TvPlaylistItem) -> Unit,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     when (tab) {
         TvTab.Home -> TvHomePane(
@@ -90,6 +96,7 @@ internal fun TvTabContent(
             onItemFocused = { onItemFocused(TvTab.Home, it) },
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
+            onShortClick = onShortClick,
         )
         TvTab.Subscriptions -> TvSubscriptionsPane(
             rememberedKey = focusState.lastFocusFor(TvTab.Subscriptions),
@@ -100,6 +107,7 @@ internal fun TvTabContent(
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
             onChannelClick = onChannelClick,
+            onShortClick = onShortClick,
         )
         TvTab.You -> TvLibraryPane(
             config = TvLibraryPaneConfig(
@@ -136,6 +144,7 @@ private fun TvHomePane(
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val graph = context.graph
@@ -191,6 +200,7 @@ private fun TvHomePane(
         onItemFocused = onItemFocused,
         onMoveLeftToRail = onMoveLeftToRail,
         onVideoClick = onVideoClick,
+        onShortClick = onShortClick,
     )
 }
 
@@ -204,6 +214,7 @@ private fun TvSubscriptionsPane(
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
     onChannelClick: (Channel) -> Unit,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     val graph = LocalContext.current.graph
     val signedIn by graph.account.signedIn.collectAsState()
@@ -258,6 +269,7 @@ private fun TvSubscriptionsPane(
             onItemFocused = onItemFocused,
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
+            onShortClick = onShortClick,
         )
         return
     }
@@ -288,6 +300,7 @@ private fun TvSubscriptionsPane(
         onMoveLeftToRail = onMoveLeftToRail,
         onVideoClick = onVideoClick,
         onChannelClick = onChannelClick,
+        onShortClick = onShortClick,
         footerState = footerState,
         footerFocusRequester = emptyFocusRequester,
         onFooterFocused = { onItemFocused("subs-state") },
@@ -309,6 +322,7 @@ private fun TvFeedPane(
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     val rows = remember(feed, keyPrefix) {
         feed?.let { feedToTvRows(it, keyPrefix) }.orEmpty()
@@ -322,6 +336,7 @@ private fun TvFeedPane(
             onItemFocused = onItemFocused,
             onMoveLeftToRail = onMoveLeftToRail,
             onVideoClick = onVideoClick,
+            onShortClick = onShortClick,
         )
         return
     }

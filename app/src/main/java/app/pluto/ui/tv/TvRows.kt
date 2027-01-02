@@ -46,6 +46,7 @@ fun TvRowsPane(
     onChannelClick: (Channel) -> Unit = {},
     footerState: TvContentState? = null,
     footerFocusRequester: FocusRequester? = null,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
     onFooterFocused: () -> Unit = {},
 ) {
     val columnState = rememberLazyListState()
@@ -124,6 +125,7 @@ fun TvRowsPane(
                         onItemFocused = onItemFocused,
                         onMoveLeftToRail = onMoveLeftToRail,
                         onVideoClick = onVideoClick,
+                        onShortClick = onShortClick,
                     )
                     is TvFeedRow.Playlists -> TvPlaylistRow(
                         row = row,
@@ -167,7 +169,9 @@ private fun TvVideoRow(
     onItemFocused: (String) -> Unit,
     onMoveLeftToRail: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
+    val rowShorts = remember(items) { shortQueue(items) }
     LazyRow(
         state = rowState,
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
@@ -181,7 +185,9 @@ private fun TvVideoRow(
             val moveLeft = leftTargetOrNull(index, items.size, onMoveLeftToRail)
             TvVideoCard(
                 video = video,
-                onClick = { onVideoClick(video) },
+                onClick = {
+                    if (video.isShort && onShortClick != null) onShortClick(video, rowShorts) else onVideoClick(video)
+                },
                 modifier = Modifier.focusRequester(requester),
                 onFocused = { onItemFocused(itemKey) },
                 onMoveLeft = moveLeft,

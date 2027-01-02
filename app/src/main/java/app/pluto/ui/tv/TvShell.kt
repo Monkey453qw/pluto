@@ -106,6 +106,7 @@ fun TvShell(
     onChannelClick: ((Channel) -> Unit)? = null,
     onPlaylistClick: ((TvPlaylistItem) -> Unit)? = null,
     restoreFocus: Int = 0,
+    onShortClick: ((Video, List<Video>) -> Unit)? = null,
 ) {
     val nav = rememberSaveable(saver = TvShellNavSaver) { TvShellNavState() }
     val railRequesters = remember {
@@ -182,6 +183,7 @@ fun TvShell(
                         onVideoClick = onVideoClick,
                         onChannelClick = { channel -> onChannelClick?.invoke(channel) ?: nav.openChannel(channel) },
                         onPlaylistClick = { item -> onPlaylistClick?.invoke(item) ?: nav.openPlaylist(item) },
+                        onShortClick = onShortClick,
                     )
                 }
             }

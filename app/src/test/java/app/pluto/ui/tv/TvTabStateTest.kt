@@ -101,7 +101,7 @@ class TvTabStateTest {
             Video(id = "s2", title = "Two", isShort = true),
             Video(id = "s1", title = "One", isShort = true),
         )
-        assertEquals(listOf("s1", "s2"), shortQueue(items))
+        assertEquals(listOf("s1", "s2"), shortQueue(items).map { it.id })
     }
 
     @Test fun sortSubscriptionsByFeedPrioritizesRecentUploadsAndDeduplicates() {
