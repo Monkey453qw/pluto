@@ -1,6 +1,7 @@
 package app.pluto.ui.tv
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,60 +16,47 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pluto.AppGraph
 import app.pluto.BuildConfig
-import app.pluto.data.Accent
-import app.pluto.data.AudioQuality
-import app.pluto.data.CaptionSize
 import app.pluto.data.MaterialAccent
-import app.pluto.data.PLAYBACK_SPEEDS
-import app.pluto.data.ThemeMode
-import app.pluto.data.VideoQuality
-import app.pluto.data.VisualStyle
-import app.pluto.data.Wash
 import app.pluto.graph
-import app.pluto.ui.components.IosSwitch
 import app.pluto.ui.components.OrielIcons
 import app.pluto.ui.glass.LocalAppBackdrop
-import app.pluto.ui.glass.backdrop.backdrops.LayerBackdrop
 import app.pluto.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import app.pluto.ui.glass.backdropWanted
 import app.pluto.ui.i18n.Text
+import app.pluto.ui.theme.TilePress
 import app.pluto.ui.theme.accent
 
 private val SettingsHorizontalMargin = 48.dp
 private val SettingsVerticalMargin = 27.dp
-private val SettingsPanelWidth = 420.dp
+private const val PLUTO_SOURCE_URL = "https://github.com/Monkey453qw/pluto"
 
 @Composable
 fun TvSettingsScreen(
@@ -76,40 +64,33 @@ fun TvSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalContext.current.graph
+    val clipboard = LocalClipboardManager.current
     val settings by graph.settings.state.collectAsState()
     val signedIn by graph.account.signedIn.collectAsState()
     val account by graph.account.account.collectAsState()
-    val accountSummary = if (signedIn) account?.name ?: account?.email ?: "Signed in" else "Signed out"
-    val items = remember(settings, accountSummary) {
-        TvSettingsLogic.buildItems(settings, accountSummary, BuildConfig.VERSION_NAME)
-    }
-    var activeItemKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var showColorPicker by rememberSaveable { mutableStateOf(false) }
-    val opened = activeItemKey?.let { key -> items.firstOrNull { it.key == key } }
-    var lastFocusedKey by rememberSaveable {
-        mutableStateOf(items.firstOrNull { it !is TvSettingsItem.Info }?.key.orEmpty())
-    }
-    val rowRequesters = remember { HashMap<String, FocusRequester>() }
-    val listState = rememberLazyListState()
+    val displayName = account?.name?.ifBlank { null } ?: if (signedIn) account?.email ?: "Signed in" else "Signed out"
+    val handle = account?.handle?.ifBlank { null } ?: account?.email
 
-    val closePanel: () -> Unit = {
-        val restoreKey = activeItemKey ?: lastFocusedKey
-        activeItemKey = null
-        lastFocusedKey = restoreKey
-    }
-    LaunchedEffect(opened == null) {
-        if (opened != null) return@LaunchedEffect
-        val idx = items.indexOfFirst { it.key == lastFocusedKey }.coerceAtLeast(0)
-        listState.scrollToItem(idx)
-        withFrameNanos { }
-        rowRequesters[lastFocusedKey]?.let { runCatching { it.requestFocus() } }
-    }
+    val allRows = remember(settings) { TvSettingsLogic.buildHubRows(settings) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var activeSheet by remember { mutableStateOf<TvSettingsSheetTarget?>(null) }
+    var showColorPicker by rememberSaveable { mutableStateOf(false) }
+    var footerNotice by remember { mutableStateOf<String?>(null) }
+    val shownRows = remember(allRows, searchQuery) { TvSettingsLogic.filterHubRows(allRows, searchQuery) }
+
     BackHandler(enabled = true) {
-        when {
-            showColorPicker -> showColorPicker = false
-            TvSettingsLogic.resolveBack(opened != null) == TvSettingsBackAction.CLOSE_PANEL -> closePanel()
-            else -> onBack()
-        }
+        settingsBack(
+            pickerOpen = showColorPicker,
+            sheetOpen = activeSheet != null,
+            searchOpen = searchOpen,
+            actions = TvSettingsBackActions(
+                onClosePicker = { showColorPicker = false },
+                onCloseSheet = { activeSheet = null },
+                onCloseSearch = { searchOpen = false; searchQuery = "" },
+                onBack = onBack,
+            ),
+        )
     }
 
     val glass = backdropWanted()
@@ -127,392 +108,289 @@ fun TvSettingsScreen(
                 .padding(horizontal = SettingsHorizontalMargin, vertical = SettingsVerticalMargin),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            TvSettingsListColumn(
-                items = items,
-                listState = listState,
-                rowRequesters = rowRequesters,
-                onItemFocused = { lastFocusedKey = it },
-                onItemActivated = { item -> activateSettingsItem(graph, item) { activeItemKey = it } },
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .tvRecordBackdrop(glass && !showColorPicker, backdrop),
-            )
-            TvSettingsSidePanelSlot(
-                opened = opened,
-                graph = graph,
-                glass = glass,
-                backdrop = backdrop,
-                pickerOpen = showColorPicker,
-                onOpenCustomColor = { showColorPicker = true },
-                onClose = closePanel,
-            )
-        }
-        TvSettingsPickerSlot(
-            visible = showColorPicker,
-            initialArgb = settings.materialCustomArgb,
-            glass = glass,
-            backdrop = backdrop,
-            onSave = { pickedArgb ->
-                graph.settings.update {
-                    it.copy(
-                        materialAccent = MaterialAccent.CUSTOM,
-                        materialCustomArgb = pickedArgb,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TvSettingsHeaderBar(
+                    searchOpen = searchOpen,
+                    onBack = onBack,
+                    onToggleSearch = { settingsToggleSearch(searchOpen, { searchOpen = it }, { searchQuery = it }) },
+                )
+                if (searchOpen) {
+                    TvSettingsSearchBox(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        onClose = { searchOpen = false },
                     )
                 }
-                showColorPicker = false
-                closePanel()
-            },
-            onCancel = { showColorPicker = false },
-        )
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "settings-profile") {
+                        TvSettingsProfileHeader(
+                            avatar = account?.avatar,
+                            displayName = displayName,
+                            handle = handle,
+                            onSwitch = { activeSheet = TvSettingsSheetTarget.ProfileSwitch },
+                        )
+                    }
+                    if (shownRows.isEmpty()) {
+                        item(key = "settings-empty") {
+                            Text(
+                                text = "No settings found",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    } else {
+                        itemsIndexed(shownRows, key = { _, r -> r.id.name }) { _, row ->
+                            TvSettingsHubRowView(
+                                row = row,
+                                onClick = { activeSheet = TvSettingsSheetTarget.Hub(row.id) },
+                            )
+                        }
+                    }
+                    item(key = "settings-footer") {
+                        TvSettingsFooter(
+                            version = BuildConfig.VERSION_NAME,
+                            notice = footerNotice,
+                            onWhatsNew = { activeSheet = TvSettingsSheetTarget.WhatsNew },
+                            onQuickTour = { activeSheet = TvSettingsSheetTarget.QuickTour },
+                            onSourceCode = {
+                                clipboard.setText(AnnotatedString(PLUTO_SOURCE_URL))
+                                footerNotice = "Link copied"
+                            },
+                        )
+                    }
+                }
+            }
+            activeSheet?.let { target ->
+                CompositionLocalProvider(LocalAppBackdrop provides if (glass && !showColorPicker) backdrop else null) {
+                    TvSettingsSheetPanel(
+                        target = target,
+                        graph = graph,
+                        pickerOpen = showColorPicker,
+                        onOpenCustomColor = { showColorPicker = true },
+                        onClose = { activeSheet = null },
+                    )
+                }
+            }
+        }
+        if (showColorPicker) {
+            CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
+                TvColorWheelPicker(
+                    initialArgb = settings.materialCustomArgb,
+                    onSave = { pickedArgb ->
+                        graph.settings.update {
+                            it.copy(materialAccent = MaterialAccent.CUSTOM, materialCustomArgb = pickedArgb)
+                        }
+                        showColorPicker = false
+                    },
+                    onCancel = { showColorPicker = false },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun TvSettingsSidePanelSlot(
-    opened: TvSettingsItem?,
-    graph: AppGraph,
-    glass: Boolean,
-    backdrop: LayerBackdrop,
-    pickerOpen: Boolean,
-    onOpenCustomColor: () -> Unit,
-    onClose: () -> Unit,
+private fun TvSettingsHeaderBar(
+    searchOpen: Boolean,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
 ) {
-    if (opened == null) return
-    CompositionLocalProvider(LocalAppBackdrop provides if (glass && !pickerOpen) backdrop else null) {
-        TvSettingsSidePanel(
-            item = opened,
-            graph = graph,
-            pickerOpen = pickerOpen,
-            onOpenCustomColor = onOpenCustomColor,
-            onClose = onClose,
-        )
-    }
-}
-
-@Composable
-private fun TvSettingsPickerSlot(
-    visible: Boolean,
-    initialArgb: Int,
-    glass: Boolean,
-    backdrop: LayerBackdrop,
-    onSave: (Int) -> Unit,
-    onCancel: () -> Unit,
-) {
-    if (!visible) return
-    TvSettingsColorPickerOverlay(
-        initialArgb = initialArgb,
-        glass = glass,
-        backdrop = backdrop,
-        onSave = onSave,
-        onCancel = onCancel,
-    )
-}
-
-@Composable
-private fun TvSettingsColorPickerOverlay(
-    initialArgb: Int,
-    glass: Boolean,
-    backdrop: LayerBackdrop,
-    onSave: (Int) -> Unit,
-    onCancel: () -> Unit,
-) {
-    CompositionLocalProvider(LocalAppBackdrop provides if (glass) backdrop else null) {
-        TvColorWheelPicker(
-            initialArgb = initialArgb,
-            onSave = onSave,
-            onCancel = onCancel,
-        )
-    }
-}
-
-@Composable
-private fun TvSettingsListColumn(
-    items: List<TvSettingsItem>,
-    listState: LazyListState,
-    rowRequesters: MutableMap<String, FocusRequester>,
-    onItemFocused: (String) -> Unit,
-    onItemActivated: (TvSettingsItem) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TvSettingsIconAction(icon = OrielIcons.Back, contentDesc = "Back", selected = false, onClick = onBack)
         Text(
             text = "Settings",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.height(14.dp))
-        LazyColumn(
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
-                val showSection = index == 0 || items[index - 1].section != item.section
-                if (showSection) {
-                    Text(
-                        text = item.section,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = if (index == 0) 0.dp else 10.dp, bottom = 4.dp, start = 4.dp),
-                    )
-                }
-                val requester = remember(item.key) { rowRequesters.getOrPut(item.key) { FocusRequester() } }
-                TvSettingsRowView(
-                    item = item,
-                    onFocused = { onItemFocused(item.key) },
-                    onActivate = { onItemActivated(item) },
-                    modifier = Modifier.focusRequester(requester),
-                )
-            }
-        }
-    }
-}
-
-private fun activateSettingsItem(
-    graph: AppGraph,
-    item: TvSettingsItem,
-    onOpen: (String) -> Unit,
-) {
-    when {
-        item is TvSettingsItem.Toggle -> applyToggle(graph, item)
-        item is TvSettingsItem.Info -> Unit
-        else -> onOpen(item.key)
+        TvSettingsIconAction(icon = OrielIcons.Search, contentDesc = "Search", selected = searchOpen, onClick = onToggleSearch)
     }
 }
 
 @Composable
-private fun TvSettingsRowView(
-    item: TvSettingsItem,
-    onFocused: () -> Unit,
-    onActivate: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun TvSettingsIconAction(
+    icon: ImageVector,
+    contentDesc: String,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
-    val enabled = item !is TvSettingsItem.Info && (item !is TvSettingsItem.Toggle || item.enabled)
-    val rowAlpha = if (enabled || item is TvSettingsItem.Info) 1f else 0.45f
-    val rowDescription = "${item.label}, ${item.value}"
-
+    val fg by animateColorAsState(
+        when {
+            focused -> MaterialTheme.colorScheme.onPrimary
+            selected -> accent()
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        TvStyle.colorSpec(),
+        label = "tvSetHdrFg",
+    )
     Row(
-        modifier = modifier
+        modifier = Modifier
+            .semantics { contentDescription = contentDesc }
+            .onFocusChanged { focused = it.isFocused }
+            .tvChipSurface(shape = CircleShape, focused = focused, selected = selected)
+            .clickable(interactionSource = interaction, indication = TilePress, role = Role.Button, onClick = onClick)
+            .padding(10.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun TvSettingsSearchBox(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = query.ifBlank { "Search settings" },
+            style = MaterialTheme.typography.titleSmall,
+            color = if (query.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvCardSurface(shape = TvStyle.rowShape(), focused = false, selected = true)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+        TvOnScreenKeyboard(
+            onKey = { key -> onQueryChange(TvKeyboardLogic.applyKey(query, key)) },
+            onSubmit = onClose,
+            submitLabel = "Done",
+        )
+    }
+}
+
+@Composable
+private fun TvSettingsHubRowView(
+    row: TvSettingsHubRow,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    var focused by remember { mutableStateOf(false) }
+    val desc = if (row.value.isBlank()) row.title else "${row.title}, ${row.value}"
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer { alpha = rowAlpha }
-            .semantics { contentDescription = rowDescription }
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
+            .semantics { contentDescription = desc }
+            .onFocusChanged { focused = it.isFocused }
             .tvCardSurface(shape = TvStyle.rowShape(), focused = focused)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onActivate)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Icon(
+            imageVector = settingsHubIcon(row.id),
+            contentDescription = null,
+            tint = if (focused) accent() else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = row.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (row.value.isNotBlank()) {
             Text(
-                text = item.label,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = row.value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item !is TvSettingsItem.Toggle) {
-                Text(
-                    text = item.value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
-        if (item is TvSettingsItem.Toggle) {
-            IosSwitch(checked = item.checked, enabled = item.enabled)
-        } else if (enabled) {
-            Icon(
-                imageVector = OrielIcons.Chevron,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TvSettingsSidePanel(
-    item: TvSettingsItem,
-    graph: AppGraph,
-    pickerOpen: Boolean,
-    onOpenCustomColor: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val firstRequester = remember(item.key) { FocusRequester() }
-    LaunchedEffect(item.key, pickerOpen) {
-        if (pickerOpen) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { firstRequester.requestFocus() }
-    }
-    Column(
-        modifier = modifier
-            .width(SettingsPanelWidth)
-            .fillMaxHeight()
-            .tvPanelArrival()
-            .tvPanelSurface(shape = TvStyle.panelShape(), overVideo = false)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = item.label,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+        Icon(
+            imageVector = OrielIcons.Chevron,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
         )
-        when (item) {
-            is TvSettingsItem.Choice -> TvSettingsChoiceList(
-                options = item.options,
-                firstRequester = firstRequester,
-                onPick = { optionId ->
-                    if (item.key == "material-accent" && optionId == MaterialAccent.CUSTOM.name) {
-                        onOpenCustomColor()
-                    } else {
-                        applyChoice(graph, item.key, optionId)
-                        onClose()
-                    }
-                },
-            )
-            is TvSettingsItem.TextEntry -> TvSettingsTextPanel(
-                initial = item.rawValue,
-                firstRequester = firstRequester,
-                onSave = { text ->
-                    graph.settings.update { it.copy(captionLanguage = text.trim().ifBlank { null }) }
-                    onClose()
-                },
-            )
-            else -> Unit
-        }
     }
 }
 
 @Composable
-private fun TvSettingsChoiceList(
-    options: List<TvSettingOption>,
-    firstRequester: FocusRequester,
-    onPick: (String) -> Unit,
-    modifier: Modifier = Modifier,
+private fun TvSettingsFooter(
+    version: String,
+    notice: String?,
+    onWhatsNew: () -> Unit,
+    onQuickTour: () -> Unit,
+    onSourceCode: () -> Unit,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxWidth(),
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp, start = 4.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        itemsIndexed(options, key = { _, o -> o.id }) { idx, option ->
-            val interaction = remember { MutableInteractionSource() }
-            var focused by remember { mutableStateOf(false) }
-            val rowMod = if (idx == 0) Modifier.focusRequester(firstRequester) else Modifier
-            Row(
-                modifier = rowMod
-                    .fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused }
-                    .tvCardSurface(shape = TvStyle.rowShape(), focused = focused, selected = option.selected)
-                    .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.RadioButton) { onPick(option.id) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = option.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (option.selected) {
-                    Icon(OrielIcons.Check, contentDescription = null, tint = accent(), modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TvSettingsTextPanel(
-    initial: String,
-    firstRequester: FocusRequester,
-    onSave: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var draft by remember(initial) { mutableStateOf(initial) }
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .tvCardSurface(shape = TvStyle.rowShape(), focused = false)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            Text(
-                text = draft.ifBlank { "Auto" },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-        }
-        TvOnScreenKeyboard(
-            onKey = { key -> draft = TvKeyboardLogic.applyKey(draft, key) },
-            onSubmit = { onSave(draft) },
-            submitLabel = "Done",
-            firstKeyRequester = firstRequester,
+        Text("Pluto. Made by Vishesh", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+        Text(version, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "Free software under the GNU GPL v3. Not affiliated with YouTube.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(Modifier.height(4.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "ft-news") { TvWatchTabChip("What's new", selected = false, onClick = onWhatsNew) }
+            item(key = "ft-tour") { TvWatchTabChip("Quick tour", selected = false, onClick = onQuickTour) }
+            item(key = "ft-src") { TvWatchTabChip("Source code", selected = false, onClick = onSourceCode) }
+        }
+        if (!notice.isNullOrBlank()) {
+            Text(notice, style = MaterialTheme.typography.labelMedium, color = accent())
+        }
     }
 }
 
-private fun applyToggle(graph: AppGraph, item: TvSettingsItem.Toggle) {
-    val next = !item.checked
-    when (item.key) {
-        "autoplay" -> graph.settings.update { it.copy(autoplay = next) }
-        "resume" -> graph.settings.update { it.copy(resumePlayback = next) }
-        "original-audio" -> {
-            graph.sessionAudio = null
-            graph.settings.update { it.copy(preferOriginalAudio = next) }
-        }
-        "captions" -> graph.settings.update { it.copy(captions = next) }
-        "sponsorblock" -> graph.settings.update { it.copy(sponsorBlock = next) }
-        "return-dislike" -> graph.settings.update { it.copy(returnDislike = next) }
-        "pause-history" -> graph.settings.update { it.copy(pauseHistory = next) }
-        "pause-search" -> graph.settings.update { it.copy(pauseSearchHistory = next) }
-        "true-black" -> graph.settings.update { it.copy(trueBlack = next) }
-        "reduce-blur" -> graph.settings.update { it.copy(reduceBlur = next) }
-        "liquid-glass" -> graph.settings.update { it.copy(liquidGlass = next) }
-        "reduce-motion" -> graph.settings.update { it.copy(reduceAnimation = next) }
-        "liquid-motion" -> graph.settings.update { it.copy(liquidMotion = next) }
+private fun settingsHubIcon(id: TvSettingsHubId): ImageVector = when (id) {
+    TvSettingsHubId.APPEARANCE -> OrielIcons.Liquid
+    TvSettingsHubId.QUALITY -> OrielIcons.Quality
+    TvSettingsHubId.PLAYBACK -> OrielIcons.Play
+    TvSettingsHubId.AUTOPLAY -> OrielIcons.Autoplay
+    TvSettingsHubId.DOUBLE_TAP -> OrielIcons.FastForward
+    TvSettingsHubId.SKIPPING -> OrielIcons.Chapters
+    TvSettingsHubId.PRIVACY -> OrielIcons.Info
+    TvSettingsHubId.WATCH_TOGETHER -> OrielIcons.WatchTogether
+    TvSettingsHubId.LANGUAGE -> OrielIcons.Language
+    TvSettingsHubId.DEVICE -> OrielIcons.Videos
+    TvSettingsHubId.REPORT -> OrielIcons.Report
+    TvSettingsHubId.LICENCES -> OrielIcons.Info
+}
+
+private class TvSettingsBackActions(
+    val onClosePicker: () -> Unit,
+    val onCloseSheet: () -> Unit,
+    val onCloseSearch: () -> Unit,
+    val onBack: () -> Unit,
+)
+
+/** Resolves Back in settings: close the picker, sheet or search first, else leave. */
+private fun settingsBack(pickerOpen: Boolean, sheetOpen: Boolean, searchOpen: Boolean, actions: TvSettingsBackActions) {
+    when {
+        pickerOpen -> actions.onClosePicker()
+        sheetOpen -> actions.onCloseSheet()
+        searchOpen -> actions.onCloseSearch()
+        else -> actions.onBack()
     }
 }
 
-private fun applyChoice(graph: AppGraph, key: String, optionId: String) {
-    when (key) {
-        "default-speed" -> PLAYBACK_SPEEDS.firstOrNull { it.toString() == optionId }?.let { speed ->
-            graph.settings.update { it.copy(defaultSpeed = speed, lastSpeed = null) }
-        }
-        "video-quality" -> VideoQuality.entries.firstOrNull { it.name == optionId }?.let { q ->
-            graph.settings.update { it.copy(videoWifi = q) }
-        }
-        "audio-quality" -> AudioQuality.entries.firstOrNull { it.name == optionId }?.let { q ->
-            graph.settings.update { it.copy(audioQuality = q) }
-        }
-        "caption-size" -> CaptionSize.entries.firstOrNull { it.name == optionId }?.let { c ->
-            graph.settings.update { it.copy(captionSize = c) }
-        }
-        "visual-style" -> VisualStyle.entries.firstOrNull { it.name == optionId }?.let { v ->
-            graph.settings.update { it.copy(visualStyle = v) }
-        }
-        "theme-mode" -> ThemeMode.entries.firstOrNull { it.name == optionId }?.let { m ->
-            graph.settings.update { it.copy(theme = m) }
-        }
-        "accent" -> Accent.entries.firstOrNull { it.name == optionId }?.let { a ->
-            graph.settings.update { it.copy(accent = a) }
-        }
-        "material-accent" -> MaterialAccent.entries.firstOrNull { it.name == optionId }?.let { a ->
-            graph.settings.update { it.copy(materialAccent = a) }
-        }
-        "wash" -> Wash.entries.firstOrNull { it.name == optionId }?.let { w ->
-            graph.settings.update { it.copy(wash = w) }
-        }
-    }
+/** Opens or closes the settings search, clearing the query on close. */
+private fun settingsToggleSearch(open: Boolean, onOpen: (Boolean) -> Unit, onQuery: (String) -> Unit) {
+    onOpen(!open)
+    if (open) onQuery("")
 }
