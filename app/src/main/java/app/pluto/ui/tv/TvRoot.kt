@@ -3,6 +3,7 @@ package app.pluto.ui.tv
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +34,9 @@ import app.pluto.ui.screens.localSubscriptionFeed
 
 internal val LocalTvPostOpener = staticCompositionLocalOf<((Post) -> Unit)?> { null }
 
+/** Opens the TV Shorts player from any card; set by [TvRoot] while the shell is shown. */
+internal val LocalTvShortOpener = staticCompositionLocalOf<((Video, List<Video>) -> Unit)?> { null }
+
 @Composable
 fun TvRoot(
     onVideoClick: ((Video) -> Unit)? = null,
@@ -53,13 +57,15 @@ fun TvRoot(
         Box(
             modifier = Modifier.fillMaxSize().let { if (covered) it.focusProperties { canFocus = false } else it },
         ) {
-            TvShell(
-                onVideoClick = handleVideoClick,
-                onChannelClick = onChannelClick,
-                onPlaylistClick = onPlaylistClick,
-                restoreFocus = restoreFocus,
-                onShortClick = handleShortClick,
-            )
+            CompositionLocalProvider(LocalTvShortOpener provides handleShortClick) {
+                TvShell(
+                    onVideoClick = handleVideoClick,
+                    onChannelClick = onChannelClick,
+                    onPlaylistClick = onPlaylistClick,
+                    restoreFocus = restoreFocus,
+                    onShortClick = handleShortClick,
+                )
+            }
         }
         if (activeVideo != null) {
             TvWatchScreen(

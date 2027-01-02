@@ -44,8 +44,12 @@ object TvLiveChatLogic {
     fun displayMessages(newestFirst: List<ChatMessage>): List<ChatMessage> =
         newestFirst.asReversed()
 
-    fun shouldPoll(panelOpen: Boolean, isLive: Boolean, chatToken: String?): Boolean =
-        panelOpen && isLive && !chatToken.isNullOrBlank()
+    fun shouldPoll(
+        panelOpen: Boolean,
+        isLive: Boolean,
+        chatToken: String?,
+        ended: Boolean = false,
+    ): Boolean = panelOpen && isLive && !ended && !chatToken.isNullOrBlank()
 
     fun roleLabel(message: ChatMessage): String? = when {
         message.isOwner -> "Owner"
@@ -59,8 +63,9 @@ object TvLiveChatLogic {
         chatToken: String?,
         state: LiveChatState,
         onRetry: () -> Unit,
+        ended: Boolean = false,
     ): TvContentState? = when {
-        !isLive || chatToken.isNullOrBlank() -> TvContentState.Empty("Chat is off")
+        ended || !isLive || chatToken.isNullOrBlank() -> TvContentState.Empty("Chat is off")
         state.messages.isNotEmpty() -> null
         state.loading -> TvContentState.Loading
         state.failed -> TvContentState.Error("Couldn't load the live chat.", onRetry = onRetry)

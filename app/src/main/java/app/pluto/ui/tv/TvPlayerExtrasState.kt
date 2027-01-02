@@ -60,7 +60,7 @@ object TvPlayerExtrasLogic {
     fun filterRelatedVideos(items: List<Item>): List<Video> =
         items
             .filterIsInstance<Video>()
-            .filter { !it.isShort && !it.isUpcoming && it.id.isNotBlank() }
+            .filter { !it.isUpcoming && it.id.isNotBlank() }
             .distinctBy { it.id }
 
     fun qualityHeights(availableHeights: List<Int>?): List<Int> =

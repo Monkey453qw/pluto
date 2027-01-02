@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -70,6 +71,7 @@ fun TvWatchScreen(
     val connection = remember(context.applicationContext, graph) { PlayerConnection(context.applicationContext, graph) }
     val watchModel = remember(graph, connection) { WatchModel(graph, connection, scope) }
     var activeVideo by remember(video.id) { mutableStateOf(video) }
+    var activeShort by remember(video.id) { mutableStateOf<Pair<Video, List<Video>>?>(null) }
 
     TvPlayerLifecycle(connection = connection)
     LaunchedEffect(connection, watchModel, activeVideo.id) {
@@ -124,22 +126,25 @@ fun TvWatchScreen(
         positionMs = TvPlayerLogic.clampSeek(positionMs, deltaMs, overlay.progress.durationMs)
         connection.seekBy(deltaMs)
     }
-    BackHandler(enabled = true) {
-        when (TvPlayerExtrasLogic.resolveWatchBack(activePanel != null, controlsVisible, overlay.error != null)) {
-            TvWatchBackAction.CLOSE_PANEL -> closePanel()
-            TvWatchBackAction.SHOW_CONTROLS -> showControls()
-            TvWatchBackAction.EXIT -> onBack()
-        }
+    BackHandler(enabled = activeShort == null) {
+        handleWatchBack(
+            action = TvPlayerExtrasLogic.resolveWatchBack(activePanel != null, controlsVisible, overlay.error != null),
+            onClosePanel = closePanel,
+            onShowControls = showControls,
+            onExit = onBack,
+        )
     }
 
     DarkIsland {
+        Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .apply { if (activeShort != null) focusProperties { canFocus = false } }
                 .background(MaterialTheme.colorScheme.background)
                 .focusRequester(rootRequester)
                 .onPreviewKeyEvent { event ->
-                    if (activePanel != null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    if (activeShort != null || activePanel != null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val effect = TvPlayerLogic.resolveAction(mapTvPlayerKey(event.key), overlay.error != null)
                     dispatchTvPlayerEffect(
                         effect = effect,
@@ -174,10 +179,54 @@ fun TvWatchScreen(
                 connection = connection,
                 watchModel = watchModel,
                 positionMs = positionMs,
-                onPlayRelated = { next -> activePanel = null; focusFirstPanelItem = false; activeVideo = next },
+                onPlayRelated = { next ->
+                    activePanel = null
+                    focusFirstPanelItem = false
+                    routeRelated(
+                        next = next,
+                        related = watchModel.state.value.related.filterIsInstance<Video>(),
+                        onVideo = { activeVideo = it },
+                        onShort = { target -> connection.pause(); activeShort = target },
+                    )
+                },
             )
         }
+        activeShort?.let { (startShort, queue) ->
+            TvShortsPlayerScreen(
+                queue = TvShortsLogic.buildQueueFromStart(startShort, queue),
+                startId = startShort.id,
+                onBack = {
+                    activeShort = null
+                    runCatching { rootRequester.requestFocus() }
+                },
+            )
+        }
+        }
     }
+}
+
+/** Applies the Back action resolved by [TvPlayerExtrasLogic.resolveWatchBack]. */
+private fun handleWatchBack(
+    action: TvWatchBackAction,
+    onClosePanel: () -> Unit,
+    onShowControls: () -> Unit,
+    onExit: () -> Unit,
+) {
+    when (action) {
+        TvWatchBackAction.CLOSE_PANEL -> onClosePanel()
+        TvWatchBackAction.SHOW_CONTROLS -> onShowControls()
+        TvWatchBackAction.EXIT -> onExit()
+    }
+}
+
+/** Routes a related video to the normal player or to a Shorts queue with its shelf order. */
+private fun routeRelated(
+    next: Video,
+    related: List<Video>,
+    onVideo: (Video) -> Unit,
+    onShort: (Pair<Video, List<Video>>) -> Unit,
+) {
+    if (next.isShort) onShort(next to shortQueue(related.filterIsInstance<Video>())) else onVideo(next)
 }
 
 @Composable

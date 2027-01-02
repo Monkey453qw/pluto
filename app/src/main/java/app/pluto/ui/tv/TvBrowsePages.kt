@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pluto.core.model.Channel
 import app.pluto.core.model.Video
-import app.pluto.data.HomeComposer
 import app.pluto.graph
 import app.pluto.ui.components.Avatar
 import app.pluto.ui.components.VerifiedBadge
@@ -57,10 +56,7 @@ fun TvChannelPane(
         .ifEmpty { listOfNotNull(channel.handle) }
         .joinToString(" · ")
     val rows = remember(state.feed, initialChannel.id) {
-        state.feed
-            ?.let(HomeComposer::dropShorts)
-            ?.let { feedToTvRows(it, "ch-${initialChannel.id}") }
-            .orEmpty()
+        state.feed?.let { feedToTvRows(it, "ch-${initialChannel.id}") }.orEmpty()
     }
     val onRetry: () -> Unit = {
         onRequestEnter()
@@ -139,7 +135,7 @@ private fun TvLocalPlaylistPane(
     val found by graph.library.state.collectSlice { s -> s.localPlaylists.firstOrNull { it.id == localId } }
     val title = found?.name ?: fallbackTitle
     val videos = remember(found?.videos) {
-        found?.videos.orEmpty().filter { !it.isShort }.distinctBy { it.id }
+        found?.videos.orEmpty().distinctBy { it.id }
     }
     val subtitle = if (found != null) Plurals.count(videos.size, "video") else fallbackSubtitle
     val rows = remember(videos, localId) { videosToTvRows(videos, "local-$localId") }

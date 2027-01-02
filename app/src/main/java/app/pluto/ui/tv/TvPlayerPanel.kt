@@ -184,6 +184,7 @@ private fun TvPanelBody(
     val watchState by watchModel.state.collectAsState()
     val speed by connection.speed.collectAsState()
     val audioTracks by connection.audioTracks.collectAsState()
+    val ended by connection.ended.collectAsState()
     val chapters = remember(watchState.page?.chapters) {
         watchState.page?.chapters.orEmpty().distinctBy { it.startMs }
     }
@@ -214,6 +215,7 @@ private fun TvPanelBody(
             isLive = currentVideo.isLive || watchState.page?.chatToken != null,
             chatToken = watchState.page?.chatToken,
             firstRequester = firstItemRequester,
+            ended = ended,
         )
     }
 }

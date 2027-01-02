@@ -97,4 +97,21 @@ class TvCommentsChatTest {
         assertTrue(TvPlayerPanel.CHAT.staysOpen)
         assertFalse(TvPlayerPanel.QUALITY.staysOpen)
     }
+
+    @Test fun liveChatStopsPollingAndShowsChatOffWhenVideoEnds() {
+        assertTrue(TvLiveChatLogic.shouldPoll(panelOpen = true, isLive = true, chatToken = "tok", ended = false))
+        assertFalse(TvLiveChatLogic.shouldPoll(panelOpen = true, isLive = true, chatToken = "tok", ended = true))
+
+        val loadedState = LiveChatState(
+            messages = listOf(ChatMessage(id = "m1", author = "A", text = "Hello")),
+            loading = false,
+            failed = false,
+            over = false,
+        )
+        assertNull(TvLiveChatLogic.statusState(isLive = true, chatToken = "tok", state = loadedState, onRetry = {}, ended = false))
+
+        val endedState = TvLiveChatLogic.statusState(isLive = true, chatToken = "tok", state = loadedState, onRetry = {}, ended = true)
+        assertTrue(endedState is TvContentState.Empty)
+        assertEquals("Chat is off", (endedState as TvContentState.Empty).message)
+    }
 }
