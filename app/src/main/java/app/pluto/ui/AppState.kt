@@ -32,6 +32,7 @@ import app.pluto.ui.navigation.HomeRoute
 import app.pluto.ui.navigation.LocalPlaylistRoute
 import app.pluto.ui.navigation.LoginRoute
 import app.pluto.ui.navigation.PlaylistRoute
+import app.pluto.ui.navigation.PostRoute
 import app.pluto.ui.navigation.SearchRoute
 import app.pluto.ui.navigation.ShortsRoute
 import app.pluto.ui.navigation.SubscriptionsRoute
@@ -45,6 +46,7 @@ import app.pluto.ui.player.WatchModel
 import app.pluto.ui.screens.ShortsStandby
 import app.pluto.ui.theme.TapOrigin
 import app.pluto.ui.theme.VideoOrigin
+import app.pluto.util.AppJson
 import app.pluto.util.ReportKind
 import app.pluto.watchtogether.WatchRoomState
 import kotlinx.coroutines.CoroutineScope
@@ -233,6 +235,16 @@ class AppState(
     fun openChannel(id: String, params: String? = null, fromLink: Boolean = false) {
         if (sheet.expanded) sheet.collapse()
         navigate(ChannelRoute(id, params), fromLink)
+    }
+
+    /**
+     * Opens the community [post]'s own page, with its comments, in the app. A post that can't be
+     * carried through the page's arguments opens on YouTube instead.
+     */
+    fun openPost(post: Post) {
+        if (sheet.expanded) sheet.collapse()
+        val payload = runCatching { AppJson.encodeToString(Post.serializer(), post) }.getOrNull()
+        if (payload == null) openExternally("https://www.youtube.com/post/${post.id}") else navigate(PostRoute(post.id, payload))
     }
 
     fun openPlaylist(id: String, fromLink: Boolean = false) {

@@ -5,7 +5,10 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,14 +29,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -44,6 +50,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import app.pluto.AppGraph
+import app.pluto.core.model.Channel
 import app.pluto.core.model.ShortInfo
 import app.pluto.core.model.Video
 import app.pluto.graph
@@ -58,8 +65,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private const val SHORT_POLL_MS = 250L
-private val ShortHorizontalMargin = 48.dp
-private val ShortVerticalMargin = 27.dp
 private val ShortPanels = listOf(TvPlayerPanel.QUALITY, TvPlayerPanel.CAPTIONS)
 
 @Composable
@@ -74,17 +79,12 @@ fun TvShortsPlayerScreen(
         BackHandler(enabled = true, onBack = onBack)
         DarkIsland {
             Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                TvStateView(state = TvContentState.Empty("No Shorts available"))
+                TvStateView(state = TvContentState.Empty("Nothing here yet."))
             }
         }
         return
     }
-    TvShortsActivePlayer(
-        queue = cleanQueue,
-        startId = startId,
-        onBack = onBack,
-        modifier = modifier,
-    )
+    TvShortsActivePlayer(queue = cleanQueue, startId = startId, onBack = onBack, modifier = modifier)
 }
 
 private data class TvShortsStageEnv(
@@ -103,26 +103,32 @@ private fun TvShortsActivePlayer(
 ) {
     val context = LocalContext.current
     val graph = context.graph
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val rootRequester = remember { FocusRequester() }
     val connection = remember(context.applicationContext, graph) { PlayerConnection(context.applicationContext, graph) }
     val watchModel = remember(graph, connection) { WatchModel(graph, connection, scope) }
 
-    var currentIndex by rememberSaveable(startId, queue.size) {
-        mutableIntStateOf(TvShortsLogic.initialIndex(queue, startId))
-    }
+    var currentIndex by rememberSaveable(startId, queue.size) { mutableIntStateOf(TvShortsLogic.initialIndex(queue, startId)) }
     val safeIndex = currentIndex.coerceIn(0, queue.lastIndex)
     val currentShort = queue[safeIndex]
     var infoMap by remember { mutableStateOf<Map<String, ShortInfo>>(emptyMap()) }
     val recorded = remember { HashMap<String, Boolean>() }
-    var activePanel by remember { mutableStateOf<TvPlayerPanel?>(null) }
+    var overlayMode by remember { mutableStateOf(TvShortsOverlayMode.NONE) }
+    var optionsPanel by remember { mutableStateOf(TvPlayerPanel.QUALITY) }
+    var commentKeyboardOpen by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
+    var notice by remember(currentShort.id) { mutableStateOf<String?>(null) }
     var positionMs by remember(currentShort.id) { mutableLongStateOf(0L) }
     val currentInfo = infoMap[currentShort.id]
 
+    val likedIds by graph.library.likedIds.collectAsState()
+    val dislikedIds by graph.library.dislikedIds.collectAsState()
+    val watchLaterIds by graph.library.watchLaterIds.collectAsState()
+    val subscribedIds by graph.library.subscribedIds.collectAsState()
+
     TvShortsLifecycle(connection = connection)
-    TvShortsLoadEffects(graph, connection, watchModel, queue, safeIndex) { id, info ->
-        infoMap = infoMap + (id to info)
-    }
+    TvShortsLoadEffects(graph, connection, watchModel, queue, safeIndex) { id, info -> infoMap = infoMap + (id to info) }
     LaunchedEffect(Unit) { runCatching { rootRequester.requestFocus() } }
     LaunchedEffect(currentShort.id, currentInfo?.title) {
         if (TvShortsLogic.shouldRecord(recorded, currentShort.id, currentInfo?.title)) {
@@ -132,6 +138,9 @@ private fun TvShortsActivePlayer(
     }
 
     val playback = collectTvShortPlayback(connection, currentShort)
+    LaunchedEffect(playback.surfacePlayer, muted) {
+        playback.surfacePlayer?.volume = if (muted) 0f else 1f
+    }
     TvShortsKeepScreenOn(TvPlayerLogic.shouldKeepScreenOn(playback.playWhenReady, playback.ended, playback.error != null))
     LaunchedEffect(connection, currentShort.id, playback.matchingCurrent) {
         if (!playback.matchingCurrent) return@LaunchedEffect
@@ -141,6 +150,7 @@ private fun TvShortsActivePlayer(
         }
     }
 
+    val channelRef = currentInfo?.channel ?: currentShort.channel
     val display = TvShortDisplayState(
         video = currentShort,
         info = currentInfo,
@@ -151,32 +161,77 @@ private fun TvShortsActivePlayer(
         playWhenReady = playback.playWhenReady,
         buffering = playback.buffering,
         error = playback.error,
+        muted = muted,
+        liked = currentShort.id in likedIds,
+        disliked = currentShort.id in dislikedIds,
+        saved = currentShort.id in watchLaterIds,
+        following = channelRef?.id?.let { it in subscribedIds } == true,
+        notice = notice,
     )
     val closePanel: () -> Unit = {
-        activePanel = null
+        commentKeyboardOpen = false
+        overlayMode = TvShortsOverlayMode.NONE
         runCatching { rootRequester.requestFocus() }
     }
     BackHandler(enabled = true) {
-        when (TvShortsLogic.resolveBack(activePanel != null)) {
-            TvWatchBackAction.CLOSE_PANEL -> closePanel()
-            TvWatchBackAction.SHOW_CONTROLS -> Unit
-            TvWatchBackAction.EXIT -> onBack()
+        when (TvShortsLogic.resolveOverlayBack(overlayMode, commentKeyboardOpen)) {
+            TvShortsBackResult.CLOSE_KEYBOARD -> commentKeyboardOpen = false
+            TvShortsBackResult.CLOSE_PANEL -> closePanel()
+            TvShortsBackResult.EXIT -> onBack()
         }
     }
+    val move: (TvShortsDirection) -> Unit = { dir ->
+        val next = TvShortsLogic.nextIndex(safeIndex, queue.size, dir)
+        if (next != safeIndex) {
+            overlayMode = TvShortsOverlayMode.NONE
+            commentKeyboardOpen = false
+            currentIndex = next
+        }
+    }
+    val actions = TvShortsOverlayActions(
+        onRetry = { connection.retry() },
+        onPrev = { move(TvShortsDirection.UP) },
+        onNext = { move(TvShortsDirection.DOWN) },
+        onTogglePlay = { if (display.error != null) connection.retry() else connection.togglePlay() },
+        onToggleMute = { muted = !muted },
+        onOpenMore = { overlayMode = TvShortsOverlayMode.OPTIONS },
+        onOpenUpNext = { overlayMode = TvShortsOverlayMode.UP_NEXT },
+        onLike = { graph.actions.toggleLike(currentShort) },
+        onDislike = { graph.actions.toggleDislike(currentShort) },
+        onSave = {
+            val added = graph.actions.toggleWatchLater(currentShort)
+            notice = if (added) "Saved to Watch later" else "Removed from Watch later"
+        },
+        onShare = {
+            clipboard.setText(AnnotatedString(TvShortsLogic.shortUrl(currentShort.id)))
+            notice = "Link copied"
+        },
+        onOpenComments = { overlayMode = TvShortsOverlayMode.COMMENTS },
+        onToggleFollow = {
+            val id = channelRef?.id ?: return@TvShortsOverlayActions
+            graph.actions.toggleSubscribed(Channel(id, channelRef.name, channelRef.avatar, verified = channelRef.verified))
+        },
+    )
     TvShortsPlayerStage(
         env = TvShortsStageEnv(graph, connection, watchModel, rootRequester),
         display = display,
         surfacePlayer = playback.surfacePlayer,
-        activePanel = activePanel,
-        onPanelChange = { activePanel = it },
-        onClosePanel = closePanel,
-        onMove = { dir ->
-            val next = TvShortsLogic.nextIndex(safeIndex, queue.size, dir)
-            if (next != safeIndex) {
-                activePanel = null
-                currentIndex = next
+        overlayMode = overlayMode,
+        optionsPanel = optionsPanel,
+        commentKeyboardOpen = commentKeyboardOpen,
+        upNext = TvShortsLogic.upNextShorts(queue, safeIndex),
+        actions = actions,
+        onOptionsPanel = { optionsPanel = it },
+        onKeyboardOpen = { commentKeyboardOpen = it },
+        onSelectShort = { picked ->
+            val targetIdx = queue.indexOfFirst { it.id == picked.id }
+            if (targetIdx >= 0) {
+                overlayMode = TvShortsOverlayMode.NONE
+                currentIndex = targetIdx
             }
         },
+        onClosePanel = closePanel,
+        onMove = move,
         onSeekBy = { delta ->
             positionMs = TvShortsLogic.clampSeek(positionMs, delta, display.durationMs)
             connection.seekBy(delta)
@@ -190,56 +245,71 @@ private fun TvShortsPlayerStage(
     env: TvShortsStageEnv,
     display: TvShortDisplayState,
     surfacePlayer: Player?,
-    activePanel: TvPlayerPanel?,
-    onPanelChange: (TvPlayerPanel?) -> Unit,
+    overlayMode: TvShortsOverlayMode,
+    optionsPanel: TvPlayerPanel,
+    commentKeyboardOpen: Boolean,
+    upNext: List<Video>,
+    actions: TvShortsOverlayActions,
+    onOptionsPanel: (TvPlayerPanel) -> Unit,
+    onKeyboardOpen: (Boolean) -> Unit,
+    onSelectShort: (Video) -> Unit,
     onClosePanel: () -> Unit,
     onMove: (TvShortsDirection) -> Unit,
     onSeekBy: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var stageFocused by remember { mutableStateOf(false) }
+    val panelOpen = overlayMode != TvShortsOverlayMode.NONE
     DarkIsland {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .focusRequester(env.rootRequester)
-                .onPreviewKeyEvent { event ->
-                    if (activePanel != null || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    dispatchShortKey(
-                        env = TvShortKeyEnv(
-                            connection = env.connection,
-                            onMove = onMove,
-                            onSeekBy = onSeekBy,
-                            onOpenPanel = { onPanelChange(ShortPanels.first()) },
-                        ),
-                        action = mapTvShortsKey(event.key),
-                        hasError = display.error != null,
-                    )
-                }
-                .focusable(),
+        Row(
+            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            val videoTransition = TvStyle.pageTransition()
-            AnimatedContent(
-                targetState = display.video,
-                transitionSpec = { videoTransition },
-                label = "tvShortVideo",
-                modifier = Modifier.fillMaxSize(),
-            ) { shownShort ->
-                TvShortVideoLayer(surfacePlayer = surfacePlayer, video = shownShort)
+            TvShortsSideRailIndicator()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(env.rootRequester)
+                    .onFocusChanged { stageFocused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if (panelOpen || !stageFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        dispatchShortKey(TvShortKeyEnv(env.connection, onMove, onSeekBy, actions.onOpenMore), mapTvShortsKey(event.key), display.error != null)
+                    }
+                    .focusable(),
+            ) {
+                val pageTransition = TvStyle.pageTransition()
+                AnimatedContent(
+                    targetState = display.video,
+                    transitionSpec = { pageTransition },
+                    label = "tvShortVideo",
+                    modifier = Modifier.fillMaxSize(),
+                ) { shownShort ->
+                    TvShortVideoLayer(surfacePlayer = surfacePlayer, video = shownShort)
+                }
+                TvShortsOverlay(state = display, panelOpen = panelOpen, actions = actions)
             }
-            TvShortsOverlay(
-                state = display,
-                panelOpen = activePanel != null,
-                onRetry = { env.connection.retry() },
-                onOpenPanel = { onPanelChange(ShortPanels.first()) },
-            )
-            activePanel?.let { panel ->
-                TvSidePanel(
+            when (overlayMode) {
+                TvShortsOverlayMode.COMMENTS -> TvShortsCommentsPanel(
+                    graph = env.graph,
+                    watchModel = env.watchModel,
+                    shortId = display.video.id,
+                    info = display.info,
+                    keyboardOpen = commentKeyboardOpen,
+                    onKeyboardOpen = onKeyboardOpen,
+                    onClose = onClosePanel,
+                )
+                TvShortsOverlayMode.UP_NEXT -> TvShortsUpNextPanel(
+                    items = upNext,
+                    onSelectShort = onSelectShort,
+                    onClose = onClosePanel,
+                )
+                TvShortsOverlayMode.OPTIONS -> TvSidePanel(
                     panels = ShortPanels,
-                    activePanel = panel,
+                    activePanel = optionsPanel,
                     focusFirstItem = true,
                     onFirstItemFocused = {},
-                    onSelectPanel = onPanelChange,
+                    onSelectPanel = onOptionsPanel,
                     onClose = onClosePanel,
                     onUserActivity = {},
                     graph = env.graph,
@@ -248,10 +318,8 @@ private fun TvShortsPlayerStage(
                     currentVideo = display.video,
                     positionMs = display.positionMs,
                     onPlayRelated = {},
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(horizontal = ShortHorizontalMargin, vertical = ShortVerticalMargin),
                 )
+                TvShortsOverlayMode.NONE -> Unit
             }
         }
     }
@@ -290,10 +358,7 @@ private data class TvShortPlayback(
 )
 
 @Composable
-private fun collectTvShortPlayback(
-    connection: PlayerConnection,
-    video: Video,
-): TvShortPlayback {
+private fun collectTvShortPlayback(connection: PlayerConnection, video: Video): TvShortPlayback {
     val current by connection.current.collectAsState()
     val isPlaying by connection.isPlaying.collectAsState()
     val playWhenReady by connection.playWhenReady.collectAsState()
@@ -302,18 +367,9 @@ private fun collectTvShortPlayback(
     val rawDuration by connection.duration.collectAsState()
     val error by connection.error.collectAsState()
     val surfacePlayer by connection.surfacePlayer.collectAsState()
-
     val matching = current?.id == video.id
     val durationMs = if (matching && rawDuration > 0L && rawDuration != C.TIME_UNSET) rawDuration else (video.durationSec ?: 0) * 1000L
-    return TvShortPlayback(
-        matchingCurrent = matching,
-        surfacePlayer = surfacePlayer,
-        durationMs = durationMs,
-        playWhenReady = matching && playWhenReady,
-        buffering = !matching || (buffering && !isPlaying),
-        ended = matching && ended,
-        error = if (matching) error else null,
-    )
+    return TvShortPlayback(matching, surfacePlayer, durationMs, matching && playWhenReady, !matching || (buffering && !isPlaying), matching && ended, if (matching) error else null)
 }
 
 @OptIn(UnstableApi::class)
@@ -343,12 +399,7 @@ private fun TvShortVideoLayer(surfacePlayer: Player?, video: Video) {
 
 @Composable
 private fun TvShortPoster(video: Video) {
-    RemoteImage(
-        url = Thumbnails.frame(video.id, 720),
-        modifier = Modifier.fillMaxSize(),
-        shape = RoundedCornerShape(0.dp),
-        border = false,
-    )
+    RemoteImage(url = Thumbnails.frame(video.id, 720), modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), border = false)
 }
 
 @Composable
@@ -370,25 +421,13 @@ private fun TvShortsLifecycle(connection: PlayerConnection) {
         var wasPlaying = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> {
-                    wasPlaying = connection.playWhenReady.value
-                    connection.pause()
-                }
-                Lifecycle.Event.ON_START -> {
-                    if (wasPlaying) {
-                        wasPlaying = false
-                        connection.play()
-                    }
-                }
+                Lifecycle.Event.ON_STOP -> { wasPlaying = connection.playWhenReady.value; connection.pause() }
+                Lifecycle.Event.ON_START -> if (wasPlaying) { wasPlaying = false; connection.play() }
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            connection.pause()
-            connection.dispose()
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); connection.pause(); connection.dispose() }
     }
 }
 

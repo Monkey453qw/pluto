@@ -50,12 +50,21 @@ data class CommentsState(
     val answering: Comment? = null,
     /** The account's own comment currently being edited. */
     val editing: Comment? = null,
+    /** Comments marked disliked on this device; YouTube has no comment dislike to send. */
+    val disliked: Set<String> = emptySet(),
     val sending: Boolean = false,
 )
 
-/** The comments under one video or Short: their order, their pages, and one open thread of replies. */
+/**
+ * The comments under one video or Short: their order, their pages, and one open thread of replies.
+ * [source] loads the first page of comments that carry no token of their own, as a post's don't.
+ */
 @Stable
-class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) {
+class CommentsModel(
+    private val yt: YouTube,
+    private val scope: CoroutineScope,
+    private val source: (suspend () -> CommentsPage?)? = null,
+) {
     private val _state = MutableStateFlow(CommentsState())
     val state: StateFlow<CommentsState> = _state.asStateFlow()
 
@@ -139,8 +148,33 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
 
     /** Tries the last load again, in the order that's selected. */
     fun retry() {
+        val from = source
+        if (firstToken == null && from != null) return reload(from)
         val s = _state.value.sort
         load(s.firstOrNull { it.selected }?.token ?: firstToken, s)
+    }
+
+    /** Loads the first page of a page whose comments have no token, such as a post's. */
+    fun reload() {
+        val from = source ?: return retry()
+        reload(from)
+    }
+
+    private fun reload(from: suspend () -> CommentsPage?) {
+        job?.cancel()
+        moreJob?.cancel()
+        closeReplies()
+        _state.update { it.copy(loading = true, failed = false, moreFailed = false, error = null) }
+        job = scope.launch {
+            val p = runCatching { withContext(Dispatchers.IO) { from() } }.getOrNull()
+            _state.update {
+                if (p == null) it.copy(loading = false, failed = true, error = "Couldn't load comments")
+                else CommentsState(
+                    page = p, comments = p.comments, continuation = p.continuation, sort = p.sort,
+                    error = p.disabledReason, answering = it.answering, editing = it.editing, sending = it.sending,
+                )
+            }
+        }
     }
 
     /** Likes or unlikes [comment] at once; puts it back if YouTube refuses. */
@@ -149,11 +183,22 @@ class CommentsModel(private val yt: YouTube, private val scope: CoroutineScope) 
         if ((if (target) comment.likeToken else comment.unlikeToken) == null) return
         if (!likePending.add(comment.id)) return
         updateComment(comment.id) { it.copy(liked = target, likes = stepLikes(it.likes, target)) }
+        if (target) _state.update { s -> s.copy(disliked = s.disliked - comment.id) }
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { yt.likeComment(comment, target) }.isSuccess }
             likePending.remove(comment.id)
             if (!ok) updateComment(comment.id) { it.copy(liked = comment.liked, likes = comment.likes) }
         }
+    }
+
+    /**
+     * Marks [comment] disliked on this device, or clears it. YouTube has no comment dislike for
+     * the app to send, so the mark stays here; liking the comment takes the mark back.
+     */
+    fun toggleDislike(comment: Comment) {
+        val on = comment.id !in _state.value.disliked
+        _state.update { s -> s.copy(disliked = if (on) s.disliked + comment.id else s.disliked - comment.id) }
+        if (on && comment.liked) toggleLike(comment)
     }
 
     private fun updateComment(id: String, change: (Comment) -> Comment) {

@@ -6,12 +6,14 @@ import app.pluto.core.json.bool
 import app.pluto.core.json.findAll
 import app.pluto.core.json.findFirst
 import app.pluto.core.json.get
+import app.pluto.core.json.int
 import app.pluto.core.json.long
 import app.pluto.core.json.renderer
 import app.pluto.core.json.rendererKey
 import app.pluto.core.json.string
 import app.pluto.core.json.text
 import app.pluto.core.model.Comment
+import app.pluto.core.model.CommentImage
 import app.pluto.core.model.CommentsPage
 import app.pluto.core.model.SortOption
 import kotlinx.serialization.json.JsonElement
@@ -119,6 +121,7 @@ object CommentPages {
             liked = liked,
             likeToken = actions.like,
             unlikeToken = actions.unlike,
+            image = commentImage(vm, entities),
             replyCount = toolbar["replyCount"].string?.filter(Char::isDigit)?.toIntOrNull() ?: 0,
             repliesToken = repliesToken,
             pinned = vm["pinnedText"] != null,
@@ -131,6 +134,22 @@ object CommentPages {
             editToken = own.edit,
             editText = own.typed,
             deleteToken = own.delete.takeIf { own.edit != null },
+        )
+    }
+
+    /** The picture or GIF attached to a comment; newer answers keep it on the comment's own surface. */
+    private fun commentImage(vm: JsonElement?, entities: Map<String, JsonElement>): CommentImage? {
+        val surface = vm["commentSurfaceKey"].string?.let { entities[it] }?.get("commentSurfaceEntityPayload")
+        val view = surface?.get("imageAttachmentViewModel")
+        val attachment = view?.get("commentImageAttachmentViewModel") ?: view
+        val image = attachment?.get("image") ?: return null
+        val sources = image["sources"].arr.ifEmpty { image["thumbnails"].arr }
+        val best = sources.maxByOrNull { (it["width"].int ?: 0) * (it["height"].int ?: 0) } ?: return null
+        val url = best["url"].string?.takeIf { it.isNotBlank() } ?: return null
+        return CommentImage(
+            url = url,
+            width = attachment["width"].int ?: best["width"].int ?: 0,
+            height = attachment["height"].int ?: best["height"].int ?: 0,
         )
     }
 

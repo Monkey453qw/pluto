@@ -341,6 +341,10 @@ data class SoundPage(
 
 // ---- comments ----------------------------------------------------------------------------
 
+/** A picture or GIF YouTube shows under a comment's text, with the size it asks to be drawn at. */
+@Serializable
+data class CommentImage(val url: String, val width: Int = 0, val height: Int = 0)
+
 @Serializable
 data class Comment(
     val id: String,
@@ -372,6 +376,8 @@ data class Comment(
     val likeToken: String? = null,
     /** The action sent to remove the account's like; null when not liked or unavailable. */
     val unlikeToken: String? = null,
+    /** The picture or GIF attached to this comment; null when it carries none. */
+    val image: CommentImage? = null,
 )
 
 @Serializable

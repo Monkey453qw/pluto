@@ -58,6 +58,9 @@ internal data class TvCollectedPlayback(
         positionMs: Long,
         bufferedMs: Long,
         chrome: TvOverlayChrome,
+        repeatOn: Boolean = false,
+        locked: Boolean = false,
+        adaptingText: String? = null,
     ): TvOverlayState = TvOverlayState(
         video = video,
         progress = TvPlayerProgress(positionMs, bufferedMs, durationMs),
@@ -72,6 +75,9 @@ internal data class TvCollectedPlayback(
         captionsOn = chrome.captionsOn,
         fullscreen = chrome.fullscreen,
         showTopTitle = chrome.fullscreen,
+        repeatOn = repeatOn,
+        locked = locked,
+        adaptingText = adaptingText,
     )
 }
 

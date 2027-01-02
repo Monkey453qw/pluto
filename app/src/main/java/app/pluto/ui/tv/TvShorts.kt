@@ -23,6 +23,19 @@ enum class TvShortsKeyAction {
     NONE,
 }
 
+enum class TvShortsOverlayMode {
+    NONE,
+    COMMENTS,
+    UP_NEXT,
+    OPTIONS,
+}
+
+enum class TvShortsBackResult {
+    CLOSE_KEYBOARD,
+    CLOSE_PANEL,
+    EXIT,
+}
+
 /** Extracts a deduplicated queue of valid Shorts from [items]. */
 fun shortQueue(items: List<Video>): List<Video> =
     items.filter { it.isShort && it.id.isNotBlank() }.distinctBy { it.id }
@@ -76,6 +89,24 @@ object TvShortsLogic {
         }
     }
 
+    fun upNextShorts(queue: List<Video>, currentIndex: Int): List<Video> {
+        if (queue.isEmpty() || currentIndex !in queue.indices) return emptyList()
+        return queue.drop(currentIndex + 1)
+    }
+
+    fun shortAudioLine(info: ShortInfo?, video: Video): String? {
+        val sound = info?.sound?.title?.takeIf { it.isNotBlank() }
+        val channel = (info?.channel?.name ?: video.channel?.name)?.takeIf { it.isNotBlank() }
+        return when {
+            sound != null && channel != null -> "$sound · $channel"
+            sound != null -> sound
+            channel != null -> "Original sound · $channel"
+            else -> null
+        }
+    }
+
+    fun shortUrl(videoId: String): String = "https://youtube.com/shorts/$videoId"
+
     fun positionLabel(index: Int, total: Int): String {
         if (total <= 0 || index !in 0 until total) return ""
         return "${index + 1} / $total"
@@ -103,4 +134,10 @@ object TvShortsLogic {
 
     fun resolveBack(panelOpen: Boolean): TvWatchBackAction =
         if (panelOpen) TvWatchBackAction.CLOSE_PANEL else TvWatchBackAction.EXIT
+
+    fun resolveOverlayBack(mode: TvShortsOverlayMode, keyboardOpen: Boolean): TvShortsBackResult = when {
+        keyboardOpen -> TvShortsBackResult.CLOSE_KEYBOARD
+        mode != TvShortsOverlayMode.NONE -> TvShortsBackResult.CLOSE_PANEL
+        else -> TvShortsBackResult.EXIT
+    }
 }

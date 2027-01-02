@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -72,6 +75,9 @@ internal data class TvOverlayState(
     val captionsOn: Boolean = false,
     val fullscreen: Boolean = true,
     val showTopTitle: Boolean = true,
+    val repeatOn: Boolean = false,
+    val locked: Boolean = false,
+    val adaptingText: String? = null,
 )
 
 internal data class TvOverlayChipActions(
@@ -82,6 +88,11 @@ internal data class TvOverlayChipActions(
     val onOpenSettings: (() -> Unit)? = null,
     val onOpenComments: (() -> Unit)? = null,
     val onOpenChat: (() -> Unit)? = null,
+    val onPrevious: (() -> Unit)? = null,
+    val onNext: (() -> Unit)? = null,
+    val onToggleRepeat: (() -> Unit)? = null,
+    val onPip: (() -> Unit)? = null,
+    val onToggleLock: (() -> Unit)? = null,
 )
 
 @Composable
@@ -92,7 +103,7 @@ internal fun TvPlayerOverlay(
     chipActions: TvOverlayChipActions = TvOverlayChipActions(),
 ) {
     val error = state.error
-    val showChrome = state.controlsVisible || error != null
+    val showChrome = state.controlsVisible || error != null || state.locked
     val fadeMs = TvStyle.overlayFadeMs()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -102,17 +113,34 @@ internal fun TvPlayerOverlay(
             exit = fadeOut(fade(fadeMs)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            TvPlayerScrims(
+            if (state.locked && error == null) {
+                TvLockedOverlay(onUnlock = chipActions.onToggleLock ?: {})
+            } else {
+                TvPlayerScrims(state = state, onTogglePlay = onTogglePlay, chipActions = chipActions)
+            }
+        }
+        if (!state.locked || error != null) {
+            TvPlayerCenterState(
                 state = state,
                 onTogglePlay = onTogglePlay,
+                onRetry = onRetry,
                 chipActions = chipActions,
+                modifier = Modifier.align(Alignment.Center),
             )
         }
-        TvPlayerCenterState(
-            state = state,
-            onTogglePlay = onTogglePlay,
-            onRetry = onRetry,
-            modifier = Modifier.align(Alignment.Center),
+    }
+}
+
+@Composable
+private fun TvLockedOverlay(onUnlock: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize().padding(FullscreenMarginH, FullscreenMarginV)) {
+        TvOverlayChip(
+            label = "Unlock",
+            icon = Icons.Rounded.LockOpen,
+            contentDesc = "Unlock",
+            selected = true,
+            onClick = onUnlock,
+            modifier = Modifier.align(Alignment.TopEnd),
         )
     }
 }
@@ -122,45 +150,46 @@ private fun TvPlayerCenterState(
     state: TvOverlayState,
     onTogglePlay: () -> Unit,
     onRetry: () -> Unit,
+    chipActions: TvOverlayChipActions,
     modifier: Modifier = Modifier,
 ) {
     val error = state.error
     when {
-        error != null -> TvPlayerErrorCard(
-            message = error,
-            onRetry = onRetry,
-            modifier = modifier,
-        )
-        state.buffering -> TvBufferingState(
-            showLabel = state.controlsVisible,
-            modifier = modifier,
-        )
-        state.controlsVisible -> TvCenterPlayBadge(
-            playWhenReady = state.playWhenReady,
-            ended = state.ended,
-            onClick = onTogglePlay,
-            modifier = modifier,
-        )
+        error != null -> TvPlayerErrorCard(message = error, onRetry = onRetry, modifier = modifier)
+        state.buffering -> TvBufferingState(showLabel = state.controlsVisible, modifier = modifier)
+        state.controlsVisible && state.fullscreen -> TvFullscreenTransport(state, onTogglePlay, chipActions, modifier)
+        state.controlsVisible -> TvCenterPlayBadge(state.playWhenReady, state.ended, onTogglePlay, modifier)
     }
 }
 
 @Composable
-private fun TvBufferingState(
-    showLabel: Boolean,
+private fun TvFullscreenTransport(
+    state: TvOverlayState,
+    onTogglePlay: () -> Unit,
+    chipActions: TvOverlayChipActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        if (chipActions.onPrevious != null) {
+            TvOverlayChip(label = null, icon = OrielIcons.Previous, contentDesc = "Previous", selected = false, onClick = chipActions.onPrevious)
+        }
+        TvCenterPlayBadge(playWhenReady = state.playWhenReady, ended = state.ended, onClick = onTogglePlay)
+        if (chipActions.onNext != null) {
+            TvOverlayChip(label = null, icon = OrielIcons.Next, contentDesc = "Next", selected = false, onClick = chipActions.onNext)
+        }
+    }
+}
+
+@Composable
+private fun TvBufferingState(showLabel: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ActivityIndicator(size = 36.dp)
         if (showLabel) {
-            Text(
-                text = "Buffering…",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Text("Buffering…", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
         }
     }
 }
@@ -189,35 +218,58 @@ private fun TvPlayerScrims(
         verticalArrangement = if (state.showTopTitle) Arrangement.SpaceBetween else Arrangement.Bottom,
     ) {
         if (state.showTopTitle) {
-            TvPlayerTopBar(video = state.video)
+            TvPlayerTopBar(video = state.video, state = state, chipActions = chipActions)
         }
-        TvPlayerBottomBar(
-            state = state,
-            onTogglePlay = onTogglePlay,
-            chipActions = chipActions,
-        )
+        TvPlayerBottomBar(state = state, onTogglePlay = onTogglePlay, chipActions = chipActions)
     }
 }
 
 @Composable
-private fun TvPlayerTopBar(video: Video) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = video.title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        video.channel?.name?.takeIf { it.isNotBlank() }?.let { channelName ->
-            Spacer(Modifier.height(4.dp))
+private fun TvPlayerTopBar(video: Video, state: TvOverlayState, chipActions: TvOverlayChipActions) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
             Text(
-                text = channelName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
-                maxLines = 1,
+                text = video.title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            video.channel?.name?.takeIf { it.isNotBlank() }?.let { channelName ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = channelName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (state.fullscreen) {
+            TvFullscreenTopActions(repeatOn = state.repeatOn, chipActions = chipActions)
+        }
+    }
+}
+
+@Composable
+private fun TvFullscreenTopActions(repeatOn: Boolean, chipActions: TvOverlayChipActions) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chipActions.onToggleRepeat?.let {
+            TvOverlayChip(null, if (repeatOn) OrielIcons.Loop else OrielIcons.Repeat, "Repeat", repeatOn, it)
+        }
+        chipActions.onPip?.let {
+            TvOverlayChip(null, OrielIcons.Pip, "Picture-in-picture", false, it)
+        }
+        chipActions.onToggleLock?.let {
+            TvOverlayChip(null, Icons.Rounded.Lock, "Lock", false, it)
+        }
+        chipActions.onOpenSettings?.let {
+            TvOverlayChip(null, OrielIcons.Settings, "Settings", false, it)
         }
     }
 }
@@ -235,15 +287,15 @@ private fun buildOverlayChips(
     onTogglePlay: () -> Unit,
     chipActions: TvOverlayChipActions,
 ): List<TvOverlayChipSpec> = buildList {
-    val speed = state.speedText
-    if (speed != null && chipActions.onOpenSpeed != null) {
-        add(TvOverlayChipSpec("bar-speed", speed, OrielIcons.Speed, false, chipActions.onOpenSpeed))
-    }
+    add(TvOverlayChipSpec("bar-time", timeChipLabel(state.progress, state.isLive), null, state.isLive, onTogglePlay))
     val quality = state.qualityText
     if (quality != null && chipActions.onOpenQuality != null) {
         add(TvOverlayChipSpec("bar-quality", quality, OrielIcons.Quality, false, chipActions.onOpenQuality))
     }
-    add(TvOverlayChipSpec("bar-time", timeChipLabel(state.progress, state.isLive), null, state.isLive, onTogglePlay))
+    val speed = state.speedText
+    if (speed != null && chipActions.onOpenSpeed != null) {
+        add(TvOverlayChipSpec("bar-speed", speed, OrielIcons.Speed, false, chipActions.onOpenSpeed))
+    }
     val statusLabel = statusLabelFor(state)
     if (statusLabel != null && !state.isLive) {
         add(TvOverlayChipSpec("bar-status", statusLabel, null, false, onTogglePlay))
@@ -258,7 +310,7 @@ private fun buildOverlayChips(
     if (chipActions.onOpenComments != null) {
         add(TvOverlayChipSpec("bar-comments", "Comments", OrielIcons.Comments, false, chipActions.onOpenComments))
     }
-    if (chipActions.onOpenSettings != null) {
+    if (!state.fullscreen && chipActions.onOpenSettings != null) {
         add(TvOverlayChipSpec("bar-settings", "Settings", OrielIcons.Settings, false, chipActions.onOpenSettings))
     }
 }
@@ -285,13 +337,7 @@ private fun TvPlayerBottomBar(
             ) {
                 chips.forEach { spec ->
                     item(key = spec.key) {
-                        TvOverlayChip(
-                            label = spec.label,
-                            icon = spec.icon,
-                            contentDesc = spec.label,
-                            selected = spec.selected,
-                            onClick = spec.onClick,
-                        )
+                        TvOverlayChip(spec.label, spec.icon, spec.label, spec.selected, spec.onClick)
                     }
                 }
             }
@@ -306,6 +352,15 @@ private fun TvPlayerBottomBar(
                 )
             }
         }
+        if (state.fullscreen && !state.adaptingText.isNullOrBlank()) {
+            Text(
+                text = state.adaptingText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -316,6 +371,7 @@ private fun TvOverlayChip(
     contentDesc: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
@@ -325,9 +381,8 @@ private fun TvOverlayChip(
         else -> MaterialTheme.colorScheme.onSurface
     }
     val tint by animateColorAsState(targetTint, TvStyle.colorSpec(), label = "tvOverlayChipFg")
-
     Row(
-        modifier = Modifier
+        modifier = modifier
             .semantics { contentDescription = contentDesc }
             .onFocusChanged { focused = it.isFocused }
             .tvOverlayPillSurface(shape = CircleShape, focused = focused || selected, alpha = if (focused) 0.92f else 0.68f)
@@ -336,12 +391,8 @@ private fun TvOverlayChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-        }
-        if (!label.isNullOrBlank()) {
-            Text(text = label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
-        }
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        if (!label.isNullOrBlank()) Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
     }
 }
 
@@ -349,42 +400,13 @@ private fun TvOverlayChip(
 private fun TvPlayerSeekBar(progress: TvPlayerProgress) {
     val accentColor = accent()
     val trackInk = MaterialTheme.colorScheme.onBackground
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(SeekBarThumbSize),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SeekBarTrackHeight)
-                .clip(CircleShape)
-                .background(trackInk.copy(alpha = 0.25f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress.bufferedFraction)
-                    .height(SeekBarTrackHeight)
-                    .clip(CircleShape)
-                    .background(trackInk.copy(alpha = 0.55f)),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress.playedFraction)
-                    .height(SeekBarTrackHeight)
-                    .clip(CircleShape)
-                    .background(accentColor),
-            )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(SeekBarThumbSize), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.fillMaxWidth().height(SeekBarTrackHeight).clip(CircleShape).background(trackInk.copy(alpha = 0.25f))) {
+            Box(modifier = Modifier.fillMaxWidth(progress.bufferedFraction).height(SeekBarTrackHeight).clip(CircleShape).background(trackInk.copy(alpha = 0.55f)))
+            Box(modifier = Modifier.fillMaxWidth(progress.playedFraction).height(SeekBarTrackHeight).clip(CircleShape).background(accentColor))
         }
         val thumbOffset = (maxWidth - SeekBarThumbSize).coerceAtLeast(0.dp) * progress.playedFraction
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(SeekBarThumbSize)
-                .clip(CircleShape)
-                .background(accentColor),
-        )
+        Box(modifier = Modifier.offset(x = thumbOffset).size(SeekBarThumbSize).clip(CircleShape).background(accentColor))
     }
 }
 
@@ -409,69 +431,33 @@ private fun TvCenterPlayBadge(
         modifier = modifier
             .size(CenterBadgeSize)
             .tvOverlayPillSurface(shape = CircleShape, focused = true, alpha = 0.62f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = TilePress,
-                role = Role.Button,
-                onClick = onClick,
-            ),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = TilePress, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(34.dp),
-        )
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(34.dp))
     }
 }
 
 @Composable
-private fun TvPlayerErrorCard(
-    message: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun TvPlayerErrorCard(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val shape = TvStyle.panelShape()
     Column(
-        modifier = modifier
-            .tvPanelArrival()
-            .tvPanelSurface(shape = shape, overVideo = true)
-            .padding(horizontal = 36.dp, vertical = 28.dp),
+        modifier = modifier.tvPanelArrival().tvPanelSurface(shape = shape, overVideo = true).padding(horizontal = 36.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(
-            imageVector = if (isOfflineError(message)) OrielIcons.Offline else OrielIcons.Info,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(32.dp),
-        )
-        Text(
-            text = message.ifBlank { "Playback failed." },
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
+        Icon(if (isOfflineError(message)) OrielIcons.Offline else OrielIcons.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+        Text(message.ifBlank { "Playback failed." }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         Row(
             modifier = Modifier
                 .tvChipSurface(shape = CircleShape, focused = true, selected = false)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = TilePress,
-                    role = Role.Button,
-                    onClick = onRetry,
-                )
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = TilePress, role = Role.Button, onClick = onRetry)
                 .padding(horizontal = 24.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Spacer(Modifier.width(2.dp))
-            Text(
-                text = "Try again",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
+            Text("Try again", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(2.dp))
         }
     }

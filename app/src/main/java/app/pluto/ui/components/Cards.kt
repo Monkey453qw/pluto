@@ -338,7 +338,7 @@ private fun pollVoteBlocker(signedIn: Boolean, hasToken: Boolean): String? = whe
 }
 
 @Composable
-private fun PostPoll(post: Post) {
+internal fun PostPoll(post: Post) {
     val app = LocalAppState.current
     val signedIn by app.graph.account.signedIn.collectAsState()
     val scope = rememberCoroutineScope()
@@ -420,9 +420,9 @@ private fun PostPoll(post: Post) {
     }
 }
 
-/** Likes, comments and sharing on a community post; the like goes to YouTube, the rest open or share. */
+/** Likes, comments and sharing on a community post; the like goes to YouTube, the rest open in the app or share. */
 @Composable
-private fun PostActions(post: Post) {
+internal fun PostActions(post: Post) {
     val app = LocalAppState.current
     val scope = rememberCoroutineScope()
     var liked by remember(post.id, post.liked) { mutableStateOf(post.liked) }
@@ -446,7 +446,7 @@ private fun PostActions(post: Post) {
             post.likesText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = quietInk(), modifier = Modifier.padding(start = 5.dp)) }
         }
         Row(
-            Modifier.clickable(role = Role.Button) { app.openExternally("https://www.youtube.com/post/${post.id}") },
+            Modifier.clickable(role = Role.Button) { app.openPost(post) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(OrielIcons.Comments, "Comments", tint = quietInk(), modifier = Modifier.size(18.dp))
