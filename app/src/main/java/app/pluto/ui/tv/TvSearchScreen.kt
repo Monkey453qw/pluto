@@ -151,6 +151,7 @@ fun TvSearchScreen(
             .padding(horizontal = SearchHorizontalMargin, vertical = SearchVerticalMargin),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        TvPageTitle(title = "Search")
         TvSearchTopRow(
             query = state.query,
             canListen = canListen,

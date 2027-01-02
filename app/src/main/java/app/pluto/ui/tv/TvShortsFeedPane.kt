@@ -39,7 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val SHORTS_FEED_COLUMNS = 5
+private const val SHORTS_FEED_COLUMNS = 7
 
 @Composable
 internal fun TvShortsFeedPane(
@@ -89,12 +89,7 @@ internal fun TvShortsFeedPane(
     }
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            text = "Shorts",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        TvPageTitle(title = "Shorts")
         if (videos.isEmpty()) {
             val state = when {
                 loading -> TvContentState.Loading
