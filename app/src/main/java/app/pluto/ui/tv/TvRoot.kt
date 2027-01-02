@@ -21,16 +21,13 @@ import app.pluto.core.model.Channel
 import app.pluto.core.model.Feed
 import app.pluto.core.model.Video
 import app.pluto.data.HomeComposer
-import app.pluto.data.LibraryState
 import app.pluto.graph
 import app.pluto.ui.screens.FeedModel
 import app.pluto.ui.screens.HomeSeen
-import app.pluto.ui.screens.Plurals
 import app.pluto.ui.screens.accountOwner
 import app.pluto.ui.screens.collectSlice
 import app.pluto.ui.screens.freshHome
 import app.pluto.ui.screens.localSubscriptionFeed
-import app.pluto.ui.screens.resumed
 
 @Composable
 fun TvRoot(
@@ -106,15 +103,18 @@ internal fun TvTabContent(
             onVideoClick = onVideoClick,
             onChannelClick = onChannelClick,
         )
-        TvTab.You -> TvYouPane(
-            rememberedKey = focusState.lastFocusFor(TvTab.You),
-            shouldEnterContent = pendingEnterTab == TvTab.You,
-            onEnterConsumed = { onEnterConsumed(TvTab.You) },
-            emptyFocusRequester = emptyFocusRequester,
-            onItemFocused = { onItemFocused(TvTab.You, it) },
-            onMoveLeftToRail = onMoveLeftToRail,
-            onVideoClick = onVideoClick,
-            onPlaylistClick = onPlaylistClick,
+        TvTab.You -> TvLibraryPane(
+            config = TvLibraryPaneConfig(
+                rememberedKey = focusState.lastFocusFor(TvTab.You),
+                shouldEnterContent = pendingEnterTab == TvTab.You,
+                onEnterConsumed = { onEnterConsumed(TvTab.You) },
+                emptyFocusRequester = emptyFocusRequester,
+                onItemFocused = { onItemFocused(TvTab.You, it) },
+                onMoveLeftToRail = onMoveLeftToRail,
+                onVideoClick = onVideoClick,
+                onChannelClick = onChannelClick,
+                onPlaylistClick = onPlaylistClick,
+            ),
         )
         TvTab.Movies -> {
             val shouldEnter = pendingEnterTab == TvTab.Movies
@@ -301,46 +301,6 @@ private fun TvSubscriptionsPane(
 }
 
 @Composable
-private fun TvYouPane(
-    rememberedKey: String?,
-    shouldEnterContent: Boolean,
-    onEnterConsumed: () -> Unit,
-    emptyFocusRequester: FocusRequester,
-    onItemFocused: (String) -> Unit,
-    onMoveLeftToRail: () -> Unit,
-    onVideoClick: (Video) -> Unit,
-    onPlaylistClick: (TvPlaylistItem) -> Unit,
-) {
-    val graph = LocalContext.current.graph
-    val rows by graph.library.state.collectSlice(::buildYouRows)
-    if (rows.isEmpty()) {
-        LaunchedEffect(shouldEnterContent) {
-            if (shouldEnterContent) {
-                runCatching { emptyFocusRequester.requestFocus() }
-                onEnterConsumed()
-            }
-        }
-        TvStateView(
-            state = TvContentState.Empty("Nothing here yet."),
-            focusRequester = emptyFocusRequester,
-            onFocused = { onItemFocused("you-empty") },
-            onMoveLeft = onMoveLeftToRail,
-        )
-        return
-    }
-    TvRowsPane(
-        rows = rows,
-        rememberedKey = rememberedKey,
-        shouldEnterContent = shouldEnterContent,
-        onEnterConsumed = onEnterConsumed,
-        onItemFocused = onItemFocused,
-        onMoveLeftToRail = onMoveLeftToRail,
-        onVideoClick = onVideoClick,
-        onPlaylistClick = onPlaylistClick,
-    )
-}
-
-@Composable
 private fun TvFeedPane(
     keyPrefix: String,
     feed: Feed?,
@@ -388,41 +348,4 @@ private fun TvFeedPane(
         onFocused = { onItemFocused("$keyPrefix-state") },
         onMoveLeft = onMoveLeftToRail,
     )
-}
-
-private fun buildYouRows(library: LibraryState): List<TvFeedRow> = buildList {
-    val history = library.history
-        .asSequence()
-        .map { it.video.resumed(library.positions[it.video.id]) }
-        .filter { !it.isShort }
-        .distinctBy { it.id }
-        .take(30)
-        .toList()
-    if (history.isNotEmpty()) {
-        add(TvFeedRow.Videos(key = "you-history", title = "History", items = history))
-    }
-    val later = library.watchLater.filter { !it.isShort }.take(30)
-    if (later.isNotEmpty()) {
-        add(TvFeedRow.Videos(key = "you-later", title = "Watch later", items = later))
-    }
-    val playlists = library.localPlaylists.map { local ->
-        TvPlaylistItem(
-            id = "local:${local.id}",
-            title = local.name,
-            subtitle = Plurals.count(local.videos.size, "video"),
-            thumbnail = local.videos.firstOrNull()?.thumbnail,
-            localId = local.id,
-        )
-    } + library.savedPlaylists.map { saved ->
-        TvPlaylistItem(
-            id = saved.id,
-            title = saved.title,
-            subtitle = saved.countText ?: saved.owner?.name,
-            thumbnail = saved.thumbnail,
-            source = saved,
-        )
-    }
-    if (playlists.isNotEmpty()) {
-        add(TvFeedRow.Playlists(key = "you-playlists", title = "Playlists", items = playlists))
-    }
 }

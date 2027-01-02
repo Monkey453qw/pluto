@@ -10,7 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import app.pluto.data.VisualStyle
 import app.pluto.ui.i18n.AppLocale
 import app.pluto.ui.theme.OrielTheme
-import app.pluto.ui.tv.TvRoot
+import app.pluto.ui.tv.TvRootHost
 
 class TvActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -30,7 +30,7 @@ class TvActivity : ComponentActivity() {
                 reduceBlur = true,
                 visualStyle = VisualStyle.SIMPLE,
             ) {
-                TvRoot()
+                TvRootHost()
             }
         }
     }
